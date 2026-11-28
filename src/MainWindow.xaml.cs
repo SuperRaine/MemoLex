@@ -1022,8 +1022,8 @@ public partial class MainWindow : Window
     }
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if(_onboardingTour?.HandleKey(e)==true)return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (HandleOnboardingKey(key)) { e.Handled = true; return; }
         if(_recallModeActive&&_viewTarget==ViewTarget.Word&&!SearchBox.IsKeyboardFocusWithin&&Keyboard.Modifiers==ModifierKeys.None&&key is Key.Space or Key.Enter)
         {
             e.Handled=true;

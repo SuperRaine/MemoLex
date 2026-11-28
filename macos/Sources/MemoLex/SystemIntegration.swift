@@ -96,7 +96,7 @@ struct PermissionsSettings: View {
                 Text(message.isEmpty ? "用「＋」添加当前 App。若刚开启权限，请退出并重新打开墨墨搜词。更新后仍无法授权时，可以重置旧授权。" : message)
                     .font(.callout).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             }
-        }.tourTarget("permissions")
+        }
             .onAppear(perform: refresh)
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
     }

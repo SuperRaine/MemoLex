@@ -468,7 +468,6 @@ struct UpdatesSettings: View {
                 in: RoundedRectangle(cornerRadius: 13, style: .continuous)
             )
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Palette.accent.opacity(0.32), lineWidth: 0.85))
-            .tourTarget("updates")
             if !updates.release["body"].text.isEmpty { DisclosureGroup("更新说明") { Text(updates.release["body"].text).font(.system(size: 12)).textSelection(.enabled) } }
             SettingsCard(title: "卸载软件") {
                 DisclosureGroup("卸载与清理选项") {

@@ -55,7 +55,6 @@ struct SettingsView: View {
             .noFocusRing()
             .onChange(of: model.settingsPage) { _ in status = "" }
             .onExitCommand { model.sheet = nil }
-            .overlayPreferenceValue(TourTargets.self) { anchors in TourOverlay(model: model, anchors: anchors, context: "settings") }
             .sheet(isPresented: $model.showLogin) { LoginView(model: model) }
     }
     private var settingsHeading: some View {
@@ -68,7 +67,6 @@ struct SettingsView: View {
                     Button("夸克下载") { open(AppPaths.quarkDownload) }
                     Button("GitHub") { open(AppPaths.repository) }
                 }.buttonStyle(PillButtonStyle()).fixedSize()
-                    .tourTarget("download-links")
             }
         }
     }
@@ -107,7 +105,7 @@ private struct GeneralSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 15) {
             SettingsCard(title: "考试倒计时") {
-                Toggle("在标题栏显示考试倒计时", isOn: $preferences.showCountdown).tourTarget("countdown")
+                Toggle("在标题栏显示考试倒计时", isOn: $preferences.showCountdown)
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: 16) { examName; examDate }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 12) { examName; examDate }
@@ -117,7 +115,7 @@ private struct GeneralSettings: View {
                 HStack(alignment: .top, spacing: 12) { closeBehavior; launchBehavior }
                 VStack(spacing: 12) { closeBehavior; launchBehavior }
             }
-            Button("查看新手引导") { model.sheet = nil; model.startTour() }.buttonStyle(MemoButtonStyle())
+            Button("查看新手引导") { model.startTour() }.buttonStyle(MemoButtonStyle())
         }
     }
     private var examName: some View {
@@ -144,7 +142,7 @@ private struct GeneralSettings: View {
     private var launchBehavior: some View {
         SettingsCard(title: "启动与快捷查词") {
             Toggle("登录 Mac 时自动启动", isOn: $preferences.startAtLogin)
-            Toggle("连按两次 ⌘C 查词或翻译", isOn: $preferences.doubleCopy).tourTarget("clipboard")
+            Toggle("连按两次 ⌘C 查词或翻译", isOn: $preferences.doubleCopy)
             Text("选中文字后，在 750 毫秒内连按两次 ⌘C。").font(.system(size: 11)).foregroundStyle(Palette.muted)
             Toggle("再次查词时开启「先回想」模式", isOn: $preferences.recallModeEnabled)
                 .onChange(of: preferences.recallModeEnabled) { enabled in
@@ -174,7 +172,7 @@ private struct HoverSettings: View {
         VStack(alignment: .leading, spacing: 14) {
             SettingsCard(title: "取词开关") {
                 Grid(alignment: .leading, horizontalSpacing: 25, verticalSpacing: 10) {
-                    GridRow { Toggle("开启鼠标自动取词", isOn: $preferences.hoverEnabled).tourTarget("hover"); Toggle("取词浮窗半透明", isOn: $preferences.hoverTranslucent) }
+                    GridRow { Toggle("开启鼠标自动取词", isOn: $preferences.hoverEnabled); Toggle("取词浮窗半透明", isOn: $preferences.hoverTranslucent) }
                     GridRow { Toggle("未找到释义时显示相近单词", isOn: $preferences.hoverNearest); Toggle("找到单词后自动加入云词本", isOn: $preferences.hoverAutoAdd) }
                 }
             }
@@ -306,7 +304,7 @@ private struct AccountSettings: View {
                         Text(model.accountStatus).font(.system(size: 12)).foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    Button("登录或添加账号") { model.loginTarget = nil; model.showLogin = true }.buttonStyle(MemoButtonStyle(accent: true)).tourTarget("login")
+                    Button("登录或添加账号") { model.loginTarget = nil; model.showLogin = true }.buttonStyle(MemoButtonStyle(accent: true))
                 }
             }
             SettingsCard(title: "切换与管理") {

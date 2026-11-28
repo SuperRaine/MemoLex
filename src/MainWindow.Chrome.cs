@@ -18,21 +18,52 @@ public partial class MainWindow
             false => size.Height < 610,
             null => size.Height < 620
         };
-        if (_shortLayout != shortWindow)
-        {
-            _shortLayout = shortWindow;
-            SidebarLayout.Margin = new Thickness(19, shortWindow ? 8 : 11, 19, shortWindow ? 8 : 11);
-            SearchHeadingRow.Margin = new Thickness(1, 0, 1, shortWindow ? 6 : 12);
-            CloudNotepadCard.Margin = new Thickness(0, shortWindow ? 6 : 12, 0, 0);
-        }
-
         var compact = _compactLayout switch
         {
             true => size.Width < 945,
             false => size.Width < 915,
             null => size.Width < 930
         };
-        if (_compactLayout != compact)
+        var shortChanged = _shortLayout != shortWindow;
+        var compactChanged = _compactLayout != compact;
+
+        if (shortChanged || compactChanged)
+        {
+            var sideX = compact ? 15 : 18;
+            var sideY = shortWindow ? 7 : 12;
+            SidebarLayout.Margin = new Thickness(sideX, sideY, sideX, sideY);
+        }
+
+        if (shortChanged)
+        {
+            _shortLayout = shortWindow;
+            SearchHeadingRow.Margin = new Thickness(1, 0, 1, shortWindow ? 4 : 9);
+            SearchBox.Height = SearchButton.Height = shortWindow ? 34 : 42;
+            SidebarPrimaryToolsGrid.Margin = new Thickness(0, shortWindow ? 5 : 8, 0, 0);
+            SidebarPrimaryToolsGrid.Resources["SidebarToolPadding"] = shortWindow ? new Thickness(3, 3.5, 3, 3.5) : new Thickness(3, 6, 3, 6);
+            SidebarSecondaryToolsGrid.Margin = new Thickness(0, shortWindow ? 4 : 5, 0, shortWindow ? 2 : 4);
+            SidebarSecondaryToolsGrid.Resources["SidebarSecondaryToolPadding"] = shortWindow ? new Thickness(3, 3.5, 3, 3.5) : new Thickness(3, 5.5, 3, 5.5);
+
+            SidebarListsGrid.Margin = new Thickness(0, shortWindow ? 2 : 4, 0, 0);
+            SidebarListsGrid.Resources["SidebarItemPadding"] = shortWindow ? new Thickness(9, 3, 9, 3) : new Thickness(10, 6, 10, 6);
+            SuggestionPaneRow.MinHeight = HistoryPaneRow.MinHeight = shortWindow ? 50 : 60;
+            SidebarSplitterRow.Height = new GridLength(shortWindow ? 12 : 16);
+            SuggestionHeaderRow.Height = HistoryHeaderRow.Height = new GridLength(shortWindow ? 20 : 24);
+            HistoryButton.Padding = shortWindow ? new Thickness(6, 1, 6, 1) : new Thickness(6, 2, 6, 2);
+            HistoryEmptyText.Margin = shortWindow ? new Thickness(10, 6, 10, 6) : new Thickness(10, 10, 10, 10);
+
+            CloudNotepadCard.Margin = new Thickness(0, shortWindow ? 5 : 12, 0, 0);
+            CloudNotepadCard.Padding = shortWindow ? new Thickness(10, 7, 10, 7) : new Thickness(13, 12, 13, 12);
+            CloudHeaderGrid.Margin = new Thickness(0, 0, 0, shortWindow ? 4 : 9);
+            NotepadCombo.Height = shortWindow ? 29 : 34;
+            CloudDetailText.Margin = new Thickness(1, shortWindow ? 4 : 7, 0, 0);
+            CloudDetailText.TextWrapping = shortWindow ? TextWrapping.NoWrap : TextWrapping.Wrap;
+            CloudDetailText.TextTrimming = shortWindow ? TextTrimming.CharacterEllipsis : TextTrimming.None;
+            CloudActionsPanel.Margin = new Thickness(0, shortWindow ? 5 : 9, 0, 0);
+            EditNotepadButton.Padding = CreateNotepadButton.Padding = shortWindow ? new Thickness(9, 3, 9, 3) : new Thickness(10, 5, 10, 5);
+        }
+
+        if (compactChanged)
         {
             _compactLayout = compact;
             SidebarColumn.Width = new GridLength(compact ? 224 : 268);

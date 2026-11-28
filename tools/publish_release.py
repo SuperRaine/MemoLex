@@ -8,7 +8,8 @@ import shutil
 import subprocess
 import tempfile
 import time
-from pathlib import Path
+import zipfile
+from pathlib import Path, PurePosixPath
 
 
 REPOSITORY = "SuperRaine/MemoLex"
@@ -18,6 +19,8 @@ QUARK_HISTORY = "历史版本"
 HOMEPAGE = "https://memolex.de5.net/"
 SHARE_URL = re.compile(r"https://pan\.quark\.cn/s/[A-Za-z0-9_-]+/?")
 VERSION_TAG = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
+DEFAULT_PORTABLE_EXPORT_DIR = Path(r"F:\墨墨搜词")
+PORTABLE_PACKAGE_NAME = re.compile(r"MemoLex-(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-Windows-x64\.zip")
 
 
 def run(command, *, directory=None, timeout=600):
@@ -365,6 +368,172 @@ def cleanup_local_release_artifacts(repo_root: Path, packages_dir: Path | None =
     return removed, freed_bytes
 
 
+def _portable_dir_matches(destination_dir: Path, version: str) -> bool:
+    manifest_path = destination_dir / "app" / "package.json"
+    if not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if manifest.get("Version") != version or not isinstance(manifest.get("Files"), list):
+        return False
+    for entry in manifest["Files"]:
+        rel = entry.get("Path")
+        expected_sha = entry.get("Sha256")
+        if not rel or not expected_sha:
+            return False
+        file_path = destination_dir / Path(*PurePosixPath(rel).parts)
+        if not file_path.is_file():
+            return False
+        digest = hashlib.sha256()
+        with file_path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected_sha:
+            return False
+    return True
+
+
+def _prune_legacy_portable_items(destination_dir: Path) -> list[str]:
+    removed: list[str] = []
+    if not destination_dir.is_dir():
+        return removed
+    for entry in sorted(destination_dir.iterdir(), key=lambda item: item.name):
+        if entry.is_file() and PORTABLE_PACKAGE_NAME.fullmatch(entry.name):
+            entry.unlink()
+            removed.append(entry.name)
+    nested = destination_dir / "MemoLex"
+    if nested.is_dir() and (nested / "MemoLex.exe").is_file():
+        shutil.rmtree(nested)
+        removed.append("MemoLex/")
+    return removed
+
+
+def export_portable_package(
+    source_zip: Path,
+    destination_dir: Path,
+    version: str,
+    asset: tuple[int, str],
+) -> tuple[Path, list[str]]:
+    """Extract the verified Windows portable zip (uncompressed) into destination_dir and prune old zips."""
+    destination_dir.mkdir(parents=True, exist_ok=True)
+    if _portable_dir_matches(destination_dir, version):
+        removed = _prune_legacy_portable_items(destination_dir)
+        return destination_dir, removed
+
+    if not matches(source_zip, asset):
+        raise RuntimeError(f"便携包源文件「{source_zip.name}」校验失败，未导出到 {destination_dir}。")
+
+    staging = Path(tempfile.mkdtemp(prefix=f".staging-MemoLex-{version}-", dir=destination_dir))
+    backup = None
+    preserve_backup = False
+    try:
+        with zipfile.ZipFile(source_zip) as archive:
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                raw = info.filename.replace("\\", "/")
+                if raw.startswith("MemoLex/"):
+                    raw = raw[len("MemoLex/"):]
+                rel = PurePosixPath(raw)
+                if not rel.parts or rel.is_absolute() or ".." in rel.parts or ":" in raw:
+                    raise RuntimeError(f"便携包包含异常路径：{info.filename}")
+                out_path = staging.joinpath(*rel.parts)
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(info) as src, out_path.open("wb") as dst:
+                    shutil.copyfileobj(src, dst, length=1024 * 1024)
+
+        if not _portable_dir_matches(staging, version):
+            raise RuntimeError(f"便携包解压到「{destination_dir}」后清单校验失败。")
+
+        managed = ("MemoLex.exe", "MemoLex.dll", "Uninstall.exe", "app")
+        backup = Path(tempfile.mkdtemp(prefix=".backup-MemoLex-", dir=destination_dir))
+        moved_to_backup: list[str] = []
+        installed: list[str] = []
+        try:
+            for name in managed:
+                current = destination_dir / name
+                if current.exists():
+                    current.replace(backup / name)
+                    moved_to_backup.append(name)
+            for name in managed:
+                (staging / name).replace(destination_dir / name)
+                installed.append(name)
+        except OSError as exc:
+            try:
+                for name in reversed(installed):
+                    (destination_dir / name).replace(staging / name)
+                for name in reversed(moved_to_backup):
+                    (backup / name).replace(destination_dir / name)
+            except OSError as restore_error:
+                preserve_backup = True
+                raise RuntimeError(f"无法恢复便携目录 {destination_dir}，旧文件保存在 {backup}：{restore_error}") from restore_error
+            raise RuntimeError(f"无法更新便携目录 {destination_dir}（若墨墨搜词正在运行请先关闭后重试）：{exc}") from exc
+
+        removed = _prune_legacy_portable_items(destination_dir)
+        return destination_dir, removed
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        if backup is not None and backup.exists() and not preserve_backup:
+            shutil.rmtree(backup, ignore_errors=True)
+
+
+def sync_portable_to_dir(
+    gh_executable: str,
+    tag: str,
+    version: str,
+    portable_asset: tuple[int, str],
+    export_dir: Path,
+    scratch: Path,
+    packages_dir: Path | None = None,
+    *,
+    strict_missing_drive: bool = False,
+) -> tuple[Path | None, list[str]]:
+    drive_ok = export_dir.exists() or (not export_dir.is_absolute()) or (bool(export_dir.anchor) and Path(export_dir.anchor).exists())
+    if not drive_ok:
+        if strict_missing_drive:
+            raise RuntimeError(f"便携包导出目录不可用：{export_dir}")
+        print(f"提示：未检测到 {export_dir} 所在磁盘，已跳过本地便携版导出。", flush=True)
+        return None, []
+    if _portable_dir_matches(export_dir, version):
+        removed = _prune_legacy_portable_items(export_dir)
+        return export_dir, removed
+    portable_name = f"MemoLex-{version}-Windows-x64.zip"
+    candidates = []
+    if packages_dir is not None:
+        candidates.append(packages_dir / portable_name)
+    candidates.append(scratch / portable_name)
+    source_zip = next((candidate for candidate in candidates if matches(candidate, portable_asset)), None)
+    if source_zip is None:
+        source_zip = scratch / portable_name
+        print(f"下载便携包用于解压同步 {portable_name}", flush=True)
+        github(gh_executable, ["download", tag, "--pattern", portable_name, "--dir", str(scratch)])
+        if not matches(source_zip, portable_asset):
+            raise RuntimeError(f"便携包「{portable_name}」与 GitHub 提供的校验值不同。")
+    return export_portable_package(source_zip, export_dir, version, portable_asset)
+
+
+def export_portable_only(args):
+    tag = args.tag if args.tag.startswith("v") else "v" + args.tag
+    if not VERSION_TAG.fullmatch(tag):
+        raise RuntimeError("请输入形如 v2.0.0 的版本号。")
+    version = tag[1:]
+    prefix = f"MemoLex-{version}"
+    names = [f"{prefix}-Windows-x64-Setup.msi", f"{prefix}-Windows-x64.zip", f"{prefix}-macOS-universal.dmg"]
+    _, assets = release_snapshot(args.gh, tag, names)
+    portable_name = f"{prefix}-Windows-x64.zip"
+    with tempfile.TemporaryDirectory(prefix="MemoLex-portable-") as directory:
+        scratch = Path(directory).resolve()
+        exported_path, removed_old = sync_portable_to_dir(
+            args.gh, tag, version, assets[portable_name], args.portable_export_dir, scratch, args.packages,
+            strict_missing_drive=True,
+        )
+    extra = f"，已清理旧残留：{'、'.join(removed_old)}" if removed_old else ""
+    print(f"已将未压缩便携版同步到 {exported_path}{extra}。")
+
+
 def publish(args):
     tag = args.tag if args.tag.startswith("v") else "v" + args.tag
     if not VERSION_TAG.fullmatch(tag):
@@ -434,6 +603,16 @@ def publish(args):
         archived = archive_quark_versions(quark, root, latest, history, version)
         if archived:
             print(f"已将 {len(archived)} 个旧版本移入「{QUARK_HISTORY}」。", flush=True)
+        if not args.no_portable_export and args.portable_export_dir is not None:
+            portable_name = f"{prefix}-Windows-x64.zip"
+            strict_drive = args.portable_export_dir != DEFAULT_PORTABLE_EXPORT_DIR
+            exported_path, removed_old = sync_portable_to_dir(
+                args.gh, tag, version, assets[portable_name], args.portable_export_dir, scratch, args.packages,
+                strict_missing_drive=strict_drive,
+            )
+            if exported_path is not None:
+                extra = f"，已清理旧版：{'、'.join(removed_old)}" if removed_old else ""
+                print(f"已同步便携包到 {exported_path}{extra}。", flush=True)
     if not args.keep_local_packages:
         repo_root = Path(__file__).resolve().parent.parent
         removed, freed_bytes = cleanup_local_release_artifacts(repo_root, args.packages)
@@ -452,6 +631,14 @@ def main():
     parser.add_argument("--site", type=Path, help="已打开的墨墨搜词 Sites 源码目录")
     parser.add_argument("--gh", default="gh", help="GitHub CLI 路径")
     parser.add_argument("--node", default="node", help="Node.js 路径")
+    parser.add_argument(
+        "--portable-export-dir",
+        type=Path,
+        default=DEFAULT_PORTABLE_EXPORT_DIR,
+        help=f"每次更新自动同步最新 Windows 便携包的本机目录（默认 {DEFAULT_PORTABLE_EXPORT_DIR}）",
+    )
+    parser.add_argument("--no-portable-export", action="store_true", help="发布后不向本机目录导出 Windows 便携包")
+    parser.add_argument("--export-portable-only", action="store_true", help="仅将指定版本的 Windows 便携包校验并同步到 --portable-export-dir")
     parser.add_argument("--keep-local-packages", action="store_true", help="发布后保留本机临时软件包备份（默认自动清理）")
     parser.add_argument("--clean-only", action="store_true", help="仅清理本机多余的发布包备份与临时归档")
     args = parser.parse_args()
@@ -461,8 +648,13 @@ def main():
             removed, freed_bytes = cleanup_local_release_artifacts(repo_root, args.packages)
             print(f"已清理 {removed} 项本地发布残留，释放 {freed_bytes / (1024 * 1024):.1f} MB。")
             return
+        if args.export_portable_only:
+            if not args.tag:
+                parser.error("--export-portable-only 需要指定版本号，例如 v2.6.7。")
+            export_portable_only(args)
+            return
         if not args.tag or not args.quark_cli or not args.site:
-            parser.error("正式发布需要指定 tag、--quark-cli 和 --site（或仅传入 --clean-only 进行清理）。")
+            parser.error("正式发布需要指定 tag、--quark-cli 和 --site（或使用 --clean-only / --export-portable-only）。")
         publish(args)
     except (RuntimeError, OSError, KeyError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"{error}\n")

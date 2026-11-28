@@ -44,7 +44,6 @@ struct MainView: View {
                     .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.9), value: model.page)
                     .padding(compact ? 12 : 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .tourTarget("reading")
                 }.frame(maxHeight: .infinity)
                 Divider().overlay(Palette.border)
                 HStack {
@@ -53,7 +52,8 @@ struct MainView: View {
                     Text(dictionarySummary)
                 }.font(.caption).foregroundStyle(Palette.muted).padding(.horizontal, 18).frame(height: 27).background(Palette.chrome)
             }.background(Palette.canvas).foregroundStyle(Palette.ink)
-                .overlayPreferenceValue(TourTargets.self) { anchors in TourOverlay(model: model, anchors: anchors, context: "main") }
+                .accessibilityHidden(model.tourIndex != nil)
+                .overlayPreferenceValue(TourTargets.self) { anchors in TourOverlay(model: model, anchors: anchors) }
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         .ignoresSafeArea(.container, edges: .top)
@@ -98,62 +98,66 @@ struct MainView: View {
         return "内置词库 · \(model.wordCount.formatted()) 词"
     }
     private func sidebar(compact: Bool, short: Bool) -> some View {
-        VStack(spacing: short ? 8 : 13) {
-            VStack(spacing: short ? 7 : 10) {
-                HStack(spacing: 6) {
-                    Text("快速查词").sectionLabel()
-                    if let shortcut = preferences.shortcuts["search"]?.label, !shortcut.isEmpty {
-                        Text(shortcut)
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Palette.deep)
-                            .padding(.horizontal, 5).padding(.vertical, 1.5)
-                            .background(Palette.wash, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
-                    Spacer(minLength: 4)
-                    Button { model.toggleRecallMode() } label: {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(preferences.recallModeEnabled ? Palette.accent : Palette.muted.opacity(0.55))
-                                .frame(width: 6, height: 6)
-                            Text("先回想")
-                                .font(.system(size: 10.5, weight: preferences.recallModeEnabled ? .semibold : .medium))
-                                .foregroundStyle(preferences.recallModeEnabled ? Palette.deep : Palette.muted)
+        VStack(spacing: short ? 6 : 13) {
+            VStack(spacing: short ? 5 : 10) {
+                VStack(spacing: short ? 5 : 10) {
+                    HStack(spacing: 6) {
+                        Text("快速查词").sectionLabel()
+                        if let shortcut = preferences.shortcuts["search"]?.label, !shortcut.isEmpty {
+                            Text(shortcut)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(Palette.deep)
+                                .padding(.horizontal, 5).padding(.vertical, 1.5)
+                                .background(Palette.wash, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         }
-                        .padding(.horizontal, 7).padding(.vertical, 2.5)
-                        .background(preferences.recallModeEnabled ? Palette.wash : Color.clear, in: Capsule())
-                        .overlay(Capsule().strokeBorder(preferences.recallModeEnabled ? Palette.accent.opacity(0.75) : Palette.border, lineWidth: 0.9))
+                        Spacer(minLength: 4)
+                        Button { model.toggleRecallMode() } label: {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(preferences.recallModeEnabled ? Palette.accent : Palette.muted.opacity(0.55))
+                                    .frame(width: 6, height: 6)
+                                Text("先回想")
+                                    .font(.system(size: 10.5, weight: preferences.recallModeEnabled ? .semibold : .medium))
+                                    .foregroundStyle(preferences.recallModeEnabled ? Palette.deep : Palette.muted)
+                            }
+                            .padding(.horizontal, 7).padding(.vertical, 2.5)
+                            .background(preferences.recallModeEnabled ? Palette.wash : Color.clear, in: Capsule())
+                            .overlay(Capsule().strokeBorder(preferences.recallModeEnabled ? Palette.accent.opacity(0.75) : Palette.border, lineWidth: 0.9))
+                        }
+                        .buttonStyle(.plain)
+                        .noFocusRing()
+                        .help(preferences.recallModeEnabled
+                              ? "先回想模式（已开启）：再次查询已查过的单词时会先遮住释义 2 秒，点击可关闭"
+                              : "先回想模式（已关闭）：开启后，再次查询已查过的单词时会先遮住释义 2 秒，帮你主动回忆")
                     }
-                    .buttonStyle(.plain)
-                    .noFocusRing()
-                    .help(preferences.recallModeEnabled
-                          ? "先回想模式（已开启）：再次查询已查过的单词时会先遮住释义 2 秒，点击可关闭"
-                          : "先回想模式（已关闭）：开启后，再次查询已查过的单词时会先遮住释义 2 秒，帮你主动回忆")
-                }
-                HStack(spacing: 6) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "magnifyingglass").font(.system(size: 12.5)).foregroundStyle(Palette.muted)
-                        TextField("输入英文或中文", text: $model.search).textFieldStyle(.plain)
-                            .help("输入英文查释义，或用中文找单词")
-                            .focused($searchFocused).onSubmit { model.lookup(model.search) }
-                            .onChange(of: model.search) { _ in model.suggest() }
-                    }.padding(.horizontal, 10).frame(height: 36).controlSurface()
-                    Button { model.lookup(model.search) } label: {
-                        Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .semibold))
+                    HStack(spacing: 6) {
+                        let searchHeight: CGFloat = short ? 32 : 36
+                        HStack(spacing: 7) {
+                            Image(systemName: "magnifyingglass").font(.system(size: 12.5)).foregroundStyle(Palette.muted)
+                            TextField("输入英文或中文", text: $model.search).textFieldStyle(.plain)
+                                .help("输入英文查释义，或用中文找单词")
+                                .focused($searchFocused).onSubmit { model.lookup(model.search) }
+                                .onChange(of: model.search) { _ in model.suggest() }
+                        }.padding(.horizontal, 10).frame(height: searchHeight).controlSurface()
+                        Button { model.lookup(model.search) } label: {
+                            Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .semibold))
+                        }
+                        .buttonStyle(MemoButtonStyle(accent: true, compact: true))
+                        .frame(width: searchHeight, height: searchHeight)
+                        .help("查词").accessibilityLabel("查词")
                     }
-                    .buttonStyle(MemoButtonStyle(accent: true, compact: true))
-                    .frame(width: 36, height: 36)
-                    .help("查词").accessibilityLabel("查词")
-                }.tourTarget("search")
+                }.tourTarget(.search)
                 HStack(spacing: 7) {
                     Button("段落翻译") { model.enterTranslation() }
-                    Button("截图翻译") { model.captureScreen?() }.tourTarget("screenshot")
+                    Button("截图翻译") { model.captureScreen?() }
                     Button("今日学习") {
                         if model.loggedIn { model.sheet = .todayPlan }
                         else { model.openAccountSettings() }
-                    }.tourTarget("today-plan")
+                    }
                 }.buttonStyle(LookupButtonStyle(small: true, expands: true))
                 HStack(spacing: 7) {
                     Button("我的例句") { model.openMySentences() }
+                        .tourTarget(.sentences)
                         .help(model.contextSentences.isEmpty ? "我的例句（浏览、编辑与例句自测）" : "我的例句（共 \(model.contextSentences.count) 条）")
                     Button { model.openMistakeBook() } label: {
                         HStack(spacing: 4) {
@@ -170,8 +174,8 @@ struct MainView: View {
                         .help("学习统计看板")
                 }.buttonStyle(LookupButtonStyle(small: true, expands: true))
             }
-            SidebarSplit {
-                VStack(alignment: .leading, spacing: 7) {
+            SidebarSplit(short: short) {
+                VStack(alignment: .leading, spacing: short ? 4 : 7) {
                     Text("单词建议").sectionLabel()
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 1) {
@@ -196,11 +200,11 @@ struct MainView: View {
                     }
                 }
             } bottom: {
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: short ? 4 : 7) {
                     HStack { Text("最近查词").sectionLabel(); Spacer(); Button("全部 \(model.history.count) 条") { model.sheet = .history }.buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(Palette.deep) }
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 1) {
-                            if model.history.isEmpty { Text("查过的单词会出现在这里").font(.system(size: 11)).foregroundStyle(Palette.muted).padding(9) }
+                            if model.history.isEmpty { Text("查过的单词会出现在这里").font(.system(size: 11)).foregroundStyle(Palette.muted).padding(short ? 6 : 9) }
                             ForEach(model.history.prefix(60)) { record in
                                 Button { model.lookup(record.word) } label: {
                                     HStack {
@@ -214,17 +218,18 @@ struct MainView: View {
                     }
                 }
             }
-            cloudCard(short: short).tourTarget("cloud")
-        }.padding(.horizontal, compact ? 14 : 17).padding(.vertical, short ? 9 : 15).background(Palette.sidebar)
+            cloudCard(short: short).tourTarget(.cloud)
+        }.padding(.horizontal, compact ? 14 : 17).padding(.vertical, short ? 7 : 15).background(Palette.sidebar)
     }
     private func cloudCard(short: Bool) -> some View {
-        VStack(alignment: .leading, spacing: short ? 6 : 10) {
+        VStack(alignment: .leading, spacing: short ? 5 : 10) {
             HStack { Text("我的云词本").font(.system(size: 12, weight: .semibold)); Spacer(); Button { Task { await model.refreshNotepads() } } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.plain) }
             MemoPicker(title: "选择云词本", selection: notepadSelection,
-                       options: model.notepads.map { ($0["id"].text, $0["title"].text) }).disabled(!model.loggedIn)
-            if let hint = model.notepadConnectionHint { Text(hint).font(.caption).foregroundStyle(Palette.muted) }
+                       options: model.notepads.map { ($0["id"].text, $0["title"].text) },
+                       height: short ? 30 : 34).disabled(!model.loggedIn)
+            if let hint = model.notepadConnectionHint { Text(hint).font(.caption).foregroundStyle(Palette.muted).lineLimit(short ? 1 : nil) }
             HStack { Spacer(); Button("查看 / 编辑") { model.sheet = .notepad }.disabled(model.selectedPad == .null); Button("新建") { model.createNotebook() } }.buttonStyle(MemoButtonStyle(compact: true))
-        }.foregroundStyle(Palette.ink).padding(short ? 9 : 12).background(Palette.wash, in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.border, lineWidth: 0.6).allowsHitTesting(false))
+        }.foregroundStyle(Palette.ink).padding(short ? 8 : 12).background(Palette.wash, in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.border, lineWidth: 0.6).allowsHitTesting(false))
     }
 
     private var notepadSelection: Binding<String> {
@@ -235,16 +240,18 @@ struct MainView: View {
 }
 
 private struct SidebarSplit<Top: View, Bottom: View>: View {
+    private let short: Bool
     private let top: Top
     private let bottom: Bottom
     @State private var topShare: CGFloat = 0.5
     @State private var hovered = false
     @GestureState private var dragOffset: CGFloat = 0
 
-    private let gripHeight: CGFloat = 20
-    private let minimumPaneHeight = SidebarRowStyle.height + 24
+    private var gripHeight: CGFloat { short ? 14 : 20 }
+    private var minimumPaneHeight: CGFloat { SidebarRowStyle.height + (short ? 18 : 24) }
 
-    init(@ViewBuilder top: () -> Top, @ViewBuilder bottom: () -> Bottom) {
+    init(short: Bool = false, @ViewBuilder top: () -> Top, @ViewBuilder bottom: () -> Bottom) {
+        self.short = short
         self.top = top()
         self.bottom = bottom()
     }
@@ -353,22 +360,24 @@ private struct MainTitlebar: View {
                 titleButton("chevron.left", label: "后退") { model.move(-1) }.disabled(!model.canGoBack)
                 titleButton("chevron.right", label: "前进") { model.move(1) }.disabled(!model.canGoForward)
             }
-            stubbornBar.frame(minWidth: 190, maxWidth: compact ? 320 : 440).layoutPriority(1).tourTarget("stubborn")
+            stubbornBar.frame(minWidth: 190, maxWidth: compact ? 320 : 440).layoutPriority(1)
             Spacer(minLength: 0)
             if preferences.showCountdown {
                 TimelineView(.periodic(from: Date(), by: 30)) { context in countdown(at: context.date) }
                     .fixedSize(horizontal: true, vertical: false).layoutPriority(2)
             }
-            Button { model.openAccountSettings() } label: {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(accountDotColor)
-                        .frame(width: 7, height: 7)
-                    Text(model.titleAccount).font(.system(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: compact ? 108 : 132, alignment: .leading)
-                }
-            }.buttonStyle(PillButtonStyle()).fixedSize(horizontal: true, vertical: false).layoutPriority(2)
-                .help(model.titleAccount + " · " + model.accountStatus)
-            titleButton("gearshape", label: "设置") { model.sheet = .settings }
+            HStack(spacing: compact ? 5 : 8) {
+                Button { model.openAccountSettings() } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(accountDotColor)
+                            .frame(width: 7, height: 7)
+                        Text(model.titleAccount).font(.system(size: 12, weight: .semibold)).lineLimit(1).frame(maxWidth: compact ? 108 : 132, alignment: .leading)
+                    }
+                }.buttonStyle(PillButtonStyle()).fixedSize(horizontal: true, vertical: false).layoutPriority(2)
+                    .help(model.titleAccount + " · " + model.accountStatus)
+                titleButton("gearshape", label: "设置") { model.sheet = .settings }
+            }
             HStack(spacing: 7) {
                 OwlImage().frame(width: 28, height: 28).accessibilityHidden(true)
                 if !compact {
@@ -477,6 +486,26 @@ private struct WordPage: View {
     private static let tagNames = ["zk": "中考", "gk": "高考", "cet4": "CET-4", "cet6": "CET-6",
                                    "ky": "考研", "toefl": "TOEFL", "ielts": "IELTS", "gre": "GRE"]
     var body: some View {
+        let showRoots = model.tourIndex.map { AppModel.tourSteps[$0].target == .roots } ?? false
+        return ScrollViewReader { reader in
+            wordScroll
+                .tourTarget(.wordViewport)
+                .overlayPreferenceValue(TourTargets.self) { anchors in
+                    if showRoots, let anchor = anchors[.roots] {
+                        GeometryReader { viewport in
+                            let visible = CGRect(origin: .zero, size: viewport.size).insetBy(dx: -1, dy: -1)
+                            let bounds = viewport[anchor]
+                            let needsScroll = !bounds.isEmpty && !visible.contains(bounds)
+                            Color.clear.task(id: needsScroll) {
+                                if needsScroll { reader.scrollTo(TourTarget.roots, anchor: .center) }
+                            }
+                        }.allowsHitTesting(false)
+                    }
+                }
+        }
+    }
+
+    private var wordScroll: some View {
         ScrollView {
             Card(padding: compact ? 16 : 22) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -599,6 +628,8 @@ private struct WordPage: View {
                             Button("词根入门") { model.openRootAffixGuide() }
                                 .buttonStyle(PillButtonStyle())
                                 .help("零基础词根词缀入门、高频前后缀/词根速查与 1 分钟小测")
+                                .tourTarget(.roots)
+                                .id(TourTarget.roots)
                             Button("编辑助记") { model.sheet = .mnemonic }
                                 .buttonStyle(PillButtonStyle())
                                 .disabled(model.word.isEmpty)
@@ -781,7 +812,6 @@ private struct WordPage: View {
         Button(todayLabel) { model.addToday() }.buttonStyle(LookupButtonStyle(fixedWidth: width))
             .disabled(model.word.isEmpty || model.writing || ["AlreadyLearned", "AlreadyToday", "Planned", "Added", "Loading", "Missing"].contains(model.todayStatus))
             .help(model.todayStatusError)
-            .tourTarget("today")
     }
     private var todayLabel: String {
         switch model.todayStatus {
@@ -1188,7 +1218,7 @@ private struct TranslationPage: View {
                 }
                     .buttonStyle(MemoButtonStyle(accent: true)).disabled(model.translating)
             }
-            TextEditor(text: $model.translationInput).font(.system(size: 15)).padding(8).frame(height: 140).background(Palette.paper, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.border)).tourTarget("translation")
+            TextEditor(text: $model.translationInput).font(.system(size: 15)).padding(8).frame(height: 140).background(Palette.paper, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.border))
             Text("点击英文单词查看释义。").font(.system(size: 11)).foregroundStyle(Palette.muted)
             ScrollView {
                 VStack(spacing: 14) {

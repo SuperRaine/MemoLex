@@ -26,7 +26,7 @@ public partial class MainWindow
     private void ShowPendingUpdateNotice()
     {
         if(_pendingUpdateNotice==null||_updates==null||_updateNotice!=null||_exitRequested||_editingSettings
-            ||_onboardingTour!=null||!IsVisible||WindowState==WindowState.Minimized)return;
+            ||IsOnboardingOpen||!IsVisible||WindowState==WindowState.Minimized)return;
         var release=_pendingUpdateNotice;_pendingUpdateNotice=null;
         _updateNotice=UpdateNotificationDialog.Build(this,_updates,release);
         _editingSettings=true;ReleaseGlobalShortcut();if(_hover!=null)_hover.Enabled=false;

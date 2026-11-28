@@ -82,7 +82,7 @@
                 <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                     <Grid x:Name="SidebarLayout" Margin="18,13,18,13">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <StackPanel>
+                        <StackPanel x:Name="SidebarTopSection">
                             <Grid x:Name="SearchHeadingRow" Margin="2,0,2,9">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
@@ -119,14 +119,15 @@
                                 </ToggleButton>
                             </Grid>
                             <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions>
-                                <TextBox x:Name="SearchBox" Height="42" TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14.5" ToolTip="输入英文查释义，或用中文找单词" Margin="0,0,6,0" AutomationProperties.Name="输入英文或中文查词"/>
+                                <TextBox x:Name="SearchBox" Height="42" Padding="12,0" TextChanged="SearchBox_TextChanged" KeyDown="SearchBox_KeyDown" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14.5" ToolTip="输入英文查释义，或用中文找单词" Margin="0,0,6,0" AutomationProperties.Name="输入英文或中文查词"/>
                                 <Button x:Name="SearchButton" Grid.Column="1" Click="SearchButton_Click" Style="{StaticResource AccentButton}" Padding="0" Height="42" ToolTip="查询单词" AutomationProperties.Name="查询"><TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="16"/></Button>
                             </Grid>
-                            <Grid Margin="0,8,0,0">
+                            <Grid x:Name="SidebarPrimaryToolsGrid" Margin="0,8,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                 <Grid.Resources>
+                                    <Thickness x:Key="SidebarToolPadding">3,6</Thickness>
                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                        <Setter Property="Padding" Value="3,6"/>
+                                        <Setter Property="Padding" Value="{DynamicResource SidebarToolPadding}"/>
                                         <Setter Property="FontSize" Value="11.5"/>
                                         <Setter Property="FontWeight" Value="Medium"/>
                                         <Setter Property="Foreground" Value="{DynamicResource AccentDeepBrush}"/>
@@ -138,11 +139,12 @@
                                 <Button x:Name="ScreenshotButton" Grid.Column="2" Content="截图翻译" Click="ScreenshotButton_Click"/>
                                 <Button x:Name="TodayPlanButton" Grid.Column="4" Content="今日学习" Click="TodayPlanButton_Click"/>
                             </Grid>
-                            <Grid Margin="0,5,0,4">
+                            <Grid x:Name="SidebarSecondaryToolsGrid" Margin="0,5,0,4">
                                 <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
                                 <Grid.Resources>
+                                    <Thickness x:Key="SidebarSecondaryToolPadding">3,5.5</Thickness>
                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                        <Setter Property="Padding" Value="3,5.5"/>
+                                        <Setter Property="Padding" Value="{DynamicResource SidebarSecondaryToolPadding}"/>
                                         <Setter Property="FontSize" Value="11.5"/>
                                         <Setter Property="FontWeight" Value="Medium"/>
                                         <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
@@ -160,10 +162,11 @@
                                 <Button x:Name="DashboardButton" Grid.Column="4" Content="学习统计" Click="DashboardButton_Click" ToolTip="学习统计看板" AutomationProperties.Name="学习统计看板"/>
                             </Grid>
                         </StackPanel>
-                        <Grid Grid.Row="1" Margin="0,4,0,0">
+                        <Grid x:Name="SidebarListsGrid" Grid.Row="1" Margin="0,4,0,0" ClipToBounds="True">
                             <Grid.Resources>
+                                <Thickness x:Key="SidebarItemPadding">10,6</Thickness>
                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                    <Setter Property="Padding" Value="10,6"/>
+                                    <Setter Property="Padding" Value="{DynamicResource SidebarItemPadding}"/>
                                     <Setter Property="Margin" Value="0,1"/>
                                 </Style>
                                 <Style TargetType="local:SidebarWordList" BasedOn="{StaticResource {x:Type ListBox}}">
@@ -172,13 +175,13 @@
                                 </Style>
                             </Grid.Resources>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="*" MinHeight="60"/>
-                                <RowDefinition Height="16"/>
-                                <RowDefinition Height="*" MinHeight="60"/>
+                                <RowDefinition x:Name="SuggestionPaneRow" Height="*" MinHeight="52"/>
+                                <RowDefinition x:Name="SidebarSplitterRow" Height="16"/>
+                                <RowDefinition x:Name="HistoryPaneRow" Height="*" MinHeight="52"/>
                             </Grid.RowDefinitions>
                             <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <TextBlock Text="单词建议" Style="{StaticResource SectionLabel}" Margin="2,3,0,2" VerticalAlignment="Center"/>
+                                <Grid.RowDefinitions><RowDefinition x:Name="SuggestionHeaderRow" Height="24"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                <TextBlock Text="单词建议" Style="{StaticResource SectionLabel}" Margin="2,2,0,1" VerticalAlignment="Center"/>
                                 <local:SidebarWordList x:Name="SuggestionList" Grid.Row="1" SelectionChanged="SuggestionList_SelectionChanged">
                                     <ListBox.Resources>
                                         <DataTemplate DataType="{x:Type local:WordSuggestionItem}">
@@ -212,26 +215,26 @@
                                 </GridSplitter.Template>
                             </GridSplitter>
                             <Grid Grid.Row="2">
-                                <Grid.RowDefinitions><RowDefinition Height="24"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <Grid Margin="2,2,0,2">
+                                <Grid.RowDefinitions><RowDefinition x:Name="HistoryHeaderRow" Height="24"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                <Grid Margin="2,1,0,1">
                                     <TextBlock Text="最近查词" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
-                                    <Button x:Name="HistoryButton" Content="全部记录" Click="HistoryButton_Click" HorizontalAlignment="Right" FontSize="10.5" FontWeight="Medium" Foreground="#0A7FB3" Padding="6,3" Background="Transparent" BorderThickness="0" ToolTip="查看查词历史（Ctrl+H）"/>
+                                    <Button x:Name="HistoryButton" Content="全部记录" Click="HistoryButton_Click" HorizontalAlignment="Right" FontSize="10.5" FontWeight="Medium" Foreground="#0A7FB3" Padding="6,2" Background="Transparent" BorderThickness="0" ToolTip="查看查词历史（Ctrl+H）"/>
                                 </Grid>
                                 <local:SidebarWordList x:Name="HistoryList" Grid.Row="1" SelectionChanged="HistoryList_SelectionChanged">
                                     <ListBox.ItemTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Word}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" LineHeight="22" Padding="0,0,0,2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding DisplayTime}"/><TextBlock Grid.Column="1" Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#A9C0D3" VerticalAlignment="Center" Margin="8,0,0,0"/></Grid></DataTemplate></ListBox.ItemTemplate>
                                 </local:SidebarWordList>
-                                <TextBlock x:Name="HistoryEmptyText" Grid.Row="1" Text="查过的单词会出现在这里" FontSize="11.5" Foreground="#92A8BA" Margin="10,12" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="HistoryEmptyText" Grid.Row="1" Text="查过的单词会出现在这里" FontSize="11.5" Foreground="#92A8BA" Margin="10,10" IsHitTestVisible="False"/>
                             </Grid>
                         </Grid>
                         <Border x:Name="CloudNotepadCard" Grid.Row="2" Background="{DynamicResource CardSoftBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,12,13,12" Margin="0,12,0,0">
                             <StackPanel>
-                                <Grid Margin="0,0,0,9">
+                                <Grid x:Name="CloudHeaderGrid" Margin="0,0,0,9">
                                     <TextBlock Text="我的云词本" Foreground="{DynamicResource AccentDeepBrush}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
                                     <Button x:Name="RefreshNotepadsButton" Click="RefreshNotepadsButton_Click" Style="{StaticResource TitleButton}" Width="26" Height="26" HorizontalAlignment="Right" Margin="0,-3,-2,-3" ToolTip="刷新云词本" AutomationProperties.Name="刷新云词本"><TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12"/></Button>
                                 </Grid>
                                 <ComboBox x:Name="NotepadCombo" DisplayMemberPath="Title" SelectionChanged="NotepadCombo_SelectionChanged" Height="34" FontSize="12.5" ToolTip="一键添加的目标云词本"/>
                                 <TextBlock x:Name="CloudDetailText" Text="选择词本，一键收藏" FontSize="10.5" LineHeight="16" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="1,7,0,0"/>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,9,0,0">
+                                <StackPanel x:Name="CloudActionsPanel" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,9,0,0">
                                     <Button x:Name="EditNotepadButton" Click="EditNotepadButton_Click" Content="查看 / 编辑" FontSize="11.5" Padding="10,5" Margin="0,0,7,0"/>
                                     <Button x:Name="CreateNotepadButton" Click="CreateNotepadButton_Click" Content="新建" FontSize="11.5" Padding="10,5"/>
                                 </StackPanel>
@@ -421,6 +424,7 @@
                 </Grid>
             </Grid>
             <Border Grid.Row="2" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,11"><Grid Margin="18,0,20,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><local:StatusLabel x:Name="StatusText" Text="正在准备词典…" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,15,0"/><TextBlock x:Name="DictionaryCountText" Grid.Column="1" Text="内置词库" FontSize="10.5" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center"/></Grid></Border>
+            <Grid x:Name="OnboardingHost" Grid.RowSpan="3" Panel.ZIndex="900" Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
         </Grid>
     </Border>
 </Window>
