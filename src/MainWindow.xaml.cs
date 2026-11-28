@@ -944,10 +944,7 @@ public partial class MainWindow : Window
         var progress = FlashcardProgressStore.Load(_tokens.ProfileDirectory, accountId);
         var dialog = LearningDashboardDialog.Build(
             this, _preferences, progress, _stubbornWords?.Total ?? 0,
-            w => _ = LoadWordAsync(w),
-            spellingMistakes: _spellingMistakes,
-            mistakeBook: _mistakeBook,
-            openMistakeBook: OpenMistakeBookDialog);
+            w => _ = LoadWordAsync(w));
         dialog.ShowDialog();
         UpdateContextReviewButtons();
     }

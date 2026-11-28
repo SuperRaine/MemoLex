@@ -134,7 +134,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
             var gloss=CompactMeaning(rawMeaning);
             if(gloss.Length==0)continue;
 
-            var breakdown=FindBreakdownForMorpheme(candidateWord,key);
+            var breakdown=FindBreakdownForMorpheme(candidateWord,key,MnemonicParts.ExtractPrimaryPos(rawMeaning));
             IReadOnlyList<MorphemeSegment> segments;
             string explanation;
             if(breakdown!=null)
@@ -142,12 +142,13 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
                 segments=breakdown.Parts.Select(p=>new MorphemeSegment(
                     p.Form,
                     p.Meaning,
-                    MnemonicParts.NormalizeFormKey(p.Form).Equals(key,StringComparison.OrdinalIgnoreCase))).ToArray();
+                    MnemonicParts.NormalizeFormKey(p.Form).Equals(key,StringComparison.OrdinalIgnoreCase),
+                    p.Role)).ToArray();
                 explanation=breakdown.Explanation;
             }
             else
             {
-                segments=BuildFallbackSegments(candidateWord,key,morphemeMeaning);
+                segments=BuildFallbackSegments(candidateWord,key,morphemeMeaning,MnemonicParts.ExtractPrimaryPos(rawMeaning));
                 explanation=gloss;
             }
 
@@ -172,13 +173,13 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         }
         return chosen;
     }
-    private MnemonicBreakdown? FindBreakdownForMorpheme(string word,string normalizedKey)
+    private MnemonicBreakdown? FindBreakdownForMorpheme(string word,string normalizedKey,string? primaryPos=null)
     {
         var notes=Get(word);
         foreach(var note in notes)
         {
             if(MnemonicTypes.Normalize(note.NoteType) is not ("词根词缀" or "派生"))continue;
-            foreach(var b in MnemonicParts.Parse(word,note.NoteType,note.Text))
+            foreach(var b in MnemonicParts.Parse(word,note.NoteType,note.Text,wordPrimaryPos:primaryPos))
             {
                 if(b.Parts.Any(p=>MnemonicParts.NormalizeFormKey(p.Form).Equals(normalizedKey,StringComparison.OrdinalIgnoreCase)))
                     return b;
@@ -186,15 +187,23 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         }
         return null;
     }
-    private static IReadOnlyList<MorphemeSegment> BuildFallbackSegments(string word,string normalizedKey,string rootMeaning)
+    private static IReadOnlyList<MorphemeSegment> BuildFallbackSegments(string word,string normalizedKey,string rootMeaning,string? primaryPos=null)
     {
         var core=normalizedKey.Trim('-');
         var idx=core.Length>0?word.IndexOf(core,StringComparison.OrdinalIgnoreCase):-1;
-        if(idx<0)return [new(word,rootMeaning,true)];
+        if(idx<0)return [new(word,rootMeaning,true,"词根")];
         var list=new List<MorphemeSegment>(3);
-        if(idx>0)list.Add(new(word[..idx]+"-","",false));
-        list.Add(new(word.Substring(idx,core.Length),rootMeaning,true));
-        if(idx+core.Length<word.Length)list.Add(new("-"+word[(idx+core.Length)..],"",false));
+        if(idx>0)
+        {
+            var pre=word[..idx]+"-";
+            list.Add(new(pre,"",false,MnemonicParts.ClassifyRole(pre,"",0,2,primaryPos)));
+        }
+        list.Add(new(word.Substring(idx,core.Length),rootMeaning,true,"词根"));
+        if(idx+core.Length<word.Length)
+        {
+            var suf="-"+word[(idx+core.Length)..];
+            list.Add(new(suf,"",false,MnemonicParts.ClassifyRole(suf,"",list.Count,list.Count+1,primaryPos)));
+        }
         return list;
     }
     private static string CompactMeaning(string? meaning)

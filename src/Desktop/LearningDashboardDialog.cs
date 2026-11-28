@@ -12,10 +12,7 @@ internal static class LearningDashboardDialog
         Preferences preferences,
         FlashcardProgressSnapshot? stubbornProgress,
         int stubbornTotal,
-        Action<string> lookupWord,
-        SpellingMistakeStore? spellingMistakes = null,
-        MistakeBookStore? mistakeBook = null,
-        Action? openMistakeBook = null)
+        Action<string> lookupWord)
     {
         var dialog = InputDialog.Shell(owner, "学习统计看板", out var body);
         dialog.Width = 660;
@@ -182,76 +179,6 @@ internal static class LearningDashboardDialog
         }
         topCard.Child = topStack;
         body.Children.Add(topCard);
-
-        // Mistake book & spelling summary card
-        if (mistakeBook != null || spellingMistakes != null)
-        {
-            var mistakeCount = mistakeBook?.Count ?? 0;
-            var activeMistakes = spellingMistakes?.ListActive() ?? [];
-            var practiceCard = new Border
-            {
-                CornerRadius = new CornerRadius(12),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(16, 13, 16, 13),
-                Margin = new Thickness(0, 0, 0, 12)
-            };
-            practiceCard.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
-            practiceCard.SetResourceReference(Border.BorderBrushProperty, "PillBorderBrush");
-
-            var practiceDock = new DockPanel();
-            if (openMistakeBook != null)
-            {
-                var openBtn = new Button
-                {
-                    Content = mistakeCount > 0 ? $"打开错题本（{mistakeCount}）" : "打开错题本",
-                    FontSize = 12,
-                    Padding = new Thickness(13, 6.5, 13, 6.5),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(12, 0, 0, 0)
-                };
-                if (Application.Current.TryFindResource(mistakeCount > 0 ? "AccentButton" : "PillButton") is Style btnStyle) openBtn.Style = btnStyle;
-                openBtn.Click += (_, _) =>
-                {
-                    dialog.Close();
-                    openMistakeBook();
-                };
-                DockPanel.SetDock(openBtn, Dock.Right);
-                practiceDock.Children.Add(openBtn);
-            }
-
-            var practiceInfo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var practiceTitle = new TextBlock
-            {
-                Text = "错题本与拼写巩固",
-                FontSize = 13,
-                FontWeight = FontWeights.SemiBold
-            };
-            practiceTitle.SetResourceReference(TextBlock.ForegroundProperty, "InkStrongBrush");
-            practiceInfo.Children.Add(practiceTitle);
-
-            var descParts = new List<string>
-            {
-                mistakeCount > 0 ? $"当前错题本 {mistakeCount} 个待巩固单词" : "错题本暂无待巩固单词"
-            };
-            if (activeMistakes.Count > 0)
-                descParts.Add($"易错拼写 {activeMistakes.Count} 词：{string.Join("、", activeMistakes.Take(3).Select(m => $"{m.Word}（{m.CorrectOption}/{m.WrongOption}）"))}");
-            else
-                descParts.Add("拼写默写与例句选择题答错会自动分类收录，多次答对后自动移出");
-
-            var practiceDesc = new TextBlock
-            {
-                Text = string.Join(" · ", descParts),
-                FontSize = 11.5,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 4, 0, 0)
-            };
-            practiceDesc.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            practiceInfo.Children.Add(practiceDesc);
-            practiceDock.Children.Add(practiceInfo);
-
-            practiceCard.Child = practiceDock;
-            body.Children.Add(practiceCard);
-        }
 
         // Exam countdown card if enabled
         if (preferences.ShowExamCountdown && preferences.ExamDate is { } examDate)

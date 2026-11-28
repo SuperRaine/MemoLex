@@ -206,16 +206,32 @@ internal static class MorphemeGroupPracticeDialog
                 }
                 var seg = member.Segments[i];
                 var chipStack = new StackPanel { Orientation = Orientation.Vertical };
+                var formRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 var formLbl = new TextBlock
                 {
                     Text = seg.Form,
                     FontSize = 13.5,
                     FontWeight = FontWeights.Bold,
+                    VerticalAlignment = VerticalAlignment.Center,
                     Foreground = seg.IsTargetRoot
                         ? ThemeManager.Res("MutedBrush", "#5B7A91", "#9AB3C7")
                         : ThemeManager.Hex(ThemeManager.IsDark ? "#67D2FF" : "#0A7FB3")
                 };
-                chipStack.Children.Add(formLbl);
+                formRow.Children.Add(formLbl);
+                if (showMeanings && !seg.IsTargetRoot && !string.IsNullOrWhiteSpace(seg.Role))
+                {
+                    var roleLbl = new TextBlock
+                    {
+                        Text = seg.Role,
+                        FontSize = 9,
+                        FontWeight = FontWeights.SemiBold,
+                        Margin = new Thickness(4, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = ThemeManager.Res("AccentDeepBrush", "#0A7FB3", "#67D2FF")
+                    };
+                    formRow.Children.Add(roleLbl);
+                }
+                chipStack.Children.Add(formRow);
                 if (showMeanings && !string.IsNullOrWhiteSpace(seg.Meaning))
                 {
                     var segMean = new TextBlock
@@ -485,7 +501,13 @@ internal static class MorphemeGroupPracticeDialog
             var current = questions[currentIndex];
             var affixes = current.Segments.Where(s => !s.IsTargetRoot).ToArray();
             affixHintText.Text = affixes.Length > 0
-                ? "词缀线索：" + string.Join(" ＋ ", affixes.Select(a => string.IsNullOrWhiteSpace(a.Meaning) ? a.Form : $"{a.Form}（{a.Meaning}）"))
+                ? "词缀线索：" + string.Join(" ＋ ", affixes.Select(a =>
+                {
+                    var rolePrefix = string.IsNullOrWhiteSpace(a.Role) ? "" : $"{a.Role}：";
+                    return string.IsNullOrWhiteSpace(a.Meaning)
+                        ? (string.IsNullOrWhiteSpace(a.Role) ? a.Form : $"{a.Form}（{a.Role}）")
+                        : $"{a.Form}（{rolePrefix}{a.Meaning}）";
+                }))
                 : $"构词线索：{current.Explanation}";
             affixHintText.Visibility = Visibility.Visible;
         };

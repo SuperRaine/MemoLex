@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace MemoLex.Core;
 
-public sealed record MorphemeSegment(string Form, string Meaning, bool IsTargetRoot);
+public sealed record MorphemeSegment(string Form, string Meaning, bool IsTargetRoot, string Role = "词根");
 
 public sealed record MorphemePracticeMember(
     string Word,

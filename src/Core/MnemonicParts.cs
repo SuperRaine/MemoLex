@@ -28,6 +28,59 @@ public static partial class MnemonicParts
     [GeneratedRegex(@"^-?[a-z]+(?:\([a-z]+(?:→[a-z]+)?\))?[a-z]*-?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UnlabeledPart();
 
+    private static readonly HashSet<string> PureNounSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "-ion", "-tion", "-sion", "-ation", "-ition", "-ment", "-ness", "-ity", "-ety",
+        "-ance", "-ence", "-ancy", "-ency", "-ism", "-ist", "-ee", "-eer", "-ier", "-ess",
+        "-ian", "-ship", "-hood", "-dom", "-age", "-ure", "-ture", "-ature", "-ery",
+        "-logy", "-ology", "-ics", "-graph", "-graphy", "-gram", "-scope", "-meter", "-metry",
+        "-phobia", "-phile", "-cracy", "-crat", "-archy", "-um", "-ium", "-us", "-sis",
+        "-osis", "-itis", "-ain", "-ette", "-let", "-ling", "-ade", "-cy", "-sy",
+        "-tude", "-itude", "-ule", "-cule", "-cle", "-mony", "-er", "-or", "-on"
+    };
+
+    private static readonly HashSet<string> PureVerbSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "-ize", "-ise", "-ify", "-fy", "-esce"
+    };
+
+    private static readonly HashSet<string> PureAdjectiveSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "-able", "-ible", "-ble", "-ful", "-less", "-ous", "-ious", "-eous", "-uous",
+        "-ical", "-etic", "-atic", "-like", "-some", "-id", "-ile", "-escent", "-most",
+        "-proof", "-free", "-worthy", "-fold"
+    };
+
+    private static readonly HashSet<string> PureAdverbSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "-ally", "-ily", "-wards", "-wise", "-ways"
+    };
+
+    private static readonly HashSet<string> MultiPosSuffixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "-ate", "-al", "-ial", "-ual", "-ic", "-ive", "-ative", "-itive", "-ary", "-ory",
+        "-ar", "-ant", "-ent", "-ient", "-en", "-ish", "-y", "-ry", "-ine", "-ite",
+        "-ing", "-ed", "-ly", "-ward", "-th", "-ty"
+    };
+
+    private static readonly HashSet<string> CausativeVerbPrefixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "en-", "em-", "be-"
+    };
+
+    private static readonly HashSet<string> NegationPrefixes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "un-", "in-", "im-", "il-", "ir-", "non-", "dis-", "mis-",
+        "anti-", "counter-", "contra-", "mal-", "de-"
+    };
+
+    private static readonly HashSet<string> GenericTailMeanings = new(StringComparer.Ordinal)
+    {
+        "词尾", "名词词尾", "名词后缀", "动词词尾", "动词后缀",
+        "形容词词尾", "形容词后缀", "副词词尾", "副词后缀",
+        "拉丁名词词尾", "法语来源的动词词尾", "动词或形容词词尾", "名词或形容词词尾"
+    };
+
     public static string NormalizeFormKey(string form)
     {
         var trimmed = form.Trim().ToLowerInvariant();
@@ -35,31 +88,212 @@ public static partial class MnemonicParts
         return cleaned.Length > 0 ? cleaned : trimmed;
     }
 
-    public static string ClassifyRole(string form, int index, int totalCount)
+    public static string ExtractPrimaryPos(string? displayMeaning)
+    {
+        if (string.IsNullOrWhiteSpace(displayMeaning)) return "";
+        var lines = displayMeaning.Replace("\r\n", "\n").Replace('\r', '\n')
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var groups = new List<string>();
+        foreach (var line in lines)
+        {
+            var g = NormalizePosGroup(DictionaryEntry.SplitDisplaySense(line).PartOfSpeech);
+            if (g.Length > 0 && !groups.Contains(g, StringComparer.Ordinal))
+                groups.Add(g);
+        }
+        if (groups.Count == 0) return "";
+        // Prefix "only:" when the word has a single unambiguous POS (e.g. arrival -> "only:n"),
+        // allowing multi-POS final suffixes like -al to resolve accurately even if a template gloss says "与……有关的".
+        return groups.Count == 1 ? "only:" + groups[0] : groups[0];
+    }
+
+    private static (string Pos, bool IsExclusive) ParsePosHint(string? wordPrimaryPos)
+    {
+        if (string.IsNullOrWhiteSpace(wordPrimaryPos)) return ("", false);
+        var trimmed = wordPrimaryPos.Trim();
+        if (trimmed.StartsWith("only:", StringComparison.OrdinalIgnoreCase))
+            return (NormalizePosGroup(trimmed[5..]), true);
+        return (NormalizePosGroup(trimmed), false);
+    }
+
+    private static string NormalizePosGroup(string? pos)
+    {
+        if (string.IsNullOrWhiteSpace(pos)) return "";
+        var p = pos.Trim().ToLowerInvariant();
+        if (p.StartsWith("adv") || p.StartsWith("ad.")) return "adv";
+        if (p.StartsWith("adj") || p.StartsWith("a.")) return "adj";
+        if (p.StartsWith("vt") || p.StartsWith("vi") || p.StartsWith("v.")) return "v";
+        if (p.StartsWith("n.") || p == "n") return "n";
+        if (p.StartsWith("num")) return "num";
+        return "";
+    }
+
+    public static string ClassifyRole(string form, int index, int totalCount) =>
+        ClassifyRole(form, "", index, totalCount, null);
+
+    public static string ClassifyRole(string form, string meaning, int index, int totalCount, string? wordPrimaryPos = null)
     {
         var trimmed = form.Trim();
-        if (trimmed.EndsWith('-') && !trimmed.StartsWith('-')) return "前缀";
-        if (trimmed.StartsWith('-') && !trimmed.EndsWith('-')) return "后缀";
-        if (trimmed.StartsWith('-') && trimmed.EndsWith('-')) return "词缀";
-        if (index == 0 && totalCount >= 2 && trimmed.Length <= 3 && !trimmed.Contains(' ')) return "词根";
+        var key = NormalizeFormKey(trimmed);
+        var (pos, isExclusive) = ParsePosHint(wordPrimaryPos);
+        var isFinalSuffix = index == totalCount - 1;
+
+        if (key.StartsWith('-') && !key.EndsWith('-'))
+            return ClassifySuffixRole(key, meaning, pos, isExclusive && isFinalSuffix);
+        if (key.EndsWith('-') && !key.StartsWith('-'))
+            return ClassifyPrefixRole(key, meaning, pos);
+        if (key.StartsWith('-') && key.EndsWith('-'))
+            return "词缀";
         return "词根";
+    }
+
+    private static string ClassifySuffixRole(string key, string meaning, string pos, bool exclusiveFinalPos)
+    {
+        var m = (meaning ?? "").Trim();
+
+        // 0. If this is the final suffix of a single-POS word and the suffix itself is genuinely multi-POS
+        // (e.g. -al in arrival [n.], -ly in friendly [adj.], -ate in candidate [n.]), trust the word's exclusive POS.
+        if (exclusiveFinalPos && MultiPosSuffixes.Contains(key))
+        {
+            if (pos == "n") return "名词后缀";
+            if (pos == "v") return "动词后缀";
+            if (pos == "adj") return "形容词后缀";
+            if (pos == "adv") return "副词后缀";
+            if (pos == "num") return "数词后缀";
+        }
+
+        // 1. Explicit POS labels authored inside the meaning text.
+        if (m.Contains("名词或形容词") || m.Contains("形容词或名词"))
+            return pos == "n" ? "名词后缀" : pos == "adj" ? "形容词后缀" : "名/形后缀";
+        if (m.Contains("动词或形容词") || m.Contains("形容词或动词"))
+            return pos == "v" ? "动词后缀" : pos == "adj" ? "形容词后缀" : "动/形后缀";
+        if (m.Contains("名词或动词") || m.Contains("动词或名词"))
+            return pos == "n" ? "名词后缀" : pos == "v" ? "动词后缀" : "名/动后缀";
+        if (m.Contains("形容词或副词") || m.Contains("副词或形容词"))
+            return pos == "adv" ? "副词后缀" : pos == "adj" ? "形容词后缀" : "形/副后缀";
+        if (m.Contains("副词")) return "副词后缀";
+        if (m.Contains("形容词")) return "形容词后缀";
+        if (m.Contains("动词") || m.Contains("动作词尾") || m.Contains("反复动作")) return "动词后缀";
+        if (m.Contains("名词") || m.Contains("物体词尾") || m.Contains("物质名称") || m.Contains("元素名")
+            || m.Contains("地点词尾") || m.Contains("小称词尾"))
+            return "名词后缀";
+        if (m.Contains("序数") || m.Contains("十的倍数") || m.Contains("数词"))
+            return "数词后缀";
+
+        // 2. Semantic cues from the authored meaning (keeps role consistent with the displayed gloss).
+        if (m.Length > 0)
+        {
+            if (m.Contains("……地") || m.Contains("地，表") || m.Contains("地；表") || m.Contains("在……方面"))
+                return "副词后缀";
+            if (m.Contains("朝……方向") || m.Contains("朝某方向"))
+                return pos == "adj" ? "形容词后缀" : "副词后缀";
+            if ((m.StartsWith('使') || m.Contains("使成为") || m.Contains("使变得") || m.Contains("使……") || m.Contains("化为") || m.Contains("变成"))
+                && !m.EndsWith('的'))
+                return "动词后缀";
+
+            var hasAdjCue = m.EndsWith('的') || m.Contains("……的") || m.Contains("有关的") || m.Contains("相关的")
+                || m.Contains("倾向的") || m.Contains("性质的") || m.Contains("特点的") || m.Contains("作用的")
+                || m.Contains("能力的") || m.Contains("满……的") || m.Contains("缺少……的") || m.Contains("制成的")
+                || m.Contains("比较级") || m.Contains("最高级");
+            var hasNounCue = m.Contains("的人") || m.Contains("相关的人") || m.Contains("相关场所") || m.Contains("相关事物")
+                || m.Contains("从业者") || m.Contains("信奉者") || m.Contains("行为") || m.Contains("过程")
+                || m.Contains("结果") || m.Contains("状态") || m.Contains("性质") || m.Contains("程度")
+                || m.Contains("领域") || m.Contains("身份") || m.Contains("关系") || m.Contains("技能")
+                || m.Contains("思想") || m.Contains("制度") || m.Contains("学说") || m.Contains("学科")
+                || m.Contains("研究") || m.Contains("行业") || m.Contains("集合") || m.Contains("场所")
+                || m.Contains("数量") || m.Contains("工具") || m.Contains("装置") || m.Contains("微粒")
+                || m.Contains("事物") || m.Contains("用品") || m.Contains("复数") || m.Contains("现象")
+                || m.Contains("机构") || m.Contains("职能") || m == "人";
+
+            if (hasAdjCue && hasNounCue)
+            {
+                if (m.Contains("具有……性质的") || m.Contains("有……性质的") || m.Contains("有……作用或性质的")
+                    || m.Contains("有……作用或倾向的") || m.Contains("具有……作用的") || m.Contains("有……特点的")
+                    || m.Contains("有……能力的"))
+                    return "形容词后缀";
+                return pos == "n" ? "名词后缀" : pos == "adj" ? "形容词后缀" : "形/名后缀";
+            }
+            if (hasAdjCue)
+                return key == "-ing" && pos == "n" ? "名词后缀" : "形容词后缀";
+            if (hasNounCue)
+                return "名词后缀";
+            if (m.Contains("正在进行"))
+                return pos == "n" ? "名词后缀" : "形容词后缀";
+        }
+
+        // 3. Canonical English suffix classification.
+        if (PureVerbSuffixes.Contains(key)) return "动词后缀";
+        if (PureAdverbSuffixes.Contains(key)) return "副词后缀";
+        if (PureNounSuffixes.Contains(key)) return "名词后缀";
+        if (PureAdjectiveSuffixes.Contains(key)) return "形容词后缀";
+
+        if (MultiPosSuffixes.Contains(key))
+        {
+            if (pos == "v") return "动词后缀";
+            if (pos == "n") return "名词后缀";
+            if (pos == "adj") return "形容词后缀";
+            if (pos == "adv") return "副词后缀";
+            if (pos == "num") return "数词后缀";
+            if (key is "-ly" or "-ward") return "副词后缀";
+            if (key is "-ate" or "-en") return "动词后缀";
+            if (key is "-y" or "-ry" or "-th" or "-ty") return "名词后缀";
+            return "形容词后缀";
+        }
+
+        return "后缀";
+    }
+
+    private static string ClassifyPrefixRole(string key, string meaning, string pos)
+    {
+        var m = (meaning ?? "").Trim();
+        if (m.Contains("动词")) return "动词前缀";
+        if (m.Contains("形容词")) return "形容词前缀";
+        if (m.Contains("副词")) return "副词前缀";
+        if (m.Contains("名词")) return "名词前缀";
+
+        if (CausativeVerbPrefixes.Contains(key)
+            && (pos == "v" || m.StartsWith('使') || m.Contains("使成为") || m.Contains("使具有")
+                || m.Contains("使进入") || m.Contains("遍及") || m.Contains("置于")))
+            return "动词前缀";
+
+        if (key == "a-" && (m.Contains("处于") || m.Contains("状态") || m.StartsWith('在')))
+            return pos == "adv" ? "副词前缀" : pos == "adj" ? "形容词前缀" : "形/副前缀";
+
+        if (NegationPrefixes.Contains(key)
+            && (m.Contains('不') || m.Contains('非') || m.Contains('无') || m.Contains('未')
+                || m.Contains("反向") || m.Contains("相反") || m.Contains("否定") || m.Contains("取消")
+                || m.Contains("错误") || m.Contains("去掉") || m.Contains("去除") || m.Contains("对抗")))
+            return "否定前缀";
+
+        return "前缀";
     }
 
     public static string BuildFocusExplanation(string form, string meaning, string role, IReadOnlyList<string>? examples)
     {
         var cleanMeaning = meaning.Trim().TrimEnd('。', '；', ';');
-        var baseText = $"{role} {form} 表示「{cleanMeaning}」";
+        string baseText;
+        if (GenericTailMeanings.Contains(cleanMeaning) && role is not ("前缀" or "后缀" or "词缀" or "词根"))
+        {
+            var posVerb = role.Replace("后缀", "").Replace("前缀", "");
+            baseText = $"{role} {form}（构成{posVerb}）";
+        }
+        else
+        {
+            baseText = $"{role} {form} 表示「{cleanMeaning}」";
+        }
+
         if (examples is { Count: > 0 })
             return $"{baseText}，常见于 {string.Join("、", examples)}。";
         return $"{baseText}。";
     }
 
     public static IReadOnlyList<MnemonicBreakdown> Parse(string word, string? type, string text,
-        Func<string, string, string, IReadOnlyList<string>>? findExamples = null) =>
-        Analyze(word, type, text, findExamples).Breakdowns;
+        Func<string, string, string, IReadOnlyList<string>>? findExamples = null,
+        string? wordPrimaryPos = null) =>
+        Analyze(word, type, text, findExamples, wordPrimaryPos).Breakdowns;
 
     public static MnemonicAnalysis Analyze(string word, string? type, string text,
-        Func<string, string, string, IReadOnlyList<string>>? findExamples = null)
+        Func<string, string, string, IReadOnlyList<string>>? findExamples = null,
+        string? wordPrimaryPos = null)
     {
         if (MnemonicTypes.Normalize(type) is not ("词根词缀" or "派生"))
             return new([], text);
@@ -70,7 +304,7 @@ public static partial class MnemonicParts
 
         foreach (var line in lines)
         {
-            if (breakdowns.Count < 3 && TryParseLine(word, line, breakdowns.Count == 0, findExamples, out var breakdown, out var extraBefore, out var extraAfter))
+            if (breakdowns.Count < 3 && TryParseLine(word, line, breakdowns.Count == 0, findExamples, wordPrimaryPos, out var breakdown, out var extraBefore, out var extraAfter))
             {
                 if (!string.IsNullOrWhiteSpace(extraBefore))
                     remaining.Add(extraBefore);
@@ -93,6 +327,7 @@ public static partial class MnemonicParts
         string line,
         bool isPrimary,
         Func<string, string, string, IReadOnlyList<string>>? findExamples,
+        string? wordPrimaryPos,
         out MnemonicBreakdown breakdown,
         out string? extraBefore,
         out string? extraAfter)
@@ -149,11 +384,15 @@ public static partial class MnemonicParts
             }
         }
 
+        // Only pass target word's POS to the primary breakdown so nested stem breakdowns
+        // (e.g. "educate" inside "education") don't inherit the derived noun's POS.
+        var linePos = isPrimary ? wordPrimaryPos : null;
+
         var parts = new List<MnemonicPart>(rawParts.Count);
         for (var i = 0; i < rawParts.Count; i++)
         {
             var (form, meaning) = rawParts[i];
-            var role = ClassifyRole(form, i, rawParts.Count);
+            var role = ClassifyRole(form, meaning, i, rawParts.Count, linePos);
             var examples = meaning.Length > 0 && findExamples != null
                 ? findExamples(form, meaning, word)
                 : [];

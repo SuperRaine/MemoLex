@@ -22,7 +22,8 @@ public partial class MainWindow
         foreach(var note in _displayedNotes)
         {
             var stack=new StackPanel();
-            var analysis=MnemonicParts.Analyze(word,note.NoteType,note.Text,(form,meaning,current)=>_mnemonics.FindMorphemeExamples(form,meaning,current));
+            var primaryPos=MnemonicParts.ExtractPrimaryPos(_dictionary.Lookup(word)?.DisplayMeaning);
+            var analysis=MnemonicParts.Analyze(word,note.NoteType,note.Text,(form,meaning,current)=>_mnemonics.FindMorphemeExamples(form,meaning,current),primaryPos);
             var hasBreakdowns=analysis.Breakdowns.Count>0;
 
             var header=new Grid{Margin=new Thickness(0,0,0,hasBreakdowns?6:4)};
@@ -292,11 +293,15 @@ public partial class MainWindow
             }
             var choice=index;
             var body=new StackPanel{Orientation=Orientation.Vertical};
-            var formTb=new TextBlock{Text=part.Form,FontSize=14,FontWeight=FontWeights.Bold};
+            var topRow=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            var formTb=new TextBlock{Text=part.Form,FontSize=14,FontWeight=FontWeights.Bold,VerticalAlignment=VerticalAlignment.Center};
             formTb.SetResourceReference(TextBlock.ForegroundProperty,"AccentDeepBrush");
-            var meanTb=new TextBlock{Text=part.Meaning,FontSize=11,Margin=new Thickness(0,1,0,0),TextWrapping=TextWrapping.Wrap,MaxWidth=185};
+            topRow.Children.Add(formTb);
+            if(!string.IsNullOrWhiteSpace(part.Role))
+                topRow.Children.Add(BuildMorphemeRoleBadge(part.Role));
+            var meanTb=new TextBlock{Text=part.Meaning,FontSize=11,Margin=new Thickness(0,2,0,0),TextWrapping=TextWrapping.Wrap,MaxWidth=195};
             meanTb.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");
-            body.Children.Add(formTb);
+            body.Children.Add(topRow);
             body.Children.Add(meanTb);
             var chip=new Button
             {
@@ -336,6 +341,47 @@ public partial class MainWindow
         wrapper.Children.Add(builder);
         wrapper.Children.Add(familyDrawer);
         return wrapper;
+    }
+
+    internal static Border BuildMorphemeRoleBadge(string role,double fontSize=9.5)
+    {
+        var dark=Desktop.ThemeManager.IsDark;
+        var (bg,bd,fg)=role switch
+        {
+            var r when r.Contains("动词")||r.Contains("动/")||r.Contains("/动") =>
+                (dark?"#0D3829":"#DCFCE7",dark?"#1C6B4E":"#A7F3D0",dark?"#34D399":"#0E7C55"),
+            var r when r.Contains("副词")||r.Contains("副/")||r.Contains("/副") =>
+                (dark?"#2E1A47":"#F3E8FF",dark?"#5B338A":"#E9D5FF",dark?"#D8B4FE":"#7E22CE"),
+            var r when r.Contains("形容词")||r.Contains("形/")||r.Contains("/形") =>
+                (dark?"#3B2810":"#FEF3C7",dark?"#754F1A":"#FDE68A",dark?"#FBBF5C":"#B45309"),
+            var r when r.Contains("名词")||r.Contains("名/")||r.Contains("/名") =>
+                (dark?"#0C334D":"#E0F2FE",dark?"#1E5A80":"#BAE6FD",dark?"#7DD3FC":"#0369A1"),
+            var r when r.Contains("否定") =>
+                (dark?"#3D1520":"#FFE4E6",dark?"#7C283B":"#FECDD3",dark?"#FDA4AF":"#BE123C"),
+            var r when r.Contains("数词") =>
+                (dark?"#103736":"#CCFBF1",dark?"#1D6460":"#99F6E4",dark?"#5EEAD4":"#0F766E"),
+            "前缀" or "后缀" or "词缀" =>
+                (dark?"#133140":"#E6F4F9",dark?"#245369":"#C5E4F0",dark?"#67C6E3":"#0F6E8C"),
+            _ =>
+                (dark?"#1E2D3B":"#EEF3F7",dark?"#32485C":"#D7E3EC",dark?"#9AB2C5":"#526C80")
+        };
+        return new Border
+        {
+            Background=Desktop.ThemeManager.Hex(bg),
+            BorderBrush=Desktop.ThemeManager.Hex(bd),
+            BorderThickness=new Thickness(0.8),
+            CornerRadius=new CornerRadius(5),
+            Padding=new Thickness(5,1,5,1),
+            Margin=new Thickness(5,0,0,0),
+            VerticalAlignment=VerticalAlignment.Center,
+            Child=new TextBlock
+            {
+                Text=role,
+                FontSize=fontSize,
+                FontWeight=FontWeights.SemiBold,
+                Foreground=Desktop.ThemeManager.Hex(fg)
+            }
+        };
     }
 
     private sealed class MorphemeWrapPanel : Panel

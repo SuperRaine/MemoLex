@@ -1136,9 +1136,10 @@ internal static class StubbornFlashcards
             var noteText = stored?.Text ?? mnemonic(word);
             if (string.IsNullOrWhiteSpace(noteText)) return;
             cachedMnemonicText = noteText;
+            var primaryPos = MnemonicParts.ExtractPrimaryPos(dictionary.Lookup(word)?.DisplayMeaning);
             cachedMnemonicAnalysis = stored != null && mnemonicStore != null
-                ? MnemonicParts.Analyze(word, stored.NoteType, stored.Text, (f, m, c) => mnemonicStore.FindMorphemeExamples(f, m, c))
-                : MnemonicParts.Analyze(word, "词根词缀", noteText);
+                ? MnemonicParts.Analyze(word, stored.NoteType, stored.Text, (f, m, c) => mnemonicStore.FindMorphemeExamples(f, m, c), primaryPos)
+                : MnemonicParts.Analyze(word, "词根词缀", noteText, wordPrimaryPos: primaryPos);
         }
 
         void RenderBackMnemonic(string word)
@@ -1244,9 +1245,19 @@ internal static class StubbornFlashcards
 
                     var idx = i;
                     var chipText = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-                    var formLbl = new TextBlock { Text = part.Form, FontSize = 13.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 5, 0) };
+                    var formLbl = new TextBlock { Text = part.Form, FontSize = 13.5, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
                     formLbl.SetResourceReference(TextBlock.ForegroundProperty, "AccentDeepBrush");
                     chipText.Children.Add(formLbl);
+                    if (!string.IsNullOrWhiteSpace(part.Role))
+                    {
+                        var rolePill = MainWindow.BuildMorphemeRoleBadge(part.Role, fontSize: 9);
+                        rolePill.Margin = new Thickness(4, 0, 5, 0);
+                        chipText.Children.Add(rolePill);
+                    }
+                    else
+                    {
+                        formLbl.Margin = new Thickness(0, 0, 5, 0);
+                    }
                     var meanLbl = new TextBlock { Text = part.Meaning, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
                     meanLbl.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
                     chipText.Children.Add(meanLbl);

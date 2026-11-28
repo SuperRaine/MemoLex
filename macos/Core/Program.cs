@@ -554,11 +554,14 @@ internal sealed class CoreService : IDisposable
             default: throw new ArgumentException("不支持的操作。");
         }
     }
-    private object DisplayNotes(string word, string? accountKey) =>
-        _notes.Get(word, accountKey).Select(note =>
+    private object DisplayNotes(string word, string? accountKey)
+    {
+        var primaryPos = MnemonicParts.ExtractPrimaryPos(_dictionary.Lookup(word)?.DisplayMeaning);
+        return _notes.Get(word, accountKey).Select(note =>
         {
             var analysis = MnemonicParts.Analyze(word, note.NoteType, note.Text,
-                (form, meaning, current) => _notes.FindMorphemeExamples(form, meaning, current));
+                (form, meaning, current) => _notes.FindMorphemeExamples(form, meaning, current),
+                primaryPos);
             var linkSource = analysis.Breakdowns.Count > 0 ? analysis.RemainingText : note.Text;
             var linkableWords = _dictionary.ExtractMnemonicLinkableWords(linkSource, word);
             return new
@@ -569,6 +572,7 @@ internal sealed class CoreService : IDisposable
                 LinkableWords = linkableWords
             };
         }).ToArray();
+    }
 
     private async Task<Vocabulary?> ResolveCachedWordAsync(string word, string accountKey, CancellationToken cancellation)
     {

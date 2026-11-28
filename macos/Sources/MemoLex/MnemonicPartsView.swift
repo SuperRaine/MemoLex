@@ -70,6 +70,7 @@ private struct MnemonicBreakdownView: View {
                     let part = parts[index]
                     let form = part["form"].text
                     let meaning = part["meaning"].text
+                    let role = part["role"].text
                     let focus = part["focusExplanation"].text
                     if index > 0 {
                         Text("＋")
@@ -89,6 +90,7 @@ private struct MnemonicBreakdownView: View {
                         MorphemeChipCard(
                             form: form,
                             meaning: meaning,
+                            role: role,
                             tooltip: focus.isEmpty ? meaning : focus,
                             lit: allLit || selected.contains(index),
                             active: !allLit && selected.contains(index),
@@ -264,6 +266,7 @@ private struct MnemonicBreakdownView: View {
 private struct MorphemeChipCard: View {
     let form: String
     let meaning: String
+    let role: String
     let tooltip: String
     let lit: Bool
     let active: Bool
@@ -271,14 +274,51 @@ private struct MorphemeChipCard: View {
     let action: () -> Void
     @State private var hovered = false
 
+    private var roleColors: (bg: Color, border: Color, fg: Color) {
+        if role.contains("动词") || role.contains("动/") || role.contains("/动") {
+            return (Color(red: 0.06, green: 0.68, blue: 0.44).opacity(0.14), Color(red: 0.06, green: 0.68, blue: 0.44).opacity(0.38), Color(red: 0.05, green: 0.49, blue: 0.33))
+        }
+        if role.contains("副词") || role.contains("副/") || role.contains("/副") {
+            return (Color(red: 0.56, green: 0.24, blue: 0.86).opacity(0.13), Color(red: 0.56, green: 0.24, blue: 0.86).opacity(0.36), Color(red: 0.47, green: 0.14, blue: 0.78))
+        }
+        if role.contains("形容词") || role.contains("形/") || role.contains("/形") {
+            return (Color(red: 0.94, green: 0.60, blue: 0.05).opacity(0.15), Color(red: 0.94, green: 0.60, blue: 0.05).opacity(0.42), Color(red: 0.68, green: 0.35, blue: 0.03))
+        }
+        if role.contains("名词") || role.contains("名/") || role.contains("/名") {
+            return (Color(red: 0.05, green: 0.56, blue: 0.86).opacity(0.13), Color(red: 0.05, green: 0.56, blue: 0.86).opacity(0.36), Color(red: 0.02, green: 0.42, blue: 0.64))
+        }
+        if role.contains("否定") {
+            return (Color(red: 0.90, green: 0.20, blue: 0.34).opacity(0.13), Color(red: 0.90, green: 0.20, blue: 0.34).opacity(0.38), Color(red: 0.74, green: 0.10, blue: 0.24))
+        }
+        if role.contains("数词") {
+            return (Color(red: 0.06, green: 0.64, blue: 0.60).opacity(0.14), Color(red: 0.06, green: 0.64, blue: 0.60).opacity(0.36), Color(red: 0.05, green: 0.46, blue: 0.43))
+        }
+        if role == "前缀" || role == "后缀" || role == "词缀" {
+            return (Palette.accent.opacity(0.13), Palette.accent.opacity(0.35), Palette.deep)
+        }
+        return (Palette.muted.opacity(0.12), Palette.border, Palette.muted)
+    }
+
     var body: some View {
         let highlighted = lit || hovered
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let rc = roleColors
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 1.5) {
-                Text(form)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Palette.deep)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .center, spacing: 5) {
+                    Text(form)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Palette.deep)
+                    if !role.isEmpty {
+                        Text(role)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(rc.fg)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(rc.bg, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(rc.border, lineWidth: 0.7))
+                    }
+                }
                 Text(meaning)
                     .font(.system(size: 11))
                     .foregroundStyle(Palette.muted)

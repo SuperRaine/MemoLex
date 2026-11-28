@@ -207,10 +207,18 @@ struct MorphemeGroupPracticeView: View {
                     }
                     let isRoot = seg["isTargetRoot"].flag
                     let segMeaning = seg["meaning"].text
+                    let segRole = seg["role"].text
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(seg["form"].text)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(isRoot ? Palette.muted : Palette.deep)
+                        HStack(spacing: 4) {
+                            Text(seg["form"].text)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(isRoot ? Palette.muted : Palette.deep)
+                            if showDetail && !isRoot && !segRole.isEmpty {
+                                Text(segRole)
+                                    .font(.system(size: 8.5, weight: .semibold))
+                                    .foregroundStyle(Palette.deep.opacity(0.85))
+                            }
+                        }
                         if showDetail && !segMeaning.isEmpty {
                             Text(segMeaning)
                                 .font(.system(size: 9.5))
@@ -255,7 +263,9 @@ struct MorphemeGroupPracticeView: View {
         let pieces = affixes.map { seg -> String in
             let form = seg["form"].text
             let mean = seg["meaning"].text
-            return mean.isEmpty ? form : "\(form)（\(mean)）"
+            let role = seg["role"].text
+            let tag = role.isEmpty ? "" : "\(role)："
+            return mean.isEmpty ? (role.isEmpty ? form : "\(form)（\(role)）") : "\(form)（\(tag)\(mean)）"
         }
         return "词缀线索：" + pieces.joined(separator: " ＋ ")
     }
