@@ -46,6 +46,12 @@ public partial class MainWindow
                 Child=new TextBlock{Text=note.NoteType,FontSize=10.5,FontWeight=FontWeights.SemiBold,Foreground=Brush("#0B84BD")}
             };
             rightHead.Children.Add(typeTag);
+            if(hasBreakdowns)
+            {
+                var guideBtn=new Button{Content="词根入门",FontSize=11,Padding=new Thickness(6,2,6,2),Margin=new Thickness(0,0,2,0),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brush("#0B84BD"),ToolTip="不熟悉词根词缀？点此查看零基础入门与高频词根速查"};
+                guideBtn.Click+=(_,_)=>OpenRootAffixGuide(null);
+                rightHead.Children.Add(guideBtn);
+            }
             var edit=new Button{Content="编辑",FontSize=11,Padding=new Thickness(6,2,6,2),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brush("#5B7A91")};
             edit.Click+=(_,_)=>OpenMnemonicEditor(note);
             rightHead.Children.Add(edit);
@@ -109,7 +115,26 @@ public partial class MainWindow
         };
         detail.SetResourceReference(TextBlock.ForegroundProperty,"AccentDeepBrush");
 
+        var beginnerInfo=new Border
+        {
+            Margin=new Thickness(0,6,0,0),Padding=new Thickness(9,6,9,6),
+            CornerRadius=new CornerRadius(7),BorderThickness=new Thickness(0.8),
+            Visibility=Visibility.Collapsed
+        };
+        beginnerInfo.SetResourceReference(Border.BackgroundProperty,"SurfaceBrush");
+        beginnerInfo.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");
+        var beginnerInfoStack=new StackPanel();
+        beginnerInfo.Child=beginnerInfoStack;
+
         var cognatesRow=new WrapPanel{Margin=new Thickness(0,7,0,0),Visibility=Visibility.Collapsed};
+        var primaryRootCandidate=breakdown.Parts
+            .Where(p=>p.Meaning.Length>0)
+            .Select(p=>(Part:p,Count:_mnemonics.CountMorphemeFamily(p.Form,p.Meaning,currentWord),IsRoot:p.Role=="词根"))
+            .Where(x=>x.Count>=2)
+            .OrderByDescending(x=>x.IsRoot)
+            .ThenByDescending(x=>x.Part.GuideEntryId!=null)
+            .ThenByDescending(x=>x.Count)
+            .FirstOrDefault();
         var familyDrawer=new Border
         {
             Margin=new Thickness(0,8,0,0),Padding=new Thickness(12,10,12,8),
@@ -189,22 +214,76 @@ public partial class MainWindow
             Desktop.UiMotion.Reveal(familyDrawer,distance:4);
         }
 
-        void RenderSelection(Button? clickedChip)
+        void RenderSelection(Button? clickedChip,bool animate=true)
         {
             var allLit=selected.Count==0||selected.Count==buttons.Count;
             cognatesRow.Children.Clear();
             cognatesRow.Visibility=Visibility.Collapsed;
+            beginnerInfoStack.Children.Clear();
+            beginnerInfo.Visibility=Visibility.Collapsed;
             familyDrawer.Visibility=Visibility.Collapsed;
             expandedFamilyKey=null;
 
             if(allLit)
             {
                 detail.Text=breakdown.Explanation;
+                var hintTb=new TextBlock{Text="点积木看详解",FontSize=10.5,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,7,3)};
+                hintTb.SetResourceReference(TextBlock.ForegroundProperty,"SubtleBrush");
+                cognatesRow.Children.Add(hintTb);
+                if(primaryRootCandidate.Part is {} pr)
+                {
+                    var famBtn=new Button
+                    {
+                        Content=$"「{pr.Form}」同根词 ({primaryRootCandidate.Count}) →",
+                        FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(8,2,8,2),Margin=new Thickness(0,0,5,3),
+                        ToolTip=$"查看共用「{pr.Form}（{pr.Meaning}）」的同源词家族"
+                    };
+                    if(pillStyle!=null)famBtn.Style=pillStyle;
+                    famBtn.Click+=(_,e)=>{e.Handled=true;PopulateFamilyDrawer(pr);};
+                    cognatesRow.Children.Add(famBtn);
+
+                    if(MorphemeGroupPractice.Build(_mnemonics,pr.Form,pr.Meaning,currentWord,w=>_dictionary.Lookup(w)?.DisplayMeaning,BuildPriorityWordSet())!=null)
+                    {
+                        var quickPractice=new Button
+                        {
+                            Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(9,2,9,2),Margin=new Thickness(0,0,4,3),
+                            ToolTip="把这组同根词放在一起对比词缀并做辨析小测"
+                        };
+                        if(Application.Current?.TryFindResource("AccentButton") is Style accentStyle)quickPractice.Style=accentStyle;
+                        quickPractice.Click+=(_,e)=>{e.Handled=true;OpenMorphemePractice(pr.Form,pr.Meaning,currentWord);};
+                        cognatesRow.Children.Add(quickPractice);
+                    }
+                }
+                cognatesRow.Visibility=Visibility.Visible;
             }
             else
             {
                 var chosenParts=selected.OrderBy(i=>i).Where(buttons.ContainsKey).Select(i=>buttons[i].Part).ToArray();
                 detail.Text=string.Join("\n",chosenParts.Select(p=>p.FocusExplanation??$"{p.Form} · {p.Meaning}"));
+
+                if(chosenParts.Length==1)
+                {
+                    var p=chosenParts[0];
+                    if(!string.IsNullOrWhiteSpace(p.RoleHint))
+                    {
+                        var roleLine=new TextBlock{Text=p.RoleHint,FontSize=11,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap};
+                        roleLine.SetResourceReference(TextBlock.ForegroundProperty,"InkStrongBrush");
+                        beginnerInfoStack.Children.Add(roleLine);
+                    }
+                    if(!string.IsNullOrWhiteSpace(p.VariantSummary))
+                    {
+                        var varLine=new TextBlock{Text=$"常见拼写变体：{p.VariantSummary}",FontSize=11,Margin=new Thickness(0,2,0,0),TextWrapping=TextWrapping.Wrap};
+                        varLine.SetResourceReference(TextBlock.ForegroundProperty,"AccentDeepBrush");
+                        beginnerInfoStack.Children.Add(varLine);
+                    }
+                    if(!string.IsNullOrWhiteSpace(p.BeginnerTip))
+                    {
+                        var tipLine=new TextBlock{Text="入门记法："+p.BeginnerTip,FontSize=11.5,LineHeight=17.5,Margin=new Thickness(0,2,0,0),TextWrapping=TextWrapping.Wrap};
+                        tipLine.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");
+                        beginnerInfoStack.Children.Add(tipLine);
+                    }
+                    if(beginnerInfoStack.Children.Count>0)beginnerInfo.Visibility=Visibility.Visible;
+                }
 
                 var examples=chosenParts.SelectMany(p=>p.Examples??[]).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToArray();
                 if(examples.Length>0)
@@ -221,19 +300,31 @@ public partial class MainWindow
                         cognatesRow.Children.Add(exBtn);
                     }
                 }
-                if(chosenParts.Length==1&&_mnemonics.FindMorphemeFamily(chosenParts[0].Form,chosenParts[0].Meaning,currentWord,null,1).Count>0)
+                if(chosenParts.Length==1)
                 {
                     var primary=chosenParts[0];
-                    var familyBtn=new Button{Content="同根词家族 →",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(9,2.5,9,2.5),Margin=new Thickness(2,0,0,4)};
-                    if(pillStyle!=null)familyBtn.Style=pillStyle;
-                    familyBtn.Click+=(_,e)=>{e.Handled=true;PopulateFamilyDrawer(primary);};
-                    cognatesRow.Children.Add(familyBtn);
-                    if(MorphemeGroupPractice.Build(_mnemonics,primary.Form,primary.Meaning,currentWord,w=>_dictionary.Lookup(w)?.DisplayMeaning,BuildPriorityWordSet())!=null)
+                    var familyTotal=_mnemonics.CountMorphemeFamily(primary.Form,primary.Meaning,currentWord);
+                    if(familyTotal>0)
                     {
-                        var practiceBtn=new Button{Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(10,2.5,10,2.5),Margin=new Thickness(5,0,0,4),ToolTip="把这组同根词放在一起对比词缀并做辨析小测"};
-                        if(Application.Current?.TryFindResource("AccentButton") is Style accentStyle)practiceBtn.Style=accentStyle;
-                        practiceBtn.Click+=(_,e)=>{e.Handled=true;OpenMorphemePractice(primary.Form,primary.Meaning,currentWord);};
-                        cognatesRow.Children.Add(practiceBtn);
+                        var familyBtn=new Button{Content=$"同根词家族 ({familyTotal}) →",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(9,2.5,9,2.5),Margin=new Thickness(2,0,0,4)};
+                        if(pillStyle!=null)familyBtn.Style=pillStyle;
+                        familyBtn.Click+=(_,e)=>{e.Handled=true;PopulateFamilyDrawer(primary);};
+                        cognatesRow.Children.Add(familyBtn);
+                        if(MorphemeGroupPractice.Build(_mnemonics,primary.Form,primary.Meaning,currentWord,w=>_dictionary.Lookup(w)?.DisplayMeaning,BuildPriorityWordSet())!=null)
+                        {
+                            var practiceBtn=new Button{Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(10,2.5,10,2.5),Margin=new Thickness(5,0,0,4),ToolTip="把这组同根词放在一起对比词缀并做辨析小测"};
+                            if(Application.Current?.TryFindResource("AccentButton") is Style accentStyle)practiceBtn.Style=accentStyle;
+                            practiceBtn.Click+=(_,e)=>{e.Handled=true;OpenMorphemePractice(primary.Form,primary.Meaning,currentWord);};
+                            cognatesRow.Children.Add(practiceBtn);
+                        }
+                    }
+                    if(!string.IsNullOrWhiteSpace(primary.GuideEntryId))
+                    {
+                        var guideId=primary.GuideEntryId;
+                        var guideJumpBtn=new Button{Content="入门速查",FontSize=11,Padding=new Thickness(8,2.5,8,2.5),Margin=new Thickness(5,0,0,4),ToolTip="在词根词缀入门手册中查看完整详解与例词"};
+                        if(pillStyle!=null)guideJumpBtn.Style=pillStyle;
+                        guideJumpBtn.Click+=(_,e)=>{e.Handled=true;OpenRootAffixGuide(guideId);};
+                        cognatesRow.Children.Add(guideJumpBtn);
                     }
                 }
                 if(cognatesRow.Children.Count>0)cognatesRow.Visibility=Visibility.Visible;
@@ -249,7 +340,7 @@ public partial class MainWindow
                 entry.Button.Effect=lit?LitShadow(emphasized?0.22:0.15):null;
             }
             if(clickedChip!=null)Desktop.UiMotion.Pop(clickedChip,peakScale:1.04,durationMs:180);
-            Desktop.UiMotion.Reveal(detail,distance:3);
+            if(animate)Desktop.UiMotion.Reveal(detail,distance:3);
         }
 
         void ToggleChoice(int choice,Button clickedChip)
@@ -325,6 +416,7 @@ public partial class MainWindow
             resultStack.Children.Add(wordTb);
         }
         resultStack.Children.Add(detail);
+        resultStack.Children.Add(beginnerInfo);
         resultStack.Children.Add(cognatesRow);
         var resultCard=new Border
         {
@@ -338,6 +430,7 @@ public partial class MainWindow
         resultCard.SetResourceReference(Border.BorderBrushProperty,"PillBorderBrush");
         resultCard.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is not Button&&selected.Count>0){selected.Clear();RenderSelection(null);}};
         builder.Children.Add(resultCard);
+        RenderSelection(null,animate:false);
         wrapper.Children.Add(builder);
         wrapper.Children.Add(familyDrawer);
         return wrapper;
@@ -519,6 +612,20 @@ public partial class MainWindow
         return set;
     }
 
+    private void RootAffixGuideButton_Click(object sender,RoutedEventArgs e)=>OpenRootAffixGuide(null);
+
+    private void OpenRootAffixGuide(string? focusEntryId)
+    {
+        var dialog=Desktop.RootAffixGuideDialog.Build(
+            this,
+            _mnemonics,
+            w=>_dictionary.Lookup(w)?.DisplayMeaning,
+            lookupWord:w=>_=LoadWordAsync(w),
+            openPractice:(form,meaning)=>OpenMorphemePractice(form,meaning,ValidWord(_word)?_word:""),
+            focusEntryId:focusEntryId);
+        dialog.ShowDialog();
+    }
+
     private void OpenMorphemePractice(string form,string meaning,string currentWord)
     {
         var group=MorphemeGroupPractice.Build(
@@ -647,6 +754,7 @@ public partial class MainWindow
         if(!_ready||!ValidWord(_word))return null;
         var word=_word;var account=_accountVersion;var accountKey=MnemonicAccountKey;var note=original??new StoredMnemonic("local:"+Guid.NewGuid().ToString("N"),"词根词缀","");
         ++_notesVersion;_notesCts?.Cancel();NotesHintText.Text=LocalNotesHint();
+        var primaryPos=MnemonicParts.ExtractPrimaryPos(_dictionary.Lookup(word)?.DisplayMeaning);
         return MnemonicEditor.Build(this,word,note.NoteType,note.Text,_allowCloud&&_tokens.HasToken,async(type,text,sync)=>
         {
             var edited=note with {NoteType=type,Text=text,Origin="user"};
@@ -669,6 +777,6 @@ public partial class MainWindow
                 note=edited;Persist(edited);
             }
             catch(Exception error){SetAccountError(error);throw new MaiMemoException("已保存到本地，未能同步到墨墨："+UserError(error));}
-        });
+        },primaryPos:primaryPos,openGuide:id=>OpenRootAffixGuide(id));
     }
 }

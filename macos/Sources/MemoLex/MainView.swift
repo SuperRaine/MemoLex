@@ -77,6 +77,7 @@ struct MainView: View {
             case .contextEditor: ContextSentenceEditorView(model: model)
             case .mistakeBook: MistakeBookSheet(model: model)
             case .wordContrast: WordContrastSheet(model: model)
+            case .rootAffixGuide: RootAffixGuideView(model: model)
             case .morphemePractice:
                 if let group = model.morphemePracticeGroup {
                     MorphemeGroupPracticeView(model: model, group: group)
@@ -594,8 +595,35 @@ private struct WordPage: View {
                             Text(noteSummary).font(.system(size: 11.5)).foregroundStyle(Palette.muted).lineLimit(1)
                         }
                         Spacer()
-                        Button("编辑助记") { model.sheet = .mnemonic }.buttonStyle(PillButtonStyle()).disabled(model.word.isEmpty)
+                        HStack(spacing: 6) {
+                            Button("词根入门") { model.openRootAffixGuide() }
+                                .buttonStyle(PillButtonStyle())
+                                .help("零基础词根词缀入门、高频前后缀/词根速查与 1 分钟小测")
+                            Button("编辑助记") { model.sheet = .mnemonic }
+                                .buttonStyle(PillButtonStyle())
+                                .disabled(model.word.isEmpty)
+                        }
                     }.padding(.bottom, 6)
+                    if model.word.isEmpty && model.notes.isEmpty {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("不了解词根词缀？零基础也能轻松上手")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(Palette.ink)
+                                Text("内置 90+ 高频前缀、词根、后缀速查表与入门小测，查词时点词根积木即可串记同源词。")
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(Palette.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 6)
+                            Button("3 分钟入门 →") { model.openRootAffixGuide() }
+                                .buttonStyle(MemoButtonStyle(accent: true, compact: true))
+                        }
+                        .padding(.horizontal, 13).padding(.vertical, 10)
+                        .background(Palette.wash.opacity(0.65), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.accent.opacity(0.28), lineWidth: 0.9))
+                        .padding(.bottom, 6)
+                    }
                     ForEach(Array(model.notes.enumerated()), id: \.offset) { _, note in
                         let breakdowns = note["breakdowns"].list
                         let hasBreakdowns = !breakdowns.isEmpty
@@ -607,6 +635,13 @@ private struct WordPage: View {
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(Palette.muted)
                                 Spacer()
+                                if hasBreakdowns {
+                                    Button("词根入门") { model.openRootAffixGuide() }
+                                        .buttonStyle(.plain)
+                                        .font(.system(size: 11, weight: .medium))
+                                        .foregroundStyle(Palette.deep)
+                                        .help("不熟悉词根词缀？点此查看零基础入门与高频词根速查")
+                                }
                                 Text(note["noteType"].text)
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(Palette.deep)
@@ -623,6 +658,9 @@ private struct WordPage: View {
                                     },
                                     practiceGroup: { form, meaning in
                                         model.openMorphemePractice(form: form, meaning: meaning, currentWord: model.word)
+                                    },
+                                    openGuide: { id in
+                                        model.openRootAffixGuide(focusEntryID: id)
                                     }
                                 )
                                     .id("\(model.word)\n\(note["text"].text)")

@@ -7,7 +7,11 @@ public sealed record MnemonicPart(
     string Meaning,
     string Role = "词根",
     IReadOnlyList<string>? Examples = null,
-    string? FocusExplanation = null);
+    string? FocusExplanation = null,
+    string? BeginnerTip = null,
+    string? GuideEntryId = null,
+    string? VariantSummary = null,
+    string? RoleHint = null);
 
 public sealed record MnemonicBreakdown(
     IReadOnlyList<MnemonicPart> Parts,
@@ -21,8 +25,8 @@ public sealed record MnemonicAnalysis(
 public static partial class MnemonicParts
 {
     // Match authored constructions such as re-（再次）＋view（看）→回头再看,
-    // including stem changes such as abbreviat(e) or accompan(y→i).
-    [GeneratedRegex(@"^(?<form>-?[a-z]+(?:\([a-z]+(?:→[a-z]+)?\))?[a-z]*-?)(?:\s*(?:（(?<meaning>[^。！？\r\n]+)）|\((?<meaning>[^。！？\r\n]+)\))|(?:\s+|\s*[：:]\s*)(?<meaning>[\p{IsCJKUnifiedIdeographs}][^。！？\r\n]*))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // including stem changes such as abbreviat(e), accompan(y→i), or "able（能够）变为 abil-，".
+    [GeneratedRegex(@"^(?<form>-?[a-z]+(?:\([a-z]+(?:→[a-z]+)?\))?[a-z]*-?)(?:\s*(?:（(?<meaning>[^。！？\r\n]+)）|\((?<meaning>[^。！？\r\n]+)\))(?:\s*(?:(?:的?词干)?(?:变为|变成|缩为|扩为|改为|改作)\s*[a-z-]+|的词干\s+[a-z-]+|变\s*[a-z]+\s*为\s*[a-z]+|[，,]\s*(?:历史拼写中|接后缀时|去掉|合并)[^＋+→=。！？\r\n]{2,18})\s*[，,]?)?|(?:\s+|\s*[：:]\s*)(?<meaning>[\p{IsCJKUnifiedIdeographs}][^。！？\r\n]*))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LabeledPart();
 
     [GeneratedRegex(@"^-?[a-z]+(?:\([a-z]+(?:→[a-z]+)?\))?[a-z]*-?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -393,13 +397,18 @@ public static partial class MnemonicParts
         {
             var (form, meaning) = rawParts[i];
             var role = ClassifyRole(form, meaning, i, rawParts.Count, linePos);
+            var guideEntry = RootAffixGuide.FindByForm(form, meaning, role);
             var examples = meaning.Length > 0 && findExamples != null
                 ? findExamples(form, meaning, word)
                 : [];
             var focus = meaning.Length > 0
                 ? BuildFocusExplanation(form, meaning, role, examples)
                 : null;
-            parts.Add(new(form, meaning, role, examples, focus));
+            var variantSummary = guideEntry is { Variants.Count: > 1 } && guideEntry.Id is not ("pre-multi" or "root-tele")
+                ? string.Join(" / ", guideEntry.Variants)
+                : null;
+            var roleHint = RootAffixGuide.RoleBeginnerNote(role);
+            parts.Add(new(form, meaning, role, examples, focus, guideEntry?.BeginnerTip, guideEntry?.Id, variantSummary, roleHint));
         }
 
         var resultWord = ResolveResultWord(word, parts, isPrimary);

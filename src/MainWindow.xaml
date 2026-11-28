@@ -330,14 +330,27 @@
                                 <Border x:Name="NotesDivider" Background="{DynamicResource RuleBrush}" Height="1" Margin="0,12,0,11"/>
                                 <StackPanel x:Name="NotesSection">
                                     <DockPanel Margin="0,0,0,2">
-                                        <Button x:Name="EditNotesButton" Content="编辑助记" Style="{StaticResource PillButton}" DockPanel.Dock="Right" HorizontalAlignment="Right" Click="EditNotesButton_Click" FontSize="11" Padding="10,4"/>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="RootAffixGuideButton" Content="词根入门" Style="{StaticResource PillButton}" Click="RootAffixGuideButton_Click" FontSize="11" Padding="10,4" Margin="0,0,6,0" ToolTip="零基础词根词缀入门、高频前后缀/词根速查与 1 分钟小测"/>
+                                            <Button x:Name="EditNotesButton" Content="编辑助记" Style="{StaticResource PillButton}" Click="EditNotesButton_Click" FontSize="11" Padding="10,4"/>
+                                        </StackPanel>
                                         <Border DockPanel.Dock="Left" Background="{DynamicResource PillBgBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="1" CornerRadius="7" Width="24" Height="24" Margin="0,0,8,0" VerticalAlignment="Center">
                                             <TextBlock Text="记" Foreground="{DynamicResource AccentDeepBrush}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         </Border>
                                         <TextBlock DockPanel.Dock="Left" Text="我的助记" FontSize="15.5" FontWeight="SemiBold" Foreground="{DynamicResource InkStrongBrush}" VerticalAlignment="Center"/>
                                         <TextBlock x:Name="NotesHintText" Text="查词后可查看助记" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="9,1,10,0" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
-                                    <StackPanel x:Name="NotesPanel"/>
+                                    <StackPanel x:Name="NotesPanel">
+                                        <Border Background="{DynamicResource CardSoftBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="13,10" Margin="0,7,0,0">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="3 分钟入门 →" Style="{StaticResource AccentButton}" Click="RootAffixGuideButton_Click" FontSize="11" Padding="11,5" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="不了解词根词缀？零基础也能轻松上手" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource InkStrongBrush}"/>
+                                                    <TextBlock Text="内置 90+ 高频前缀、词根、后缀速查表与入门小测，查词时点词根积木即可串记同源词。" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </StackPanel>
                                 </StackPanel>
                                 <Border x:Name="SavedContextDivider" Background="{DynamicResource RuleBrush}" Height="1" Margin="0,12,0,11" Visibility="Collapsed"/>
                                 <StackPanel x:Name="SavedContextSection" Visibility="Collapsed">

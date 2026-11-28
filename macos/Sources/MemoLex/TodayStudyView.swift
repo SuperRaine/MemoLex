@@ -41,7 +41,13 @@ struct TodayStudyView: View {
                             Task { await run("正在刷新今日学习…") {
                                 try await refresh()
                                 if books.isEmpty { try await readBooks() }
-                                status = "今日学习已刷新"
+                                if plan["needsSync"].flag {
+                                    status = "请打开墨墨背单词并同步今日学习数据"
+                                } else if plan["isTruncated"].flag {
+                                    status = "今日学习已刷新 · " + truncationStatusHint
+                                } else {
+                                    status = "今日学习已刷新"
+                                }
                             } }
                         }.buttonStyle(MemoButtonStyle(compact: true)).disabled(busy)
                     }
@@ -124,11 +130,16 @@ struct TodayStudyView: View {
     private var truncationStatusHint: String {
         let newCut = plan["newTruncated"].flag
         let revCut = plan["reviewTruncated"].flag
+        let revTotal = plan["pendingReviewTotal"]
+        let loadedRev = unfinished.filter { !$0["isNew"].flag }.count
+        if revCut && revTotal != .null && !newCut {
+            return "已统计全部 \(revTotal.integer) 个待复习词（因墨墨同时间接口限制，列表展示其中 \(loadedRev) 词），可正常搜索或加入新学"
+        }
         if newCut && revCut {
-            return "当前待新学与待复习均超过 1000 词（墨墨接口单类最多返回 1000 条），可正常搜索或加入新学"
+            return "当前待新学与待复习超过单次分页上限（待复习最多分页读取 5 页共 5000 条），可正常搜索或加入新学"
         }
         if revCut {
-            return "当前待复习超过 1000 词（墨墨接口单类最多返回 1000 条），可正常搜索或加入新学"
+            return "当前待复习超过 5000 词（已分页读取 5 页），可正常搜索或加入新学"
         }
         if newCut {
             return "当前待新学超过 1000 词（墨墨接口单类最多返回 1000 条），可正常搜索或加入新学"
@@ -138,18 +149,26 @@ struct TodayStudyView: View {
     private var summary: String {
         guard plan != .null else { return "今日学习进度待获取" }
         let newCount = unfinished.filter { $0["isNew"].flag }.count
-        let revCount = unfinished.count - newCount
+        let loadedRevCount = unfinished.count - newCount
+        let effectiveRev = plan["effectivePendingReviewCount"] != .null ? plan["effectivePendingReviewCount"].integer : loadedRevCount
+        let hasExactRev = plan["hasExactReviewCount"] != .null ? plan["hasExactReviewCount"].flag : !plan["reviewTruncated"].flag
         let newText = plan["newTruncated"].flag ? "\(newCount)+" : "\(newCount)"
-        let revText = plan["reviewTruncated"].flag ? "\(revCount)+" : "\(revCount)"
+        let revText = hasExactRev ? "\(effectiveRev)" : "\(loadedRevCount)+"
         let needed = plan["newWordsNeeded"]
         let isTruncated = plan["isTruncated"].flag
         let tail: String
         if needed != .null {
-            tail = "还需加入 \(needed.integer) 词" + (isTruncated ? " · 单类最多显示 1000 条" : "")
+            if !isTruncated {
+                tail = "还需加入 \(needed.integer) 词"
+            } else if hasExactRev && !plan["newTruncated"].flag {
+                tail = "还需加入 \(needed.integer) 词 · 列表展示 \(loadedRevCount) 词"
+            } else {
+                tail = "还需加入 \(needed.integer) 词 · 最多读取 5000 条"
+            }
         } else if plan["needsSync"].flag {
             tail = "新词缺口待同步"
         } else {
-            tail = "单类最多显示 1000 条"
+            tail = "最多读取 5000 条"
         }
         return "\(plan["day"].text) · 已完成 \(plan["finished"].integer)/\(plan["target"].integer) · 待新学 \(newText) · 待复习 \(revText) · \(tail)"
     }

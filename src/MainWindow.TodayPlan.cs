@@ -246,10 +246,12 @@ public partial class MainWindow
         studyTrack.SizeChanged += (_, _) => UpdateStudyBar();
         static string TruncationStatusHint(TodayStudyPlan p)
         {
+            if (p.ReviewTruncated && p.PendingReviewTotal is int exactReview && !p.NewTruncated)
+                return $"已统计全部 {exactReview} 个待复习词（因墨墨同时间接口限制，列表展示其中 {p.PendingReviewCount} 词），可正常搜索或加入新学";
             if (p.NewTruncated && p.ReviewTruncated)
-                return $"当前待新学与待复习均超过 {MaiMemoClient.StudyBatchLimit} 词（墨墨接口单类最多返回 {MaiMemoClient.StudyBatchLimit} 条），可正常搜索或加入新学";
+                return $"当前待新学与待复习超过单次分页上限（待复习最多分页读取 {MaiMemoClient.StudyMaxPages} 页共 {MaiMemoClient.StudyMaxItems} 条），可正常搜索或加入新学";
             if (p.ReviewTruncated)
-                return $"当前待复习超过 {MaiMemoClient.StudyBatchLimit} 词（墨墨接口单类最多返回 {MaiMemoClient.StudyBatchLimit} 条），可正常搜索或加入新学";
+                return $"当前待复习超过 {MaiMemoClient.StudyMaxItems} 词（已分页读取 {MaiMemoClient.StudyMaxPages} 页），可正常搜索或加入新学";
             if (p.NewTruncated)
                 return $"当前待新学超过 {MaiMemoClient.StudyBatchLimit} 词（墨墨接口单类最多返回 {MaiMemoClient.StudyBatchLimit} 条），可正常搜索或加入新学";
             return "";
@@ -257,14 +259,24 @@ public partial class MainWindow
 
         async Task Refresh()
         {
-            plan = await _api.GetTodayPlanAsync(cancellation);
+            var progress = new Progress<string>(message =>
+            {
+                if (!cancellation.IsCancellationRequested) status.Text = message;
+            });
+            plan = await _api.GetTodayPlanAsync(progress, cancellation);
             var newText = plan.NewTruncated ? $"{plan.PendingNewCount}+" : plan.PendingNewCount.ToString();
-            var reviewText = plan.ReviewTruncated ? $"{plan.PendingReviewCount}+" : plan.PendingReviewCount.ToString();
+            var reviewText = plan.HasExactReviewCount
+                ? plan.EffectivePendingReviewCount.ToString()
+                : $"{plan.PendingReviewCount}+";
             var tail = plan.NewWordsNeeded is int needed
-                ? $"还需加入 {needed} 词" + (plan.IsTruncated ? $" · 单类最多显示 {MaiMemoClient.StudyBatchLimit} 条" : "")
+                ? $"还需加入 {needed} 词" + (!plan.IsTruncated
+                    ? ""
+                    : plan.HasExactReviewCount && !plan.NewTruncated
+                        ? $" · 列表展示 {plan.PendingReviewCount} 词"
+                        : $" · 最多读取 {MaiMemoClient.StudyMaxItems} 条")
                 : plan.NeedsSync
                     ? "新词缺口待同步"
-                    : $"单类最多显示 {MaiMemoClient.StudyBatchLimit} 条";
+                    : $"最多读取 {MaiMemoClient.StudyMaxItems} 条";
             overview.Text = $"{plan.Day} · 已完成 {plan.Finished}/{plan.Target} · 待新学 {newText} · 待复习 {reviewText} · {tail}";
             UpdateStudyBar();
             if (plan.NewWordsNeeded is int shortage && shortage > 0)
@@ -322,7 +334,9 @@ public partial class MainWindow
         {
             await Refresh();
             if (pads.Items.Count == 0) await ReadBooks();
-            status.Text = "今日学习已刷新";
+            status.Text = plan!.NeedsSync
+                ? "请打开墨墨背单词并同步今日学习数据"
+                : plan.IsTruncated ? "今日学习已刷新 · " + TruncationStatusHint(plan) : "今日学习已刷新";
         });
         search.TextChanged += (_, _) => RenderSearch();
         conceal.Checked += (_, _) => { foreach (var row in dueRows.Concat(candidateRows)) row.SetConceal(true); };

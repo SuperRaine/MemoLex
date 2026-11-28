@@ -223,12 +223,14 @@ struct MnemonicView: View {
     @State private var cloudID: String?
     @State private var saving = false
     @State private var error = ""
+    @State private var previewBreakdowns: [J] = []
     private let types = ["词根词缀", "固定搭配", "辨析", "语法", "联想", "合成", "近反义词", "派生", "词源", "谐音", "串记", "口诀", "扩展", "其他"]
+    private var isMorphemeType: Bool { type == "词根词缀" || type == "派生" }
     var body: some View {
         VStack(spacing: 0) {
             DialogHeader(title: "编辑助记") { model.sheet = nil }
-            VStack(alignment: .leading, spacing: 14) {
-                Text("\(model.word) · 编辑助记").font(.system(size: 23, weight: .semibold))
+            VStack(alignment: .leading, spacing: 12) {
+                Text("\(model.word) · 编辑助记").font(.system(size: 22, weight: .semibold))
                 VStack(alignment: .leading, spacing: 10) {
                     MemoPicker(title: "助记", selection: $selected, options: [("", "新建助记")] + model.notes.map { note in
                         (note["id"].text, note["noteType"].text + " · " + String(note["text"].text.prefix(35)))
@@ -236,12 +238,72 @@ struct MnemonicView: View {
                     HStack(spacing: 10) {
                         Text("分类").sectionLabel()
                         MemoPicker(title: "助记分类", selection: $type, options: types.map { ($0, $0) }).frame(width: 170)
+                        Spacer()
+                        Button("词根词缀速查") { model.openRootAffixGuide() }
+                            .buttonStyle(PillButtonStyle())
+                            .help("打开零基础词根词缀入门与速查手册")
                     }
                 }
                 .padding(12)
                 .background(Palette.canvas, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.8))
+
+                if isMorphemeType {
+                    MorphemeFlowLayout(spacing: 6, lineSpacing: 5, expandLast: false) {
+                        Button("插入拆解模板") {
+                            let template = "前缀-（含义）＋\(model.word)（核心义）→整词理解"
+                            text = text.trimmed.isEmpty ? template : text + "\n" + template
+                        }.buttonStyle(PillButtonStyle())
+                        Button("＋") { text += "＋" }.buttonStyle(PillButtonStyle())
+                        Button("（）") { text += "（）" }.buttonStyle(PillButtonStyle())
+                        Button("→") { text += "→" }.buttonStyle(PillButtonStyle())
+                        Text("写成「部件（意思）＋部件（意思）→整词理解」即可自动生成词根积木")
+                            .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                    }
+                }
+
                 TextEditor(text: $text).font(.system(size: 15)).padding(8).frame(maxWidth: .infinity, maxHeight: .infinity).overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.border))
+
+                if isMorphemeType {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let first = previewBreakdowns.first {
+                            MorphemeFlowLayout(spacing: 5, lineSpacing: 5, expandLast: false) {
+                                Text("实时预览：").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.deep)
+                                let parts = first["parts"].list
+                                ForEach(Array(parts.enumerated()), id: \.offset) { idx, part in
+                                    if idx > 0 {
+                                        Text("＋").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.accent)
+                                    }
+                                    let role = part["role"].text
+                                    let rc = MorphemeRolePalette.colors(for: role)
+                                    HStack(spacing: 4) {
+                                        Text(part["form"].text).font(.system(size: 11.5, weight: .bold)).foregroundStyle(Palette.deep)
+                                        if !role.isEmpty {
+                                            Text(role).font(.system(size: 9, weight: .semibold)).foregroundStyle(rc.fg)
+                                                .padding(.horizontal, 4).padding(.vertical, 1)
+                                                .background(rc.bg, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                        }
+                                        if !part["meaning"].text.isEmpty {
+                                            Text(part["meaning"].text).font(.system(size: 10.5)).foregroundStyle(Palette.muted)
+                                        }
+                                    }
+                                    .padding(.horizontal, 7).padding(.vertical, 2.5)
+                                    .background(Palette.wash.opacity(0.75), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                }
+                                Text("→").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.accent)
+                                Text(first["explanation"].text).font(.system(size: 11.5)).foregroundStyle(Palette.ink)
+                            }
+                        } else {
+                            Text("拆解预览：写成「re-（再次）＋view（看）→回头再看」即可实时预览彩色词根积木")
+                                .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        }
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.canvas, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Palette.accent.opacity(0.28), lineWidth: 0.8))
+                }
+
                 Text(error.isEmpty ? "本地保存后离线也能查看；登录后可同步到墨墨。" : error).font(.system(size: 12)).foregroundStyle(error.isEmpty ? Palette.muted : .red)
                 HStack(spacing: 8) {
                     Spacer()
@@ -251,9 +313,17 @@ struct MnemonicView: View {
                         .buttonStyle(MemoButtonStyle(accent: true))
                         .disabled(!model.loggedIn)
                 }.disabled(saving || text.trimmed.isEmpty || text.count > 20000)
-            }.padding(23)
-        }.frame(width: 700, height: 560).background(Palette.paper).foregroundStyle(Palette.ink).font(.system(size: 13)).noFocusRing()
+            }.padding(21)
+        }.frame(width: 710, height: 590).background(Palette.paper).foregroundStyle(Palette.ink).font(.system(size: 13)).noFocusRing()
             .onAppear { if let first = model.notes.first { selected = first["id"].text; load(selected) } }
+            .task(id: "\(type)\n\(text)") {
+                guard isMorphemeType, !text.trimmed.isEmpty else { previewBreakdowns = []; return }
+                try? await Task.sleep(nanoseconds: 140_000_000)
+                guard !Task.isCancelled else { return }
+                if let res = try? await model.core.request("mnemonic.preview", ["word": .string(model.word), "noteType": .string(type), "text": .string(text)]) {
+                    previewBreakdowns = res["breakdowns"].list
+                }
+            }
     }
     private func load(_ value: String) {
         guard let note = model.notes.first(where: { $0["id"].text == value }) else { id = UUID().uuidString; type = "联想"; text = ""; cloudID = nil; return }

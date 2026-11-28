@@ -1,10 +1,38 @@
 import SwiftUI
 
+enum MorphemeRolePalette {
+    static func colors(for role: String) -> (bg: Color, border: Color, fg: Color) {
+        if role.contains("动词") || role.contains("动/") || role.contains("/动") {
+            return (Color(red: 0.06, green: 0.68, blue: 0.44).opacity(0.14), Color(red: 0.06, green: 0.68, blue: 0.44).opacity(0.38), Color(red: 0.05, green: 0.49, blue: 0.33))
+        }
+        if role.contains("副词") || role.contains("副/") || role.contains("/副") {
+            return (Color(red: 0.56, green: 0.24, blue: 0.86).opacity(0.13), Color(red: 0.56, green: 0.24, blue: 0.86).opacity(0.36), Color(red: 0.47, green: 0.14, blue: 0.78))
+        }
+        if role.contains("形容词") || role.contains("形/") || role.contains("/形") {
+            return (Color(red: 0.94, green: 0.60, blue: 0.05).opacity(0.15), Color(red: 0.94, green: 0.60, blue: 0.05).opacity(0.42), Color(red: 0.68, green: 0.35, blue: 0.03))
+        }
+        if role.contains("名词") || role.contains("名/") || role.contains("/名") {
+            return (Color(red: 0.05, green: 0.56, blue: 0.86).opacity(0.13), Color(red: 0.05, green: 0.56, blue: 0.86).opacity(0.36), Color(red: 0.02, green: 0.42, blue: 0.64))
+        }
+        if role.contains("否定") {
+            return (Color(red: 0.90, green: 0.20, blue: 0.34).opacity(0.13), Color(red: 0.90, green: 0.20, blue: 0.34).opacity(0.38), Color(red: 0.74, green: 0.10, blue: 0.24))
+        }
+        if role.contains("数词") {
+            return (Color(red: 0.06, green: 0.64, blue: 0.60).opacity(0.14), Color(red: 0.06, green: 0.64, blue: 0.60).opacity(0.36), Color(red: 0.05, green: 0.46, blue: 0.43))
+        }
+        if role == "前缀" || role == "后缀" || role == "词缀" {
+            return (Palette.accent.opacity(0.13), Palette.accent.opacity(0.35), Palette.deep)
+        }
+        return (Palette.muted.opacity(0.12), Palette.border, Palette.muted)
+    }
+}
+
 struct MnemonicPartsView: View {
     let breakdowns: [J]
     var lookupWord: ((String) -> Void)? = nil
     var loadFamily: ((String, String) async -> [J])? = nil
     var practiceGroup: ((String, String) -> Void)? = nil
+    var openGuide: ((String?) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -13,7 +41,8 @@ struct MnemonicPartsView: View {
                     breakdown: breakdowns[index],
                     lookupWord: lookupWord,
                     loadFamily: loadFamily,
-                    practiceGroup: practiceGroup
+                    practiceGroup: practiceGroup,
+                    openGuide: openGuide
                 )
             }
         }
@@ -25,6 +54,7 @@ private struct MnemonicBreakdownView: View {
     let lookupWord: ((String) -> Void)?
     let loadFamily: ((String, String) async -> [J])?
     let practiceGroup: ((String, String) -> Void)?
+    let openGuide: ((String?) -> Void)?
     @State private var selected: Set<Int> = []
     @State private var familyKey: String? = nil
     @State private var familyTitle = ""
@@ -151,7 +181,78 @@ private struct MnemonicBreakdownView: View {
                     .buttonStyle(.plain)
                     .help("点击还原完整构词解释")
 
-                    if !allLit && (lookupWord != nil) && (!cognateExamples.isEmpty || (chosenParts.count == 1 && loadFamily != nil)) {
+                    if allLit {
+                        let primaryForm = breakdown["primaryFamilyForm"].text
+                        let primaryMeaning = breakdown["primaryFamilyMeaning"].text
+                        let primaryCount = breakdown["primaryFamilyCount"].integer
+                        MorphemeFlowLayout(spacing: 6, lineSpacing: 5, expandLast: false) {
+                            Text("点积木看详解")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(Palette.muted.opacity(0.85))
+                            if !primaryForm.isEmpty, primaryCount >= 2, let loadFamily {
+                                let key = "\(primaryForm)|\(primaryMeaning)"
+                                Button(familyKey == key ? "收起同根词" : (loadingFamily ? "加载中…" : "「\(primaryForm)」同根词 (\(primaryCount)) →")) {
+                                    if familyKey == key {
+                                        familyKey = nil
+                                        familyPart = nil
+                                        familyMembers = []
+                                    } else {
+                                        loadingFamily = true
+                                        Task {
+                                            let items = await loadFamily(primaryForm, primaryMeaning)
+                                            loadingFamily = false
+                                            if !items.isEmpty {
+                                                familyTitle = "「\(primaryForm)（\(primaryMeaning)）」同根词家族 · 共 \(items.count) 词"
+                                                familyPart = (primaryForm, primaryMeaning)
+                                                familyMembers = items
+                                                familyKey = key
+                                            }
+                                        }
+                                    }
+                                }
+                                .buttonStyle(PillButtonStyle())
+                                .disabled(loadingFamily)
+                                if let practiceGroup {
+                                    Button("练这组") { practiceGroup(primaryForm, primaryMeaning) }
+                                        .buttonStyle(MemoButtonStyle(accent: true, compact: true))
+                                        .help("把这组同根词放在一起对比词缀并做辨析小测")
+                                }
+                            }
+                        }
+                    }
+
+                    if !allLit && chosenParts.count == 1 {
+                        let p = chosenParts[0]
+                        let roleHint = p["roleHint"].text
+                        let variantSummary = p["variantSummary"].text
+                        let beginnerTip = p["beginnerTip"].text
+                        if !roleHint.isEmpty || !variantSummary.isEmpty || !beginnerTip.isEmpty {
+                            VStack(alignment: .leading, spacing: 2.5) {
+                                if !roleHint.isEmpty {
+                                    Text(roleHint)
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(Palette.ink)
+                                }
+                                if !variantSummary.isEmpty {
+                                    Text("常见拼写变体：\(variantSummary)")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(Palette.deep)
+                                }
+                                if !beginnerTip.isEmpty {
+                                    Text("入门记法：\(beginnerTip)")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(Palette.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .padding(.horizontal, 9).padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Palette.paper.opacity(0.9), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.75))
+                        }
+                    }
+
+                    if !allLit && (lookupWord != nil) && (!cognateExamples.isEmpty || (chosenParts.count == 1 && (loadFamily != nil || !chosenParts[0]["guideEntryId"].text.isEmpty))) {
                         MorphemeFlowLayout(spacing: 5, lineSpacing: 5, expandLast: false) {
                             if !cognateExamples.isEmpty {
                                 Text("同根词：")
@@ -163,36 +264,44 @@ private struct MnemonicBreakdownView: View {
                                         .help("点击查询「\(ex)」")
                                 }
                             }
-                            if chosenParts.count == 1, let loadFamily {
+                            if chosenParts.count == 1 {
                                 let part = chosenParts[0]
                                 let form = part["form"].text
                                 let meaning = part["meaning"].text
-                                let key = "\(form)|\(meaning)"
-                                Button(familyKey == key ? "收起家族" : (loadingFamily ? "加载中…" : "同根词家族 →")) {
-                                    if familyKey == key {
-                                        familyKey = nil
-                                        familyPart = nil
-                                        familyMembers = []
-                                    } else {
-                                        loadingFamily = true
-                                        Task {
-                                            let items = await loadFamily(form, meaning)
-                                            loadingFamily = false
-                                            if !items.isEmpty {
-                                                familyTitle = "「\(form)（\(meaning)）」同根词家族 · 共 \(items.count) 词"
-                                                familyPart = (form, meaning)
-                                                familyMembers = items
-                                                familyKey = key
+                                let guideID = part["guideEntryId"].text
+                                if let loadFamily {
+                                    let key = "\(form)|\(meaning)"
+                                    Button(familyKey == key ? "收起家族" : (loadingFamily ? "加载中…" : "同根词家族 →")) {
+                                        if familyKey == key {
+                                            familyKey = nil
+                                            familyPart = nil
+                                            familyMembers = []
+                                        } else {
+                                            loadingFamily = true
+                                            Task {
+                                                let items = await loadFamily(form, meaning)
+                                                loadingFamily = false
+                                                if !items.isEmpty {
+                                                    familyTitle = "「\(form)（\(meaning)）」同根词家族 · 共 \(items.count) 词"
+                                                    familyPart = (form, meaning)
+                                                    familyMembers = items
+                                                    familyKey = key
+                                                }
                                             }
                                         }
                                     }
+                                    .buttonStyle(PillButtonStyle())
+                                    .disabled(loadingFamily)
+                                    if let practiceGroup {
+                                        Button("练这组") { practiceGroup(form, meaning) }
+                                            .buttonStyle(MemoButtonStyle(accent: true, compact: true))
+                                            .help("把这组同根词放在一起对比词缀并做辨析小测")
+                                    }
                                 }
-                                .buttonStyle(PillButtonStyle())
-                                .disabled(loadingFamily)
-                                if let practiceGroup {
-                                    Button("练这组") { practiceGroup(form, meaning) }
-                                        .buttonStyle(MemoButtonStyle(accent: true, compact: true))
-                                        .help("把这组同根词放在一起对比词缀并做辨析小测")
+                                if !guideID.isEmpty, let openGuide {
+                                    Button("入门速查") { openGuide(guideID) }
+                                        .buttonStyle(PillButtonStyle())
+                                        .help("在词根词缀入门手册中查看完整详解与例词")
                                 }
                             }
                         }
@@ -275,28 +384,7 @@ private struct MorphemeChipCard: View {
     @State private var hovered = false
 
     private var roleColors: (bg: Color, border: Color, fg: Color) {
-        if role.contains("动词") || role.contains("动/") || role.contains("/动") {
-            return (Color(red: 0.06, green: 0.68, blue: 0.44).opacity(0.14), Color(red: 0.06, green: 0.68, blue: 0.44).opacity(0.38), Color(red: 0.05, green: 0.49, blue: 0.33))
-        }
-        if role.contains("副词") || role.contains("副/") || role.contains("/副") {
-            return (Color(red: 0.56, green: 0.24, blue: 0.86).opacity(0.13), Color(red: 0.56, green: 0.24, blue: 0.86).opacity(0.36), Color(red: 0.47, green: 0.14, blue: 0.78))
-        }
-        if role.contains("形容词") || role.contains("形/") || role.contains("/形") {
-            return (Color(red: 0.94, green: 0.60, blue: 0.05).opacity(0.15), Color(red: 0.94, green: 0.60, blue: 0.05).opacity(0.42), Color(red: 0.68, green: 0.35, blue: 0.03))
-        }
-        if role.contains("名词") || role.contains("名/") || role.contains("/名") {
-            return (Color(red: 0.05, green: 0.56, blue: 0.86).opacity(0.13), Color(red: 0.05, green: 0.56, blue: 0.86).opacity(0.36), Color(red: 0.02, green: 0.42, blue: 0.64))
-        }
-        if role.contains("否定") {
-            return (Color(red: 0.90, green: 0.20, blue: 0.34).opacity(0.13), Color(red: 0.90, green: 0.20, blue: 0.34).opacity(0.38), Color(red: 0.74, green: 0.10, blue: 0.24))
-        }
-        if role.contains("数词") {
-            return (Color(red: 0.06, green: 0.64, blue: 0.60).opacity(0.14), Color(red: 0.06, green: 0.64, blue: 0.60).opacity(0.36), Color(red: 0.05, green: 0.46, blue: 0.43))
-        }
-        if role == "前缀" || role == "后缀" || role == "词缀" {
-            return (Palette.accent.opacity(0.13), Palette.accent.opacity(0.35), Palette.deep)
-        }
-        return (Palette.muted.opacity(0.12), Palette.border, Palette.muted)
+        MorphemeRolePalette.colors(for: role)
     }
 
     var body: some View {

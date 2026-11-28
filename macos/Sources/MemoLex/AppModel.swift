@@ -4,7 +4,7 @@ import Combine
 import Foundation
 import SwiftUI
 
-enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast; var id: String { rawValue } }
+enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast, rootAffixGuide; var id: String { rawValue } }
 struct PendingWordContext: Equatable {
     let word: String
     let matchedForm: String
@@ -47,6 +47,7 @@ enum EnglishAccent: String, CaseIterable {
     @Published var pendingContext: PendingWordContext? = nil
     @Published var editingContextSentence: J? = nil
     @Published var morphemePracticeGroup: J? = nil
+    @Published var rootAffixFocusID: String? = nil
     @Published var recallMode = false
     @Published var recallProgress: Double = 0
     @Published var recallReady = false
@@ -952,6 +953,11 @@ enum EnglishAccent: String, CaseIterable {
             _ = await clearCacheCategory(item.id)
         }
         return "已清除全部 \(active.count) 类本机缓存与记录。"
+    }
+
+    func openRootAffixGuide(focusEntryID: String? = nil) {
+        rootAffixFocusID = focusEntryID
+        sheet = .rootAffixGuide
     }
 
     func openMorphemePractice(form: String, meaning: String, currentWord: String) {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using MemoLex.Core;
@@ -12,15 +13,18 @@ public sealed record TodayStudyPlan(
     IReadOnlyList<TodayStudyItem> Items,
     bool NewTruncated = false,
     bool ReviewTruncated = false,
-    bool SyncMismatch = false)
+    bool SyncMismatch = false,
+    int? PendingReviewTotal = null)
 {
     public int PendingNewCount => Items.Count(item => item.IsNew && !item.IsFinished);
     public int PendingReviewCount => Items.Count(item => !item.IsNew && !item.IsFinished);
+    public int EffectivePendingReviewCount => PendingReviewTotal is int total && total > PendingReviewCount ? total : PendingReviewCount;
+    public bool HasExactReviewCount => !ReviewTruncated || PendingReviewTotal.HasValue;
     public bool IsTruncated => NewTruncated || ReviewTruncated;
-    public int TotalKnownCount => Finished + PendingNewCount + PendingReviewCount;
+    public int TotalKnownCount => Finished + PendingNewCount + EffectivePendingReviewCount;
     public bool NeedsSync => SyncMismatch || (Target > 0 && TotalKnownCount == 0);
     public int? NewWordsNeeded =>
-        Target > 0 && !NeedsSync && (!IsTruncated || Target <= TotalKnownCount)
+        Target > 0 && !NeedsSync && ((!NewTruncated && HasExactReviewCount) || Target <= TotalKnownCount)
             ? Math.Max(0, Target - TotalKnownCount)
             : null;
 }
@@ -37,16 +41,27 @@ public sealed record TodayStudyBatch(int Selected, int Eligible, int? Added)
 public sealed partial class MaiMemoClient
 {
     internal const int StudyBatchLimit = 1000;
-    internal static string TodayPlanDay() => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    internal const int StudyMaxPages = 5;
+    internal const int StudyMaxItems = StudyBatchLimit * StudyMaxPages;
+    private static readonly TimeSpan BeijingOffset = TimeSpan.FromHours(8);
+    private static readonly DateTimeOffset MinStudyRecordDate = new(2010, 1, 1, 0, 0, 0, BeijingOffset);
 
-    public async Task<TodayStudyPlan> GetTodayPlanAsync(CancellationToken cancellationToken = default)
+    private readonly record struct DueRecordSummary(string Id, DateTimeOffset? NextStudyDate, bool IsWellFamiliar);
+    private readonly record struct OverflowBoundary(DateTimeOffset Date, int TotalCount, HashSet<string> SampledIds);
+
+    internal static string TodayPlanDay() => DateTimeOffset.UtcNow.ToOffset(BeijingOffset).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public Task<TodayStudyPlan> GetTodayPlanAsync(CancellationToken cancellationToken = default) =>
+        GetTodayPlanAsync(progress: null, cancellationToken);
+
+    public async Task<TodayStudyPlan> GetTodayPlanAsync(IProgress<string>? progress, CancellationToken cancellationToken = default)
     {
         using var account = BeginAccountOperation();
         var day = TodayPlanDay();
         var data = await SendAsync(HttpMethod.Post, "memo/study/get_study_progress", null, cancellationToken);
-        if (!data.TryGetProperty("progress", out var progress) || progress.ValueKind != JsonValueKind.Object
-            || !progress.TryGetProperty("finished", out var done) || done.ValueKind != JsonValueKind.Number || !done.TryGetInt32(out var finished) || finished < 0
-            || !progress.TryGetProperty("total", out var total) || total.ValueKind != JsonValueKind.Number || !total.TryGetInt32(out var target) || target < 0)
+        if (!data.TryGetProperty("progress", out var progressNode) || progressNode.ValueKind != JsonValueKind.Object
+            || !progressNode.TryGetProperty("finished", out var done) || done.ValueKind != JsonValueKind.Number || !done.TryGetInt32(out var finished) || finished < 0
+            || !progressNode.TryGetProperty("total", out var total) || total.ValueKind != JsonValueKind.Number || !total.TryGetInt32(out var target) || target < 0)
             throw new MaiMemoException("墨墨未返回完整的今日学习进度");
 
         // Fast path: when daily target <= 1000, a single unfiltered fetch usually returns every item.
@@ -66,18 +81,280 @@ public sealed partial class MaiMemoClient
         var pendingNew = await GetTodayItemsAsync(isFinished: false, isNew: true, cancellationToken);
         var pendingReview = await GetTodayItemsAsync(isFinished: false, isNew: false, cancellationToken);
 
-        var merged = new List<TodayStudyItem>(pendingNew.Count + pendingReview.Count);
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var knownById = new Dictionary<string, TodayStudyItem>(pendingNew.Count + pendingReview.Count, StringComparer.Ordinal);
         foreach (var item in pendingNew.Concat(pendingReview))
-        {
-            if (seen.Add(item.Id)) merged.Add(item);
-        }
-        var ordered = merged.OrderBy(item => item.Order).ToArray();
+            knownById.TryAdd(item.Id, item);
+
         var newTruncated = pendingNew.Count == StudyBatchLimit;
         var reviewTruncated = pendingReview.Count == StudyBatchLimit;
+        int? pendingReviewTotal = null;
 
+        // Multi-page expansion: when pending reviews hit the 1000-item API cap, paginate due study records
+        // (up to StudyMaxPages = 5 pages / 5000 words) and cross-check unseen IDs against get_today_items.
+        if (reviewTruncated)
+        {
+            (reviewTruncated, pendingReviewTotal) = await ExpandPendingReviewsAsync(day, knownById, progress, cancellationToken);
+        }
+
+        var ordered = knownById.Values.Where(item => !item.IsFinished).OrderBy(item => item.Order).ToArray();
         CheckStudyDay(day);
-        return new(day, target, finished, ordered, NewTruncated: newTruncated, ReviewTruncated: reviewTruncated, SyncMismatch: false);
+        return new(day, target, finished, ordered, NewTruncated: newTruncated, ReviewTruncated: reviewTruncated, SyncMismatch: false, PendingReviewTotal: pendingReviewTotal);
+    }
+
+    private async Task<(bool ReviewTruncated, int? PendingReviewTotal)> ExpandPendingReviewsAsync(
+        string day,
+        Dictionary<string, TodayStudyItem> knownById,
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var rangeEnd = ParseBeijingDayEnd(day);
+            progress?.Report("待复习超过 1000 词，正在统计待复习总量…");
+            var dueTotal = await CountDueRecordsAsync(MinStudyRecordDate, rangeEnd, cancellationToken);
+            if (dueTotal <= 0)
+                return (true, null);
+
+            var recordsById = new Dictionary<string, DueRecordSummary>(Math.Min(dueTotal, StudyMaxItems), StringComparer.Ordinal);
+            var overflowBoundaries = new List<OverflowBoundary>();
+            var overflowDates = new HashSet<DateTimeOffset>();
+            var cursor = MinStudyRecordDate;
+            var reachedRangeEnd = false;
+            var pagesScanned = 0;
+            var maxAttempts = StudyMaxPages * 4;
+
+            for (var attempt = 0; attempt < maxAttempts && pagesScanned < StudyMaxPages && recordsById.Count < StudyMaxItems; attempt++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (cursor > rangeEnd)
+                {
+                    reachedRangeEnd = true;
+                    break;
+                }
+
+                progress?.Report($"待复习超过 1000 词，正在分页读取第 {pagesScanned + 1}/{StudyMaxPages} 页…");
+                var page = await QueryDueRecordsPageAsync(cursor, rangeEnd, cancellationToken);
+                pagesScanned++;
+                foreach (var record in page)
+                    recordsById[record.Id] = record;
+
+                if (page.Count < StudyBatchLimit)
+                {
+                    reachedRangeEnd = true;
+                    break;
+                }
+
+                var accountedBeforeBoundary = CountAccountedDueRecords(recordsById, overflowBoundaries, overflowDates);
+                if (accountedBeforeBoundary >= dueTotal)
+                {
+                    reachedRangeEnd = true;
+                    break;
+                }
+
+                var boundary = page.Where(record => record.NextStudyDate.HasValue)
+                    .Select(record => record.NextStudyDate!.Value)
+                    .DefaultIfEmpty()
+                    .Max();
+                if (boundary == default)
+                    break;
+
+                if (boundary < cursor)
+                {
+                    // Some backends round start timestamps to ms, s, or whole Beijing days.
+                    if (cursor - boundary < TimeSpan.FromMilliseconds(1))
+                    {
+                        cursor = boundary.AddMilliseconds(1);
+                        pagesScanned--;
+                        continue;
+                    }
+                    if (cursor - boundary < TimeSpan.FromSeconds(1))
+                    {
+                        cursor = boundary.AddSeconds(1);
+                        pagesScanned--;
+                        continue;
+                    }
+                    if (boundary.ToOffset(BeijingOffset).TimeOfDay == TimeSpan.Zero && cursor - boundary < TimeSpan.FromDays(1))
+                    {
+                        cursor = boundary.AddDays(1);
+                        pagesScanned--;
+                        continue;
+                    }
+                    break;
+                }
+
+                var boundaryCount = await CountDueRecordsAsync(boundary, boundary, cancellationToken);
+                if (boundaryCount > StudyBatchLimit)
+                {
+                    var sampledIds = page.Where(record => record.NextStudyDate == boundary)
+                        .Select(record => record.Id)
+                        .ToHashSet(StringComparer.Ordinal);
+                    if (sampledIds.Count < StudyBatchLimit)
+                    {
+                        var boundarySample = await QueryDueRecordsPageAsync(boundary, boundary, cancellationToken);
+                        foreach (var record in boundarySample)
+                        {
+                            recordsById[record.Id] = record;
+                            if (record.NextStudyDate == boundary) sampledIds.Add(record.Id);
+                        }
+                    }
+                    if (overflowDates.Add(boundary))
+                        overflowBoundaries.Add(new OverflowBoundary(boundary, boundaryCount, sampledIds));
+                }
+                else
+                {
+                    var collectedAtBoundary = recordsById.Values.Count(record => record.NextStudyDate == boundary);
+                    if (collectedAtBoundary < boundaryCount)
+                    {
+                        var fullBoundary = await QueryDueRecordsPageAsync(boundary, boundary, cancellationToken);
+                        foreach (var record in fullBoundary)
+                            recordsById[record.Id] = record;
+                    }
+                }
+
+                if (CountAccountedDueRecords(recordsById, overflowBoundaries, overflowDates) >= dueTotal)
+                {
+                    reachedRangeEnd = true;
+                    break;
+                }
+
+                var nextCursor = boundary.AddTicks(1);
+                if (nextCursor <= cursor)
+                    break;
+                cursor = nextCursor;
+                if (cursor > rangeEnd)
+                {
+                    reachedRangeEnd = true;
+                    break;
+                }
+            }
+
+            if (!reachedRangeEnd && CountAccountedDueRecords(recordsById, overflowBoundaries, overflowDates) >= dueTotal)
+                reachedRangeEnd = true;
+
+            var unseenIds = recordsById.Keys.Where(id => !knownById.ContainsKey(id)).ToArray();
+            var checkedCount = 0;
+            foreach (var chunk in unseenIds.Chunk(StudyBatchLimit))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                checkedCount += chunk.Length;
+                progress?.Report($"正在核对今日待复习词表（{checkedCount}/{unseenIds.Length}）…");
+                var data = await SendAsync(HttpMethod.Post, "memo/study/get_today_items", new { voc_ids = chunk, limit = chunk.Length }, cancellationToken);
+                foreach (var item in ParseToday(data, chunk.Length))
+                    knownById[item.Id] = item;
+            }
+
+            var loadedPendingReviews = knownById.Values.Count(item => !item.IsNew && !item.IsFinished);
+            if (reachedRangeEnd && overflowBoundaries.Count == 0)
+                return (false, null);
+
+            if (reachedRangeEnd && overflowBoundaries.Count > 0)
+            {
+                var allBoundariesPure = overflowBoundaries.All(boundary =>
+                    boundary.SampledIds.Count >= StudyBatchLimit
+                    && boundary.SampledIds.All(id =>
+                        recordsById.TryGetValue(id, out var record)
+                        && !record.IsWellFamiliar
+                        && knownById.TryGetValue(id, out var item)
+                        && !item.IsNew
+                        && !item.IsFinished));
+
+                if (allBoundariesPure)
+                {
+                    var confirmedOutsideOverflow = recordsById.Values.Count(record =>
+                        (!record.NextStudyDate.HasValue || !overflowDates.Contains(record.NextStudyDate.Value))
+                        && knownById.TryGetValue(record.Id, out var item)
+                        && !item.IsNew
+                        && !item.IsFinished);
+                    var estimatedTotal = Math.Max(loadedPendingReviews, confirmedOutsideOverflow + overflowBoundaries.Sum(b => b.TotalCount));
+                    if (loadedPendingReviews >= estimatedTotal)
+                        return (false, null);
+                    return (true, estimatedTotal);
+                }
+            }
+
+            return (true, null);
+        }
+        catch (MaiMemoException ex) when (ex.StatusCode != HttpStatusCode.Unauthorized)
+        {
+            return (true, null);
+        }
+    }
+
+    private static int CountAccountedDueRecords(
+        Dictionary<string, DueRecordSummary> recordsById,
+        List<OverflowBoundary> overflowBoundaries,
+        HashSet<DateTimeOffset> overflowDates)
+    {
+        if (overflowBoundaries.Count == 0) return recordsById.Count;
+        var outside = recordsById.Values.Count(record => !record.NextStudyDate.HasValue || !overflowDates.Contains(record.NextStudyDate.Value));
+        return outside + overflowBoundaries.Sum(boundary => boundary.TotalCount);
+    }
+
+    private async Task<int> CountDueRecordsAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    {
+        var body = new
+        {
+            next_study_date = new
+            {
+                start = start.ToOffset(BeijingOffset).ToString("O", CultureInfo.InvariantCulture),
+                end = end.ToOffset(BeijingOffset).ToString("O", CultureInfo.InvariantCulture)
+            },
+            as_count = true,
+            limit = StudyBatchLimit
+        };
+        var data = await SendAsync(HttpMethod.Post, "memo/study/query_study_records", body, cancellationToken);
+        if (!data.TryGetProperty("count", out var count) || count.ValueKind != JsonValueKind.Number || !count.TryGetInt32(out var value) || value < 0)
+            throw new MaiMemoException("墨墨未返回有效的待复习数量");
+        return value;
+    }
+
+    private async Task<IReadOnlyList<DueRecordSummary>> QueryDueRecordsPageAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    {
+        var body = new
+        {
+            next_study_date = new
+            {
+                start = start.ToOffset(BeijingOffset).ToString("O", CultureInfo.InvariantCulture),
+                end = end.ToOffset(BeijingOffset).ToString("O", CultureInfo.InvariantCulture)
+            },
+            as_count = false,
+            limit = StudyBatchLimit
+        };
+        var data = await SendAsync(HttpMethod.Post, "memo/study/query_study_records", body, cancellationToken);
+        var output = new List<DueRecordSummary>();
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in ReadStudyArray(data, "records", StudyBatchLimit))
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            var id = Text(item, "voc_id");
+            if (!IsStudyId(id) || !ids.Add(id)) continue;
+            var date = ParseBeijingTimestamp(Text(item, "next_study_date"));
+            var familiar = item.TryGetProperty("tags", out var tags) && HasTag(tags, "WELL_FAMILIAR");
+            output.Add(new DueRecordSummary(id, date, familiar));
+        }
+        return output;
+    }
+
+    private static bool HasTag(JsonElement tags, string expected) =>
+        (tags.ValueKind == JsonValueKind.String && string.Equals(tags.GetString(), expected, StringComparison.Ordinal))
+        || (tags.ValueKind == JsonValueKind.Array && tags.EnumerateArray().Any(tag => tag.ValueKind == JsonValueKind.String && string.Equals(tag.GetString(), expected, StringComparison.Ordinal)));
+
+    private static DateTimeOffset ParseBeijingDayEnd(string day)
+    {
+        var date = DateOnly.ParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return new DateTimeOffset(date.Year, date.Month, date.Day, 23, 59, 59, 999, BeijingOffset);
+    }
+
+    private static DateTimeOffset? ParseBeijingTimestamp(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var hasExplicitZone = raw.EndsWith('Z') || raw.EndsWith('z')
+            || (raw.Length > 10 && (raw.IndexOf('+', 10) >= 0 || raw.IndexOf('-', 10) >= 0));
+        if (hasExplicitZone)
+            return DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsed) ? parsed : null;
+        return DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
+            ? new DateTimeOffset(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), BeijingOffset)
+            : null;
     }
 
     public async Task<TodayStudyCandidates> GetTodayCandidatesAsync(string? notepadId, string? input, CancellationToken cancellationToken = default)

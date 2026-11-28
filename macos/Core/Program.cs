@@ -190,6 +190,25 @@ internal sealed class CoreService : IDisposable
                     T(p, "form"), T(p, "meaning"), T(p, "excludeWord"),
                     candidate => _dictionary.Lookup(candidate)?.DisplayMeaning,
                     Number(p, "limit", 18, 1, 40));
+            case "mnemonic.guide":
+                return new
+                {
+                    lessons = RootAffixGuide.Lessons,
+                    entries = RootAffixGuide.Entries.Select(entry => new
+                    {
+                        entry,
+                        familyCount = _notes.CountMorphemeFamily(entry.PrimaryKey, entry.Meaning)
+                    }).ToArray()
+                };
+            case "mnemonic.guideQuiz":
+                return RootAffixGuide.BuildStarterQuiz(
+                    T(p, "scope", "starter"),
+                    Number(p, "count", 8, 4, 12));
+            case "mnemonic.preview":
+            {
+                var previewPos = MnemonicParts.ExtractPrimaryPos(_dictionary.Lookup(word)?.DisplayMeaning);
+                return MnemonicParts.Analyze(word, T(p, "noteType", "词根词缀"), T(p, "text"), wordPrimaryPos: previewPos);
+            }
             case "mnemonic.practiceGroup":
             {
                 HashSet<string>? priority = null;
@@ -567,7 +586,26 @@ internal sealed class CoreService : IDisposable
             return new
             {
                 note.Id, note.NoteType, note.Text, note.CloudId, note.Origin, note.AccountKey,
-                Breakdowns = analysis.Breakdowns,
+                Breakdowns = analysis.Breakdowns.Select(b =>
+                {
+                    var pr = b.Parts
+                        .Where(pt => pt.Meaning.Length > 0)
+                        .Select(pt => (Part: pt, Count: _notes.CountMorphemeFamily(pt.Form, pt.Meaning, word), IsRoot: pt.Role == "词根"))
+                        .Where(x => x.Count >= 2)
+                        .OrderByDescending(x => x.IsRoot)
+                        .ThenByDescending(x => x.Part.GuideEntryId != null)
+                        .ThenByDescending(x => x.Count)
+                        .FirstOrDefault();
+                    return new
+                    {
+                        b.Parts,
+                        b.Explanation,
+                        b.Word,
+                        PrimaryFamilyForm = pr.Part?.Form,
+                        PrimaryFamilyMeaning = pr.Part?.Meaning,
+                        PrimaryFamilyCount = pr.Count
+                    };
+                }).ToArray(),
                 RemainingText = analysis.RemainingText,
                 LinkableWords = linkableWords
             };

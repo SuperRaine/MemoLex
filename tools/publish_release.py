@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -292,6 +293,78 @@ def prepare_site(site, node, version, share_url, release_body, assets=None):
         raise RuntimeError("软件主页生成失败，请检查 Sites 源码后重试。\n" + result.stderr)
 
 
+def _path_size_bytes(path: Path) -> int:
+    if not path.exists():
+        return 0
+    if path.is_file() or path.is_symlink():
+        try:
+            return path.stat().st_size
+        except OSError:
+            return 0
+    total = 0
+    for child in path.rglob("*"):
+        if child.is_file() and not child.is_symlink():
+            try:
+                total += child.stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def cleanup_local_release_artifacts(repo_root: Path, packages_dir: Path | None = None) -> tuple[int, int]:
+    """Remove local release packages/backups after publishing; never touch work/sites/memolex."""
+    repo_root = repo_root.resolve()
+    work_dir = repo_root / "work"
+    sites_dir = work_dir / "sites"
+    protected_site = (sites_dir / "memolex").resolve()
+    targets: list[Path] = []
+    seen: set[Path] = set()
+
+    def add_target(candidate: Path):
+        resolved = candidate.resolve()
+        if resolved in seen or not resolved.exists():
+            return
+        if resolved in (repo_root, work_dir, sites_dir, protected_site):
+            return
+        if protected_site == resolved or protected_site.is_relative_to(resolved):
+            return
+        seen.add(resolved)
+        targets.append(resolved)
+
+    add_target(repo_root / "dist")
+    add_target(repo_root / "src" / "bin" / "Release" / "net8.0-windows" / "win-x64")
+
+    if work_dir.is_dir():
+        for entry in work_dir.iterdir():
+            if entry.name.startswith(("release-", "packages-")):
+                add_target(entry)
+
+    if sites_dir.is_dir():
+        for entry in sites_dir.iterdir():
+            if entry.is_file() and entry.suffix.lower() in (".tar", ".zip", ".gz"):
+                add_target(entry)
+
+    if packages_dir is not None:
+        resolved_pkg = packages_dir.resolve()
+        if resolved_pkg.is_relative_to(work_dir) or resolved_pkg.is_relative_to(repo_root / "dist"):
+            add_target(resolved_pkg)
+
+    removed = 0
+    freed_bytes = 0
+    for target in targets:
+        size = _path_size_bytes(target)
+        try:
+            if target.is_dir() and not target.is_symlink():
+                shutil.rmtree(target)
+            else:
+                target.unlink()
+            removed += 1
+            freed_bytes += size
+        except OSError:
+            pass
+    return removed, freed_bytes
+
+
 def publish(args):
     tag = args.tag if args.tag.startswith("v") else "v" + args.tag
     if not VERSION_TAG.fullmatch(tag):
@@ -361,21 +434,36 @@ def publish(args):
         archived = archive_quark_versions(quark, root, latest, history, version)
         if archived:
             print(f"已将 {len(archived)} 个旧版本移入「{QUARK_HISTORY}」。", flush=True)
+    if not args.keep_local_packages:
+        repo_root = Path(__file__).resolve().parent.parent
+        removed, freed_bytes = cleanup_local_release_artifacts(repo_root, args.packages)
+        if removed:
+            print(f"已自动清理 {removed} 项本地发布残留，释放 {freed_bytes / (1024 * 1024):.1f} MB。", flush=True)
     print(f"软件主页已生成 {version} 的下载入口，请将该版本部署到 Sites。")
     print(f"https://github.com/{REPOSITORY}/releases/tag/{tag}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("tag", help="正式版本，例如 v2.0.0")
+    parser.add_argument("tag", nargs="?", help="正式版本，例如 v2.0.0")
     parser.add_argument("--minor-release", action="store_true", help="发布明确指定的下一个次版本，例如从 v2.0.6 升到 v2.1.0")
-    parser.add_argument("--quark-cli", required=True, help="已授权的夸克官方 quark-drive.cjs 路径")
+    parser.add_argument("--quark-cli", help="已授权的夸克官方 quark-drive.cjs 路径")
     parser.add_argument("--packages", type=Path, help="可复用本机已校验的软件包目录")
-    parser.add_argument("--site", type=Path, required=True, help="已打开的墨墨搜词 Sites 源码目录")
+    parser.add_argument("--site", type=Path, help="已打开的墨墨搜词 Sites 源码目录")
     parser.add_argument("--gh", default="gh", help="GitHub CLI 路径")
     parser.add_argument("--node", default="node", help="Node.js 路径")
+    parser.add_argument("--keep-local-packages", action="store_true", help="发布后保留本机临时软件包备份（默认自动清理）")
+    parser.add_argument("--clean-only", action="store_true", help="仅清理本机多余的发布包备份与临时归档")
+    args = parser.parse_args()
     try:
-        publish(parser.parse_args())
+        if args.clean_only:
+            repo_root = Path(__file__).resolve().parent.parent
+            removed, freed_bytes = cleanup_local_release_artifacts(repo_root, args.packages)
+            print(f"已清理 {removed} 项本地发布残留，释放 {freed_bytes / (1024 * 1024):.1f} MB。")
+            return
+        if not args.tag or not args.quark_cli or not args.site:
+            parser.error("正式发布需要指定 tag、--quark-cli 和 --site（或仅传入 --clean-only 进行清理）。")
+        publish(args)
     except (RuntimeError, OSError, KeyError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"{error}\n")
 

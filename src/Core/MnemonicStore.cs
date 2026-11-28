@@ -18,16 +18,57 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
     private bool _loaded,_writeBlocked;
     public string? LoadWarning {get;private set;}
     public int BundledCount=>_bundled.Count;
-    public IReadOnlyList<string> FindMorphemeExamples(string form,string meaning,string excludeWord,int maxCount=3)
+    private IReadOnlyList<(string Word,string Meaning)> CollectMorphemeEntries(string form,string meaning,out HashSet<string> keySet)
     {
-        var key=MnemonicParts.NormalizeFormKey(form);
-        if(key.Length<2)return [];
+        var keys=RootAffixGuide.GetSearchKeys(form,meaning);
+        keySet=new HashSet<string>(keys,StringComparer.OrdinalIgnoreCase);
+        if(keys.Count==0)return [];
         Dictionary<string,(string Word,string Meaning)[]> index;
         lock(_gate)
         {
             index=_morphemeIndex??=BuildMorphemeIndex(_bundled);
         }
-        if(!index.TryGetValue(key,out var entries))return [];
+        if(keys.Count==1)
+            return index.TryGetValue(keys[0],out var single)?single:[];
+
+        var combined=new List<(string Word,string Meaning)>();
+        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var key in keys)
+        {
+            if(!index.TryGetValue(key,out var list))continue;
+            foreach(var item in list)
+            {
+                if(seen.Add(item.Word))combined.Add(item);
+            }
+        }
+        combined.Sort((a,b)=>a.Word.Length!=b.Word.Length?a.Word.Length.CompareTo(b.Word.Length):StringComparer.OrdinalIgnoreCase.Compare(a.Word,b.Word));
+        return combined;
+    }
+    public int CountMorphemeFamily(string form,string meaning,string excludeWord="")
+    {
+        var key=MnemonicParts.NormalizeFormKey(form);
+        if(key.Length<2)return 0;
+        var entries=CollectMorphemeEntries(form,meaning,out _);
+        if(entries.Count==0)return 0;
+        var targetChars=MeaningCharacters(meaning);
+        var isAffix=key.StartsWith('-')||key.EndsWith('-');
+        var matched=0;
+        var fallback=0;
+        foreach(var (candidate,candidateMeaning) in entries)
+        {
+            if(!string.IsNullOrEmpty(excludeWord)&&candidate.Equals(excludeWord,StringComparison.OrdinalIgnoreCase))continue;
+            var sharesMeaning=targetChars.Count>0&&SharesMeaning(targetChars,candidateMeaning);
+            if(sharesMeaning)matched++;
+            else if(isAffix)fallback++;
+        }
+        return matched>0||!isAffix?matched:fallback;
+    }
+    public IReadOnlyList<string> FindMorphemeExamples(string form,string meaning,string excludeWord,int maxCount=3)
+    {
+        var key=MnemonicParts.NormalizeFormKey(form);
+        if(key.Length<2)return [];
+        var entries=CollectMorphemeEntries(form,meaning,out _);
+        if(entries.Count==0)return [];
         var targetChars=MeaningCharacters(meaning);
         var isAffix=key.StartsWith('-')||key.EndsWith('-');
         var matched=new List<string>(maxCount);
@@ -53,19 +94,15 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
     {
         var key=MnemonicParts.NormalizeFormKey(form);
         if(key.Length<2||maxCount<=0)return [];
-        Dictionary<string,(string Word,string Meaning)[]> index;
-        lock(_gate)
-        {
-            index=_morphemeIndex??=BuildMorphemeIndex(_bundled);
-        }
-        if(!index.TryGetValue(key,out var entries))return [];
+        var entries=CollectMorphemeEntries(form,meaning,out _);
+        if(entries.Count==0)return [];
         var targetChars=MeaningCharacters(meaning);
         var isAffix=key.StartsWith('-')||key.EndsWith('-');
         var matched=new List<(string Word,string MorphemeMeaning)>(maxCount);
         var fallback=new List<(string Word,string MorphemeMeaning)>(maxCount);
         foreach(var (candidate,candidateMeaning) in entries)
         {
-            if(candidate.Equals(excludeWord,StringComparison.OrdinalIgnoreCase))continue;
+            if(!string.IsNullOrEmpty(excludeWord)&&candidate.Equals(excludeWord,StringComparison.OrdinalIgnoreCase))continue;
             var sharesMeaning=targetChars.Count>0&&SharesMeaning(targetChars,candidateMeaning);
             if(sharesMeaning)
             {
@@ -98,12 +135,8 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
     {
         var key=MnemonicParts.NormalizeFormKey(form);
         if(key.Length<2||maxCount<2)return [];
-        Dictionary<string,(string Word,string Meaning)[]> index;
-        lock(_gate)
-        {
-            index=_morphemeIndex??=BuildMorphemeIndex(_bundled);
-        }
-        if(!index.TryGetValue(key,out var entries))return [];
+        var entries=CollectMorphemeEntries(form,meaning,out var keySet);
+        if(entries.Count==0)return [];
 
         var targetChars=MeaningCharacters(meaning);
         var isAffix=key.StartsWith('-')||key.EndsWith('-');
@@ -112,7 +145,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
 
         foreach(var (candidate,candidateMeaning) in entries)
         {
-            var isCurrent=candidate.Equals(currentWord,StringComparison.OrdinalIgnoreCase);
+            var isCurrent=!string.IsNullOrEmpty(currentWord)&&candidate.Equals(currentWord,StringComparison.OrdinalIgnoreCase);
             var sharesMeaning=isCurrent||(targetChars.Count>0&&SharesMeaning(targetChars,candidateMeaning));
             if(sharesMeaning)
                 matched.Add((candidate,candidateMeaning));
@@ -134,7 +167,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
             var gloss=CompactMeaning(rawMeaning);
             if(gloss.Length==0)continue;
 
-            var breakdown=FindBreakdownForMorpheme(candidateWord,key,MnemonicParts.ExtractPrimaryPos(rawMeaning));
+            var breakdown=FindBreakdownForMorpheme(candidateWord,keySet,MnemonicParts.ExtractPrimaryPos(rawMeaning));
             IReadOnlyList<MorphemeSegment> segments;
             string explanation;
             if(breakdown!=null)
@@ -142,7 +175,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
                 segments=breakdown.Parts.Select(p=>new MorphemeSegment(
                     p.Form,
                     p.Meaning,
-                    MnemonicParts.NormalizeFormKey(p.Form).Equals(key,StringComparison.OrdinalIgnoreCase),
+                    keySet.Contains(MnemonicParts.NormalizeFormKey(p.Form)),
                     p.Role)).ToArray();
                 explanation=breakdown.Explanation;
             }
@@ -152,7 +185,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
                 explanation=gloss;
             }
 
-            var isCurrent=candidateWord.Equals(currentWord,StringComparison.OrdinalIgnoreCase);
+            var isCurrent=!string.IsNullOrEmpty(currentWord)&&candidateWord.Equals(currentWord,StringComparison.OrdinalIgnoreCase);
             var isUser=priorityWords?.Contains(candidateWord)==true;
             var hasDistinctAffix=segments.Count>=2&&segments.Any(s=>!s.IsTargetRoot);
             var score=(isCurrent?1000:0)+(isUser?500:0)+(hasDistinctAffix?120:0)+(breakdown!=null?60:0)-candidateWord.Length*2;
@@ -173,7 +206,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         }
         return chosen;
     }
-    private MnemonicBreakdown? FindBreakdownForMorpheme(string word,string normalizedKey,string? primaryPos=null)
+    private MnemonicBreakdown? FindBreakdownForMorpheme(string word,HashSet<string> normalizedKeys,string? primaryPos=null)
     {
         var notes=Get(word);
         foreach(var note in notes)
@@ -181,7 +214,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
             if(MnemonicTypes.Normalize(note.NoteType) is not ("词根词缀" or "派生"))continue;
             foreach(var b in MnemonicParts.Parse(word,note.NoteType,note.Text,wordPrimaryPos:primaryPos))
             {
-                if(b.Parts.Any(p=>MnemonicParts.NormalizeFormKey(p.Form).Equals(normalizedKey,StringComparison.OrdinalIgnoreCase)))
+                if(b.Parts.Any(p=>normalizedKeys.Contains(MnemonicParts.NormalizeFormKey(p.Form))))
                     return b;
             }
         }
