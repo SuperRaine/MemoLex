@@ -37,7 +37,15 @@ public sealed partial class TokenStore
 
     public void DeleteToken()
     {
-        if (File.Exists(_tokenPath)) File.Delete(_tokenPath);
+        if(_memoryOnly){_memoryToken=null;return;}
+        lock(_accountGate)
+        {
+            var passwords=Path.Combine(ProfileDirectory,"remembered-logins");
+            if(Directory.Exists(passwords))
+                foreach(var file in Directory.EnumerateFiles(passwords,"*.dpapi"))
+                    if(Guid.TryParseExact(Path.GetFileNameWithoutExtension(file),"N",out _))File.Delete(file);
+            if(File.Exists(_tokenPath))File.Delete(_tokenPath);
+        }
     }
 
     private static byte[] Transform(byte[] input, bool protect)

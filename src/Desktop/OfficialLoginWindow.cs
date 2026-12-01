@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using MemoLex.Services;
@@ -22,20 +24,37 @@ internal sealed class OfficialLoginWindow
     private readonly string _profileDirectory;
     private readonly Func<OfficialAuthorization,CancellationToken,Task>? _validate;
     private readonly Func<BrowserRuntimeChoice?> _resolveRuntime;
+    private readonly Guid? _automaticPasswordId;
+    private bool _passwordSubmitted;
+    private readonly Grid _grid = new();
+    private HwndSource? _backgroundHost;
+    private TaskCompletionSource<bool>? _automaticCompletion;
+    private DispatcherTimer? _watchdog;
+    private bool _revealed;
+    private bool Background => _automaticCompletion != null && !_revealed && !_closed;
+    private string? _submittedPassword;
+    private string _submittedIdentity="";
+    private static readonly Lazy<string> PasswordForm=new(()=>
+    {
+        using var stream=typeof(OfficialLoginWindow).Assembly.GetManifestResourceStream("MemoLex.official-password-form.js")!;
+        using var reader=new StreamReader(stream);
+        return reader.ReadToEnd();
+    });
     private bool _completing,_closed;
     private OfficialAuthorization? _pendingAuthorization;
     private readonly Button _retry=new(){Content="重新打开",Margin=new Thickness(10,0,0,0)};
     private string _identity="";
     internal SavedAccount? Result {get;private set;}
     internal Window Window=>_window;
-    internal OfficialLoginWindow(Window owner,TokenStore store,SavedAccount? target=null,string? profileDirectory=null,Func<OfficialAuthorization,CancellationToken,Task>? validate=null,Func<BrowserRuntimeChoice?>? runtimeResolver=null)
+    internal OfficialLoginWindow(Window owner,TokenStore store,SavedAccount? target=null,string? profileDirectory=null,Func<OfficialAuthorization,CancellationToken,Task>? validate=null,Func<BrowserRuntimeChoice?>? runtimeResolver=null,bool automatic=false)
     {
         _store=store;_target=target;_validate=validate;_identity=target?.Identity??"";_resolveRuntime=runtimeResolver??BrowserRuntime.Resolve;
+        _automaticPasswordId=automatic?target?.PasswordId:null;
         _profileDirectory=profileDirectory??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MemoLex","official-login");
         _window=InputDialog.Shell(owner,"登录墨墨官方账号",out _);
         _window.Width=Math.Min(760,SystemParameters.WorkArea.Width-50);_window.Height=Math.Min(840,SystemParameters.WorkArea.Height-45);
         _window.MinWidth=500;_window.MinHeight=550;_window.SizeToContent=SizeToContent.Manual;_window.ResizeMode=ResizeMode.CanResize;
-        var grid=new Grid();grid.RowDefinitions.Add(new(){Height=GridLength.Auto});grid.RowDefinitions.Add(new());grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
+        var grid=_grid;grid.RowDefinitions.Add(new(){Height=GridLength.Auto});grid.RowDefinitions.Add(new());grid.RowDefinitions.Add(new(){Height=GridLength.Auto});
         _address.Margin=new Thickness(18,10,18,10);grid.Children.Add(_address);Grid.SetRow(_browser,1);grid.Children.Add(_browser);
         var footer=new DockPanel {Margin=new Thickness(18,10,18,14)};
         var cancel=new Button {Content="取消",IsCancel=true,Margin=new Thickness(10,0,0,0),Height=36,VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(cancel,Dock.Right);footer.Children.Add(cancel);
@@ -45,13 +64,56 @@ internal sealed class OfficialLoginWindow
         _status.TextWrapping=TextWrapping.Wrap;_status.VerticalAlignment=VerticalAlignment.Center;footer.Children.Add(_status);Grid.SetRow(footer,2);grid.Children.Add(footer);
         InputDialog.SetBody(_window,grid);
         _window.RegisterName("OfficialLoginBrowser",_browser);_window.RegisterName("LoginInstallBrowser",_installBrowser);_window.RegisterName("OfficialLoginStatus",_status);
-        _window.Loaded+=async(_,_)=>await InitializeAsync();
-        _window.Closed+=(_,_)=>{_closed=true;_cancel.Cancel();_browser.Dispose();};
+        _window.Loaded+=async(_,_)=>{if(_automaticCompletion==null)await InitializeAsync();};
+        _window.Closed+=(_,_)=>{_closed=true;_cancel.Cancel();_watchdog?.Stop();_submittedPassword=null;_browser.Dispose();
+            _backgroundHost?.Dispose();_automaticCompletion?.TrySetResult(Result!=null);};
     }
+    internal void Cancel() { if(!_closed)_window.Close(); }
     internal bool? ShowDialog()=>_window.ShowDialog();
+    internal Task<bool> RunAutomaticAsync()
+    {
+        if(_automaticPasswordId==null)throw new InvalidOperationException("自动登录需要已记住的账号。");
+        _automaticCompletion=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deadline=DateTime.UtcNow.AddSeconds(60);
+        _watchdog=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+        _watchdog.Tick+=(_,_)=>{
+            if(_store.ExpiredAccount?.PasswordId!=_automaticPasswordId)_window.Close();
+            else if(Background && DateTime.UtcNow>=deadline)RequestInteraction("自动登录等待超时，请检查官方页面。");
+        };
+        _watchdog.Start();
+        try
+        {
+            // WebView2 needs a native parent. This HWND has no WS_VISIBLE style.
+            _grid.Children.Remove(_browser);
+            _backgroundHost=new HwndSource(new HwndSourceParameters("MemoLex login"){
+                WindowStyle=unchecked((int)0x80000000),Width=720,Height=720
+            });
+            _backgroundHost.RootVisual=_browser;
+            _=InitializeAsync();
+        }
+        catch{RequestInteraction("后台登录组件未能启动，请重新打开。");}
+        return _automaticCompletion.Task;
+    }
+
+    private void RequestInteraction(string reason)
+    {
+        if(!Background)return;
+        if(_store.ExpiredAccount?.PasswordId!=_automaticPasswordId){_window.Close();return;}
+        _revealed=true;
+        _status.Text=reason;
+        _window.Dispatcher.InvokeAsync(()=>{
+            if(_closed)return;
+            if(_store.ExpiredAccount?.PasswordId!=_automaticPasswordId){_window.Close();return;}
+            if(_backgroundHost!=null)_backgroundHost.RootVisual=null;
+            if(!_grid.Children.Contains(_browser))_grid.Children.Add(_browser);
+            _backgroundHost?.Dispose();_backgroundHost=null;
+            _window.ShowDialog();
+        });
+    }
     private void Navigate()
     {
         _pendingAuthorization=null;_retry.Content="重新打开";
+        _submittedPassword=null;_submittedIdentity="";_passwordSubmitted=false;
         if(_browser.CoreWebView2==null){_=InitializeAsync();return;}
         _status.Text="请在墨墨官方页面使用密码或验证码登录，完成后会自动返回软件。";
         _browser.CoreWebView2.Navigate(OfficialLoginProtocol.StartUrl);
@@ -65,6 +127,7 @@ internal sealed class OfficialLoginWindow
             {
                 _installBrowser.Visibility=Visibility.Visible;
                 _status.Text="首次登录需要安装网页组件。请联网安装，完成后会自动继续。";
+                RequestInteraction(_status.Text);
                 return;
             }
             _installBrowser.Visibility=Visibility.Collapsed;
@@ -86,18 +149,50 @@ internal sealed class OfficialLoginWindow
                 if(!OfficialLoginProtocol.AllowedNavigation(e.Uri)){e.Cancel=true;_status.Text="此链接不属于墨墨官方登录页面。";return;}
                 if(Uri.TryCreate(e.Uri,UriKind.Absolute,out var uri))_address.Text="墨墨官方登录 · https://"+uri.Host;
             };
-            core.WebMessageReceived+=(_,e)=>
+            core.WebMessageReceived+=async(_,e)=>
             {
                 if(!OfficialLoginProtocol.IsIdentitySource(e.Source))return;
                 try
                 {
                     using var json=JsonDocument.Parse(e.WebMessageAsJson);var value=json.RootElement;
+                    if(_closed)return;
+                    if(_automaticPasswordId!=null&&_store.ExpiredAccount?.PasswordId!=_automaticPasswordId){_window.Close();return;}
+                    if(value.GetProperty("kind").GetString()=="memolex-manual"){RequestInteraction("请在官方页面完成验证或重新登录。");return;}
+                    if(value.GetProperty("kind").GetString()=="memolex-ready" && Guid.TryParse(value.GetProperty("page").GetString(),out var page))
+                    {
+                        string? saved=null;
+                        if(_target?.PasswordId!=null)
+                        {
+                            try{saved=_store.ReadPassword(_target);}
+                            catch(Exception error)when(error is System.Security.Cryptography.CryptographicException or IOException or UnauthorizedAccessException){}
+                        }
+                        var account=saved==null?"null":JsonSerializer.Serialize(new {identity=_target!.Identity,password=saved});
+                        var auto=saved!=null&&Background&&!_passwordSubmitted;
+                        await core.ExecuteScriptAsync($"if(location.href==={JsonSerializer.Serialize(e.Source)})window.memoLexConfigureLogin?.('{page:D}',{account},{(auto?"true":"false")},{JsonSerializer.Serialize(_identity)})");
+                        if(!auto)RequestInteraction("请在官方页面确认账号密码或完成验证。");
+                        return;
+                    }
+                    if(value.TryGetProperty("kind",out var message)&&message.GetString()=="memolex-password")
+                    {
+                        var submitted=value.GetProperty("identity").GetString()?.Trim()??"";
+                        var password=value.GetProperty("password").GetString()??"";
+                        _submittedPassword=Background?null:submitted.Length is >0 and <=200&&password.Length<=1024?password:"";
+                        _submittedIdentity=submitted;
+                        if(submitted.Length is >0 and <=200)_identity=submitted;
+                        if(value.TryGetProperty("page",out var pageValue)&&Guid.TryParse(pageValue.GetString(),out var submittedPage)
+                            &&Guid.TryParse(value.GetProperty("request").GetString(),out var request))
+                        {
+                            _passwordSubmitted=true;
+                            await core.ExecuteScriptAsync($"window.memoLexContinueLogin?.('{submittedPage:D}','{request:D}')");
+                        }
+                        return;
+                    }
                     if(value.TryGetProperty("kind",out var kind)&&kind.GetString()=="memolex-identity"&&value.TryGetProperty("identity",out var id)&&id.ValueKind==JsonValueKind.String)
                     {var identity=id.GetString()!.Trim();if(identity.Length is >0 and <=200)_identity=identity;}
                 }
-                catch(JsonException){}
+                catch(Exception error)when(error is JsonException or InvalidOperationException or KeyNotFoundException or System.Runtime.InteropServices.COMException){}
             };
-            var identityJson=JsonSerializer.Serialize(_identity);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(PasswordForm.Value);
             await core.AddScriptToExecuteOnDocumentCreatedAsync("""
                 (()=>{
                   if(location.origin!=='https://accounts.maimemo.com')return;
@@ -110,18 +205,28 @@ internal sealed class OfficialLoginWindow
             core.NavigationCompleted+=async(_,e)=>
             {
                 if(_closed)return;
-                if(!e.IsSuccess){_status.Text="暂时无法打开墨墨登录页，请检查网络后点击「重新打开」。";return;}
+                if(!e.IsSuccess)
+                {
+                    if(e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)
+                    {
+                        _status.Text="暂时无法打开墨墨登录页，请检查网络或点击「重新打开」。";
+                        RequestInteraction(_status.Text);
+                    }
+                    return;
+                }
                 try
                 {
-                    if(OfficialLoginProtocol.IsIdentitySource(core.Source)&&_identity.Length>0)
-                        await core.ExecuteScriptAsync("document.querySelectorAll('input[name=identity]').forEach(x=>{x.value="+identityJson+";x.dispatchEvent(new Event('input',{bubbles:true}));});");
+                    if(OfficialLoginProtocol.IsIdentitySource(core.Source))
+                    {
+                        _status.Text=Background?"正在恢复登录，如页面要求验证请按提示完成。":"请在官方页面登录，可在密码登录时勾选记住账密。";
+                    }
                     if(OfficialLoginProtocol.IsTokenDocument(core.Source))
                     {
                         _status.Text="正在完成登录，请稍候…";
                         var body=await core.ExecuteScriptAsync("document.documentElement.outerHTML");
                         var text=JsonSerializer.Deserialize<string>(body)??"";
                         if(OfficialLoginProtocol.Parse(core.Source,text,DateTimeOffset.UtcNow) is {} auth)await CompleteAsync(auth);
-                        else if(!_completing)_status.Text="暂时无法完成登录，请点击「重新打开」后重试。";
+                        else if(!_completing){_status.Text="暂时无法完成登录，请点击「重新打开」后重试。";RequestInteraction(_status.Text);}
                     }
                 }
                 catch(Exception){if(!_closed)_status.Text="暂时无法完成登录，请点击「重新打开」后重试。";}
@@ -143,7 +248,7 @@ internal sealed class OfficialLoginWindow
             };
             Navigate();
         }
-        catch(Exception){if(!_closed)_status.Text="登录页面未能启动，请点击「重新打开」后重试。";}
+        catch(Exception){if(!_closed){_status.Text="登录页面未能启动，请点击「重新打开」后重试。";RequestInteraction(_status.Text);}}
     }
     private async Task InstallBrowserAsync()
     {
@@ -165,10 +270,11 @@ internal sealed class OfficialLoginWindow
                 if(await api.ResolveWordAsync("hello",_cancel.Token)==null)throw new MaiMemoException("暂未能确认官方授权。");
             }
             _cancel.Token.ThrowIfCancellationRequested();
-            Result=_store.SaveAccountToken(authorization.Token,_identity,null,authorization.ExpiresAt,_target?.Id);
-            _window.DialogResult=true;
+            var password=string.Equals(_submittedIdentity,_identity,StringComparison.OrdinalIgnoreCase)?_submittedPassword:null;
+            Result=_store.SaveAccountToken(authorization.Token,_identity,null,authorization.ExpiresAt,_target?.Id,password,_automaticPasswordId);
+            if(_automaticCompletion!=null)_window.Close();else _window.DialogResult=true;
         }
-        catch(OperationCanceledException){}
+        catch(OperationCanceledException){if(!_closed)_window.Close();}
         catch(Exception error)
         {
             if(!_closed)
@@ -177,6 +283,7 @@ internal sealed class OfficialLoginWindow
                 if(error is MaiMemoException {StatusCode:System.Net.HttpStatusCode.Unauthorized})_pendingAuthorization=null;
                 _retry.Content=_pendingAuthorization!=null?"重试登录":"重新打开";
                 _status.Text=error is ArgumentException or InvalidOperationException or MaiMemoException?error.Message:"暂时无法验证登录，请检查网络后重试，无需重复输入账号密码。";
+                RequestInteraction(_status.Text);
             }
         }
         finally{if(!_closed)_retry.IsEnabled=true;}

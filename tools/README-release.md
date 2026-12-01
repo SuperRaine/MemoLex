@@ -46,7 +46,7 @@ Windows 如使用可信的代码签名证书，在构建应用文件和 MSI 时�
 dotnet run --project tools/MergeDictionary -c Release -- <原词库目录> <优先词库文件> <合并词库目录>
 ```
 
-同名词条只采用优先词库的释义。原词库补充未收录的词条，也为同名词条保留音标、词形和词频。合并时会重建中文反查索引。Windows 构建将合并目录传给 `-DataDirectory`。Mac 构建将包含合并后 `data` 与 `ThirdParty` 的 `app` 目录传给 `MEMOLEX_DATA_ROOT`。
+同名词条采用优先词库的简明释义，保留原词库的音标、词形和词频。Windows 和 Mac 打包时都会再应用 `tools/MergeDictionary/senses.tsv`，补充缺少的词性及义项，并重建中文反查索引。可重复使用已经补充过的词库。Windows 构建将合并目录传给 `-DataDirectory`。Mac 构建将包含合并后 `data` 与 `ThirdParty` 的 `app` 目录传给 `MEMOLEX_DATA_ROOT`。
 
 ## Mac
 

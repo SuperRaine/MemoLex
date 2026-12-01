@@ -253,6 +253,7 @@ struct ContextReviewSheet: View {
                 .help("点击跳转到「\(word)」词条页")
 
                 Text(cloud ? "云端" : unsynced ? "待同步" : "本地")
+                    .fixedSize()
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(cloud ? Palette.deep : unsynced ? Color(red: 0.65, green: 0.34, blue: 0.03) : Palette.muted)
                     .padding(.horizontal, 7).padding(.vertical, 2)
@@ -268,6 +269,7 @@ struct ContextReviewSheet: View {
 
                 ForEach(Array(tags.prefix(3).enumerated()), id: \.offset) { _, tag in
                     Text(tag)
+                        .fixedSize()
                         .font(.system(size: 10))
                         .foregroundStyle(Palette.muted)
                         .padding(.horizontal, 6).padding(.vertical, 1.5)

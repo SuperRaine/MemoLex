@@ -435,6 +435,105 @@ public static class WordConfusionBank
             new("deserve", "de-（凭付出应得）→ 值得、应受", "de"),
             new("observe", "ob-（盯着守望）→ 观察、遵守、庆祝", "ob"),
             new("conserve", "con-（共同守住不浪费）→ 节约、保护（资源）", "con")
+        ]),
+        new("都以 sava 开头：袭击的残暴程度与非洲稀树草原", [
+            new("savagery", "把 savage（野蛮的）圈出来。the savagery of the attack 指袭击的残暴程度。", "gery"),
+            new("savannah", "看到双写 nn，想起草原上并排的两棵树。the African savannah 指非洲稀树草原，也拼作 savanna。", "nnah")
+        ]),
+        new("都是 -dote 结尾：一个用来讲，一个用来解毒", [
+            new("anecdote", "中间是 ec。tell an anecdote 是讲一件亲历或听来的趣事。", "ec"),
+            new("antidote", "开头是 anti-（对抗）。an antidote to the poison 是针对这种毒物的解毒剂。", "ti")
+        ]),
+        new("都以 -titude 结尾：海拔、态度与天赋", [
+            new("altitude", "al 后面接 t。at high altitude 说的是在高海拔地区。", "al"),
+            new("attitude", "开头有两个 t。an attitude towards work 指对工作的态度。", "att"),
+            new("aptitude", "开头能读出 apt（有天资的）。an aptitude for languages 指学语言的天赋。", "apt")
+        ]),
+        new("amnes- 后面是 ia 还是 ty？记忆与赦免", [
+            new("amnesia", "以 ia 收尾。suffer from amnesia 指患上失忆症。", "ia"),
+            new("amnesty", "以 ty 收尾。grant an amnesty 指宣布大赦。", "ty")
+        ]),
+        new("amiable 形容人友善，amicable 常形容双方相处融洽", [
+            new("amiable", "ami 后面直接接 able。an amiable host 是待人和善的主人。", "iable"),
+            new("amicable", "ami 后面多一个 c。an amicable settlement 是双方友好达成的和解。", "icable")
+        ]),
+        new("ambi- 后面看 gu 还是 ti：含义模糊与志向远大", [
+            new("ambiguous", "an ambiguous answer 有几种可能的解释。记 ambiguity（歧义）里的 gu。", "gu"),
+            new("ambitious", "an ambitious plan 是雄心勃勃的计划。记 ambition（抱负）里的 ti。", "ti")
+        ]),
+        new("长词先认词干：姓名、自主权和一致意见", [
+            new("anonymous", "记在一起的是 anonymity（匿名）和 anonymous。an anonymous donor 是没有透露姓名的捐赠者。", "anon"),
+            new("autonomous", "开头的 auto- 表示自己。an autonomous region 是自治区。", "auto"),
+            new("unanimous", "留意开头的 unan。a unanimous verdict 是全体陪审员一致作出的裁决。", "unan")
+        ]),
+        new("coll- 后换一个元音：相撞与串通", [
+            new("collision", "记动词 collide（碰撞）里的 i。a head-on collision 是迎头相撞。", "lli"),
+            new("collusion", "记动词 collude（串通）里的 u。in collusion with 指与人合谋。", "llu")
+        ]),
+        new("contag- 可以传播，contig- 在空间上相接", [
+            new("contagious", "和 contagion（传染）一样用 a。a contagious disease 是传染病。", "tag"),
+            new("contiguous", "这里用 i。two contiguous plots 是边界挨在一起的两块地。", "tig")
+        ]),
+        new("casu- 和 caus- 字母换位：伤亡人数与因果关系", [
+            new("casualty", "先 s 后 u。report casualties 指报告伤亡人数；a casualty 可指一名伤亡者。", "su"),
+            new("causality", "先 u 后 s，保留 cause（原因）的 caus。establish causality 指确定因果关系。", "us")
+        ]),
+        new("看 u 在 s 的哪一边：随意的穿着与因果联系", [
+            new("casual", "u 在 s 后面。casual clothes 是日常穿的便装。", "su"),
+            new("causal", "u 在 s 前面，和 cause 的顺序一样。a causal link 是因果联系。", "us")
+        ]),
+        new("末尾的 -ent 表示自信，-ant 在这里指知心人", [
+            new("confident", "feel confident about the exam 指对考试有信心，留意 dent 里的 e。", "dent"),
+            new("confidant", "a trusted confidant 是可以倾诉心事的人，留意 dant 里的 a。", "dant")
+        ]),
+        new("indi- 开头的三个词：看清后半截再判断词义", [
+            new("indignant", "留意 gn 连在一起。indignant at the accusation 指对指控感到气愤。", "gnant"),
+            new("indigent", "结尾是 gent。indigent families 是需要生活救助的贫困家庭。", "gent"),
+            new("indigenous", "结尾是 genous。plants indigenous to the island 指原产于这座岛的植物。", "genous")
+        ]),
+        new("prem- 和 prom-：推理从前提出发，许诺要兑现", [
+            new("premise", "premise 里的 e 对应前提。on the premise that 表示以……为前提。", "prem"),
+            new("promise", "promise 里是 o。keep a promise 是信守诺言。", "prom")
+        ]),
+        new("同以 -pture 收尾：雕塑用手塑，经文用笔写", [
+            new("sculpture", "能圈出 sculpt（雕刻）。a bronze sculpture 是一件青铜雕塑。", "scul"),
+            new("scripture", "能圈出 script（文字）。a passage of scripture 是一段经文。", "scri")
+        ]),
+        new("只换首字母：严谨的检验与剧烈的运动", [
+            new("rigorous", "r 开头，联想 rigor（严谨）。rigorous testing 指严格的测试。", "r"),
+            new("vigorous", "v 开头，联想 vigor（活力）。vigorous exercise 指剧烈运动。", "v")
+        ]),
+        new("tortu- 后面多一个 r，意思从曲折变成折磨人", [
+            new("tortuous", "tortu 后直接接 ous。a tortuous path 是弯弯绕绕的小路。", "tuous"),
+            new("torturous", "能圈出 tortur，联想 torture（折磨）。a torturous wait 是让人备受煎熬的等待。", "turous")
+        ]),
+        new("popul- 后面看词尾：形容人口稠密，还是指当地民众", [
+            new("populous", "以形容词尾 -ous 收尾。a populous city 是人口众多的城市。", "ous"),
+            new("populace", "以 -ace 收尾。the local populace 指当地民众。", "ace")
+        ]),
+        new("同有 -quisite：开头 ex- 与 re- 分别对应精美和必需", [
+            new("exquisite", "先认出开头的 ex。an exquisite carving 是一件精美的雕刻品。", "ex"),
+            new("requisite", "requisite 和 require（需要）都以 re 开头。the requisite skills 是所需的技能。", "re")
+        ]),
+        new("census 数人口，consensus 看意见能否一致", [
+            new("census", "较短的 census 只有两个音节。conduct a census 是开展人口普查。", "cen"),
+            new("consensus", "较长的 consensus 以 con 开头。reach a consensus 是达成共识。", "con")
+        ]),
+        new("都是 -demic：疾病在一段时期流行，或在一地长期存在", [
+            new("epidemic", "开头是 epi。a flu epidemic 指一次流感的流行。", "epi"),
+            new("endemic", "开头是 en。endemic to the region 指某病在当地长期存在，也可形容某物种为当地特有。", "en")
+        ]),
+        new("相似的 -pir- 拼写：经验证据与帝国统治", [
+            new("empirical", "empirical evidence 指来自观察或实验的证据。留意中间的 ric。", "ric"),
+            new("imperial", "联想 empire（帝国）。imperial rule 指帝国统治，结尾是 rial。", "rial")
+        ]),
+        new("per- 开头、-ual 收尾：永久与感知", [
+            new("perpetual", "中间的 p 对应 perpetuity（永久）。perpetual motion 指永动。", "pet"),
+            new("perceptual", "中间能认出 percept，联想 perception（感知）。perceptual skills 指感知能力。", "cept")
+        ]),
+        new("s 后面多一个 t：模拟过程与刺激变化", [
+            new("simulate", "sim 开头，联想 simulator（模拟器）。simulate a flight 是模拟飞行。", "sim"),
+            new("stimulate", "stim 开头，联想 stimulus（刺激）。stimulate growth 是促进增长。", "stim")
         ])
     ];
 

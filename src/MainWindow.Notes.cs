@@ -14,11 +14,22 @@ public partial class MainWindow
     private CancellationTokenSource? _notesCts;
     private int _notesVersion;
     private StoredMnemonic[] _displayedNotes=[];
+    // The local notes are drawn first and the cloud copy can redraw them a moment later.
+    // Selected blocks and the open family list are kept per breakdown so a redraw of the
+    // same word restores them instead of resetting what the user clicked.
+    private sealed record PartViewState(int[] Selected,string? DrawerKey);
+    private readonly Dictionary<string,PartViewState> _partViewStates=new(StringComparer.Ordinal);
+    private string? _partViewWord,_renderedNotesSignature;
     private string? MnemonicAccountKey=>_accountCredentialKey!=null&&_accountCredentialKey==_tokens.CredentialKey&&_tokens.ActiveAccount is {} account?account.Id+":"+_accountCredentialKey:null;
     private void RenderNotes(string word,IReadOnlyList<StoredMnemonic> notes,bool cloud=false)
     {
         if(word!=_word)return;
-        _displayedNotes=notes.Select(note=>note with {NoteType=MnemonicTypes.Normalize(note.NoteType)}).ToArray();NotesPanel.Children.Clear();EditNotesButton.IsEnabled=ValidWord(word);
+        var normalized=notes.Select(note=>note with {NoteType=MnemonicTypes.Normalize(note.NoteType)}).ToArray();
+        // Nothing to redraw when the cloud returns exactly what is already shown.
+        var signature=word+"\u0001"+cloud+"\u0001"+string.Join("\u0002",normalized.Select(note=>note.Origin+"\u0003"+note.NoteType+"\u0003"+note.Text));
+        if(signature==_renderedNotesSignature&&NotesPanel.Children.Count>0)return;
+        _renderedNotesSignature=signature;
+        _displayedNotes=normalized;NotesPanel.Children.Clear();EditNotesButton.IsEnabled=ValidWord(word);
         foreach(var note in _displayedNotes)
         {
             var stack=new StackPanel();
@@ -32,7 +43,7 @@ public partial class MainWindow
             var origin=note.Origin=="cloud"?(cloud?"云端助记":"云端助记（离线）"):"本地助记";
             header.Children.Add(new TextBlock
             {
-                Text=hasBreakdowns?$"词根拆解 · {origin}":origin,
+                Text=hasBreakdowns?$"{(note.NoteType=="合成"?"合成拆解":"词根拆解")} · {origin}":origin,
                 FontSize=11,FontWeight=FontWeights.SemiBold,
                 Foreground=Brush("#5B7A91"),VerticalAlignment=VerticalAlignment.Center
             });
@@ -46,12 +57,6 @@ public partial class MainWindow
                 Child=new TextBlock{Text=note.NoteType,FontSize=10.5,FontWeight=FontWeights.SemiBold,Foreground=Brush("#0B84BD")}
             };
             rightHead.Children.Add(typeTag);
-            if(hasBreakdowns)
-            {
-                var guideBtn=new Button{Content="词根入门",FontSize=11,Padding=new Thickness(6,2,6,2),Margin=new Thickness(0,0,2,0),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brush("#0B84BD"),ToolTip="不熟悉词根词缀？点此查看零基础入门与高频词根速查"};
-                guideBtn.Click+=(_,_)=>OpenRootAffixGuide(null);
-                rightHead.Children.Add(guideBtn);
-            }
             var edit=new Button{Content="编辑",FontSize=11,Padding=new Thickness(6,2,6,2),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brush("#5B7A91")};
             edit.Click+=(_,_)=>OpenMnemonicEditor(note);
             rightHead.Children.Add(edit);
@@ -129,7 +134,7 @@ public partial class MainWindow
         var cognatesRow=new WrapPanel{Margin=new Thickness(0,7,0,0),Visibility=Visibility.Collapsed};
         var primaryRootCandidate=breakdown.Parts
             .Where(p=>p.Meaning.Length>0)
-            .Select(p=>(Part:p,Count:_mnemonics.CountMorphemeFamily(p.Form,p.Meaning,currentWord),IsRoot:p.Role=="词根"))
+            .Select(p=>(Part:p,Count:_mnemonics.CountMorphemeFamily(p.Form,p.Meaning),IsRoot:p.Role=="词根"))
             .Where(x=>x.Count>=2)
             .OrderByDescending(x=>x.IsRoot)
             .ThenByDescending(x=>x.Part.GuideEntryId!=null)
@@ -145,10 +150,14 @@ public partial class MainWindow
         familyDrawer.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");
         var familyStack=new StackPanel();
         var familyHeaderRow=new DockPanel{Margin=new Thickness(0,0,0,7)};
-        var familyPracticeBtn=new Button{Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(10,3,10,3),Margin=new Thickness(8,0,0,0),Visibility=Visibility.Collapsed,ToolTip="把这组同根词放在一起对比词缀并做辨析小测"};
+        var familyPracticeBtn=new Button{Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(10,3,10,3),Margin=new Thickness(8,0,0,0),Visibility=Visibility.Collapsed,ToolTip="对比这组词的构词和释义"};
         if(Application.Current?.TryFindResource("AccentButton") is Style accentBtnStyle)familyPracticeBtn.Style=accentBtnStyle;
         DockPanel.SetDock(familyPracticeBtn,Dock.Right);
         familyHeaderRow.Children.Add(familyPracticeBtn);
+        var familyGuideBtn=new Button{Content="打开手册",FontSize=11,Padding=new Thickness(9,3,9,3),Margin=new Thickness(8,0,0,0),Visibility=Visibility.Collapsed,ToolTip="在词根词缀手册中查看入门讲解"};
+        if(pillStyle!=null)familyGuideBtn.Style=pillStyle;
+        DockPanel.SetDock(familyGuideBtn,Dock.Right);
+        familyHeaderRow.Children.Add(familyGuideBtn);
         var familyHeader=new TextBlock{FontSize=11.5,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};
         familyHeader.SetResourceReference(TextBlock.ForegroundProperty,"AccentDeepBrush");
         familyHeaderRow.Children.Add(familyHeader);
@@ -160,6 +169,9 @@ public partial class MainWindow
         var buttons=new Dictionary<int,(Button Button,MnemonicPart Part)>();
         var selected=new HashSet<int>();
         string? expandedFamilyKey=null;
+        if(_partViewWord!=currentWord){_partViewStates.Clear();_partViewWord=currentWord;}
+        var stateKey=breakdown.Word+"\u0001"+breakdown.Explanation+"\u0001"+string.Join("\u0002",breakdown.Parts.Select(part=>part.Form+"\u0003"+part.Meaning));
+        void SaveViewState()=>_partViewStates[stateKey]=new(selected.ToArray(),familyDrawer.Visibility==Visibility.Visible?expandedFamilyKey:null);
         MnemonicPart? expandedFamilyPart=null;
 
         familyPracticeBtn.Click+=(_,e)=>
@@ -167,31 +179,15 @@ public partial class MainWindow
             e.Handled=true;
             if(expandedFamilyPart is {} part)OpenMorphemePractice(part.Form,part.Meaning,currentWord);
         };
-
-        void PopulateFamilyDrawer(MnemonicPart part)
+        familyGuideBtn.Click+=(_,e)=>
         {
-            var key=MnemonicParts.NormalizeFormKey(part.Form)+"|"+part.Meaning;
-            if(familyDrawer.Visibility==Visibility.Visible&&expandedFamilyKey==key)
-            {
-                familyDrawer.Visibility=Visibility.Collapsed;
-                expandedFamilyKey=null;
-                expandedFamilyPart=null;
-                return;
-            }
-            var members=_mnemonics.FindMorphemeFamily(part.Form,part.Meaning,currentWord,w=>_dictionary.Lookup(w)?.DisplayMeaning,18);
+            e.Handled=true;
+            if(expandedFamilyPart is {} part)OpenRootAffixGuide(part);
+        };
+
+        void FillFamilyWords(IReadOnlyList<MorphemeFamilyMember> members)
+        {
             familyWrap.Children.Clear();
-            if(members.Count==0)
-            {
-                familyDrawer.Visibility=Visibility.Collapsed;
-                expandedFamilyKey=null;
-                expandedFamilyPart=null;
-                return;
-            }
-            expandedFamilyKey=key;
-            expandedFamilyPart=part;
-            var canPractice=MorphemeGroupPractice.Build(_mnemonics,part.Form,part.Meaning,currentWord,w=>_dictionary.Lookup(w)?.DisplayMeaning,BuildPriorityWordSet())!=null;
-            familyPracticeBtn.Visibility=canPractice?Visibility.Visible:Visibility.Collapsed;
-            familyHeader.Text=$"「{part.Form}（{part.Meaning}）」同根词家族 · 共 {members.Count} 词（点击即可查词）";
             foreach(var member in members)
             {
                 var targetWord=member.Word;
@@ -210,13 +206,157 @@ public partial class MainWindow
                 btn.Click+=async(_, _)=>await LoadWordAsync(targetWord);
                 familyWrap.Children.Add(btn);
             }
+        }
+
+        // 「全部义项」: one flat list of every word built with this form, across all its senses.
+        void PopulateQuickDrawer(MnemonicPart part)
+        {
+            try{ShowQuickDrawer(part);}finally{SaveViewState();}
+        }
+        void ShowQuickDrawer(MnemonicPart part)
+        {
+            var key="quick|"+MnemonicParts.NormalizeFormKey(part.Form);
+            if(familyDrawer.Visibility==Visibility.Visible&&expandedFamilyKey==key)
+            {
+                familyDrawer.Visibility=Visibility.Collapsed;
+                expandedFamilyKey=null;
+                expandedFamilyPart=null;
+                return;
+            }
+            var lookup=_mnemonics.QuickLookup(part.Form,part.Meaning,w=>_dictionary.Lookup(w)?.DisplayMeaning);
+            if(lookup.Members.Count==0)return;
+            expandedFamilyKey=key;
+            expandedFamilyPart=part;
+            familyPracticeBtn.Visibility=_mnemonics.CountMorphemeFamily(part.Form,part.Meaning)>=2?Visibility.Visible:Visibility.Collapsed;
+            familyGuideBtn.Visibility=Visibility.Visible;
+            var meanings=lookup.Meanings.Count>0?string.Join("；",lookup.Meanings):part.Meaning;
+            familyHeader.Text=$"{part.Form} · 全部义项（{meanings}）的{part.FamilyLabel}共 {lookup.Members.Count} 个";
+            FillFamilyWords(lookup.Members);
             familyDrawer.Visibility=Visibility.Visible;
             Desktop.UiMotion.Reveal(familyDrawer,distance:4);
         }
 
+        void PopulateFamilyDrawer(MnemonicPart part)
+        {
+            try{ShowFamilyDrawer(part);}finally{SaveViewState();}
+        }
+        void ShowFamilyDrawer(MnemonicPart part)
+        {
+            var key=MnemonicParts.NormalizeFormKey(part.Form)+"|"+part.Meaning;
+            if(familyDrawer.Visibility==Visibility.Visible&&expandedFamilyKey==key)
+            {
+                familyDrawer.Visibility=Visibility.Collapsed;
+                expandedFamilyKey=null;
+                expandedFamilyPart=null;
+                return;
+            }
+            var members=_mnemonics.FindMorphemeFamily(part.Form,part.Meaning,"",w=>_dictionary.Lookup(w)?.DisplayMeaning);
+            if(members.Count==0)
+            {
+                familyDrawer.Visibility=Visibility.Collapsed;
+                expandedFamilyKey=null;
+                expandedFamilyPart=null;
+                return;
+            }
+            expandedFamilyKey=key;
+            expandedFamilyPart=part;
+            var canPractice=members.Count >= 2;
+            familyPracticeBtn.Visibility=canPractice?Visibility.Visible:Visibility.Collapsed;
+            familyGuideBtn.Visibility=Visibility.Visible;
+            familyHeader.Text=$"{part.Form} 在 {currentWord} 中表示「{part.Meaning}」 · 这个义项的{part.FamilyLabel}共 {members.Count} 个";
+            FillFamilyWords(members);
+            familyDrawer.Visibility=Visibility.Visible;
+            Desktop.UiMotion.Reveal(familyDrawer,distance:4);
+        }
+
+        // One 「词族 ▾」 menu per row: for each block, the words sharing this word's sense
+        // (本词义) and every word built with the block (全部义项). A single-sense block has
+        // one list, so it shows a single entry.
+        void AddFamilyMenu(IEnumerable<MnemonicPart> candidates)
+        {
+            var parts=candidates.Where(part=>part.Meaning.Length>0)
+                .DistinctBy(part=>MnemonicParts.NormalizeFormKey(part.Form),StringComparer.OrdinalIgnoreCase)
+                .Select(part=>(Part:part,Scoped:_mnemonics.CountMorphemeFamily(part.Form,part.Meaning),All:_mnemonics.CountMorphemeFamily(part.Form,"")))
+                .Where(x=>x.All>0).ToArray();
+            if(parts.Length==0)return;
+            var button=new Button
+            {
+                Content="词族 ▾",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(9,2.5,9,2.5),Margin=new Thickness(0,0,5,4),
+                ToolTip="查看积木的同根词、同前缀词或同后缀词"
+            };
+            if(pillStyle!=null)button.Style=pillStyle;
+            var menu=new ContextMenu{PlacementTarget=button,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
+                HorizontalOffset=-6,FontFamily=FontFamily,FontWeight=FontWeights.Normal};
+            menu.SetResourceReference(FrameworkElement.StyleProperty,"MorphemeGuideMenu");
+            button.ContextMenu=menu;
+            MenuItem Row(string text,string detail,Action open)
+            {
+                var stack=new StackPanel();
+                var line=new TextBlock{Text=text,FontSize=12.5,TextWrapping=TextWrapping.Wrap};
+                line.SetResourceReference(TextBlock.ForegroundProperty,"InkStrongBrush");
+                stack.Children.Add(line);
+                var hint=new TextBlock{Text=detail,FontSize=10.5,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,1,0,0)};
+                hint.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");
+                stack.Children.Add(hint);
+                var item=new MenuItem{Header=stack};
+                AutomationProperties.SetName(item,text);
+                item.SetResourceReference(FrameworkElement.StyleProperty,"MorphemeGuideRow");
+                item.Click+=(_,_)=>open();
+                return item;
+            }
+            foreach(var (part,scoped,all) in parts)
+            {
+                var target=part;
+                var title=new StackPanel{Orientation=Orientation.Horizontal};
+                var form=new TextBlock{Text=part.Form,FontSize=14,FontWeight=FontWeights.Bold};
+                form.SetResourceReference(TextBlock.ForegroundProperty,"AccentDeepBrush");
+                title.Children.Add(form);
+                title.Children.Add(BuildMorphemeRoleBadge(part.Role));
+                var heading=new Border{Child=title};
+                if(menu.Items.Count>0)
+                {
+                    heading.BorderThickness=new Thickness(0,1,0,0);
+                    heading.Padding=new Thickness(0,6,0,0);
+                    heading.SetResourceReference(Border.BorderBrushProperty,"RuleBrush");
+                }
+                var section=new Separator{Tag=heading};
+                section.SetResourceReference(FrameworkElement.StyleProperty,"MorphemeGuideHeading");
+                menu.Items.Add(section);
+                if(scoped==all)
+                {
+                    menu.Items.Add(Row($"全部{part.FamilyLabel}（{all}）",$"只有一个义项：{part.Meaning}",()=>PopulateFamilyDrawer(target)));
+                    continue;
+                }
+                if(scoped>0)
+                    menu.Items.Add(Row($"本词义的{part.FamilyLabel}（{scoped}）",$"与 {currentWord} 中的「{part.Meaning}」相同",()=>PopulateFamilyDrawer(target)));
+                menu.Items.Add(Row($"全部义项的{part.FamilyLabel}（{all}）","包含这个积木的所有用法",()=>PopulateQuickDrawer(target)));
+            }
+            foreach(var item in menu.Items.OfType<Separator>().ToArray())
+            {
+                // Each block's section ends with a handbook link, placed before the next heading.
+                var index=menu.Items.IndexOf(item);
+                if(index==0)continue;
+                var previous=parts[menu.Items.OfType<Separator>().ToList().IndexOf(item)-1].Part;
+                menu.Items.Insert(index,Row("在手册中查看",previous.GuideEntryId!=null?"打开这个积木的手册讲解":"手册暂无专门讲解，打开它的积木卡片",()=>OpenRootAffixGuide(previous)));
+            }
+            var lastPart=parts[^1].Part;
+            menu.Items.Add(Row("在手册中查看",lastPart.GuideEntryId!=null?"打开这个积木的手册讲解":"手册暂无专门讲解，打开它的积木卡片",()=>OpenRootAffixGuide(lastPart)));
+            button.Click+=(_,e)=>{e.Handled=true;menu.IsOpen=true;};
+            cognatesRow.Children.Add(button);
+        }
+
+        void AddPracticeButton(MnemonicPart part,int familyCount)
+        {
+            if(familyCount<2)return;
+            var practice=new Button{Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(10,2.5,10,2.5),Margin=new Thickness(0,0,5,4),ToolTip=$"用「{part.Form}」本词义的{part.FamilyLabel}做辨析练习"};
+            if(Application.Current?.TryFindResource("AccentButton") is Style accentStyle)practice.Style=accentStyle;
+            practice.Click+=(_,e)=>{e.Handled=true;OpenMorphemePractice(part.Form,part.Meaning,currentWord);};
+            cognatesRow.Children.Add(practice);
+        }
+
         void RenderSelection(Button? clickedChip,bool animate=true)
         {
-            var allLit=selected.Count==0||selected.Count==buttons.Count;
+            var allLit=selected.Count==0;
             cognatesRow.Children.Clear();
             cognatesRow.Visibility=Visibility.Collapsed;
             beginnerInfoStack.Children.Clear();
@@ -230,31 +370,8 @@ public partial class MainWindow
                 var hintTb=new TextBlock{Text="点积木看详解",FontSize=10.5,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,7,3)};
                 hintTb.SetResourceReference(TextBlock.ForegroundProperty,"SubtleBrush");
                 cognatesRow.Children.Add(hintTb);
-                if(primaryRootCandidate.Part is {} pr)
-                {
-                    var famBtn=new Button
-                    {
-                        Content=$"「{pr.Form}」同根词 ({primaryRootCandidate.Count}) →",
-                        FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(8,2,8,2),Margin=new Thickness(0,0,5,3),
-                        ToolTip=$"查看共用「{pr.Form}（{pr.Meaning}）」的同源词家族"
-                    };
-                    if(pillStyle!=null)famBtn.Style=pillStyle;
-                    famBtn.Click+=(_,e)=>{e.Handled=true;PopulateFamilyDrawer(pr);};
-                    cognatesRow.Children.Add(famBtn);
-
-                    if(MorphemeGroupPractice.Build(_mnemonics,pr.Form,pr.Meaning,currentWord,w=>_dictionary.Lookup(w)?.DisplayMeaning,BuildPriorityWordSet())!=null)
-                    {
-                        var quickPractice=new Button
-                        {
-                            Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(9,2,9,2),Margin=new Thickness(0,0,4,3),
-                            ToolTip="把这组同根词放在一起对比词缀并做辨析小测"
-                        };
-                        if(Application.Current?.TryFindResource("AccentButton") is Style accentStyle)quickPractice.Style=accentStyle;
-                        quickPractice.Click+=(_,e)=>{e.Handled=true;OpenMorphemePractice(pr.Form,pr.Meaning,currentWord);};
-                        cognatesRow.Children.Add(quickPractice);
-                    }
-                }
-                cognatesRow.Visibility=Visibility.Visible;
+                AddFamilyMenu(breakdown.Parts.OrderByDescending(part=>part==primaryRootCandidate.Part));
+                if(primaryRootCandidate.Part is {} pr)AddPracticeButton(pr,primaryRootCandidate.Count);
             }
             else
             {
@@ -288,7 +405,7 @@ public partial class MainWindow
                 var examples=chosenParts.SelectMany(p=>p.Examples??[]).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToArray();
                 if(examples.Length>0)
                 {
-                    var label=new TextBlock{Text="同根词：",FontSize=11,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,4,4)};
+                    var label=new TextBlock{Text=chosenParts.Length==1?$"本词义的{chosenParts[0].FamilyLabel}：":"所选积木的例词：",FontSize=11,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,4,4)};
                     label.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");
                     cognatesRow.Children.Add(label);
                     foreach(var exWord in examples)
@@ -300,35 +417,10 @@ public partial class MainWindow
                         cognatesRow.Children.Add(exBtn);
                     }
                 }
-                if(chosenParts.Length==1)
-                {
-                    var primary=chosenParts[0];
-                    var familyTotal=_mnemonics.CountMorphemeFamily(primary.Form,primary.Meaning,currentWord);
-                    if(familyTotal>0)
-                    {
-                        var familyBtn=new Button{Content=$"同根词家族 ({familyTotal}) →",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(9,2.5,9,2.5),Margin=new Thickness(2,0,0,4)};
-                        if(pillStyle!=null)familyBtn.Style=pillStyle;
-                        familyBtn.Click+=(_,e)=>{e.Handled=true;PopulateFamilyDrawer(primary);};
-                        cognatesRow.Children.Add(familyBtn);
-                        if(MorphemeGroupPractice.Build(_mnemonics,primary.Form,primary.Meaning,currentWord,w=>_dictionary.Lookup(w)?.DisplayMeaning,BuildPriorityWordSet())!=null)
-                        {
-                            var practiceBtn=new Button{Content="练这组",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(10,2.5,10,2.5),Margin=new Thickness(5,0,0,4),ToolTip="把这组同根词放在一起对比词缀并做辨析小测"};
-                            if(Application.Current?.TryFindResource("AccentButton") is Style accentStyle)practiceBtn.Style=accentStyle;
-                            practiceBtn.Click+=(_,e)=>{e.Handled=true;OpenMorphemePractice(primary.Form,primary.Meaning,currentWord);};
-                            cognatesRow.Children.Add(practiceBtn);
-                        }
-                    }
-                    if(!string.IsNullOrWhiteSpace(primary.GuideEntryId))
-                    {
-                        var guideId=primary.GuideEntryId;
-                        var guideJumpBtn=new Button{Content="入门速查",FontSize=11,Padding=new Thickness(8,2.5,8,2.5),Margin=new Thickness(5,0,0,4),ToolTip="在词根词缀入门手册中查看完整详解与例词"};
-                        if(pillStyle!=null)guideJumpBtn.Style=pillStyle;
-                        guideJumpBtn.Click+=(_,e)=>{e.Handled=true;OpenRootAffixGuide(guideId);};
-                        cognatesRow.Children.Add(guideJumpBtn);
-                    }
-                }
-                if(cognatesRow.Children.Count>0)cognatesRow.Visibility=Visibility.Visible;
+                AddFamilyMenu(chosenParts);
+                if(chosenParts.Length==1)AddPracticeButton(chosenParts[0],_mnemonics.CountMorphemeFamily(chosenParts[0].Form,chosenParts[0].Meaning));
             }
+            if(cognatesRow.Children.Count>0)cognatesRow.Visibility=Visibility.Visible;
 
             foreach(var (position,entry) in buttons)
             {
@@ -345,9 +437,8 @@ public partial class MainWindow
 
         void ToggleChoice(int choice,Button clickedChip)
         {
-            if(selected.Count==0||selected.Count==buttons.Count)
+            if(selected.Count==0)
             {
-                selected.Clear();
                 selected.Add(choice);
             }
             else if(selected.Contains(choice))
@@ -361,6 +452,7 @@ public partial class MainWindow
                 if(selected.Count==buttons.Count)selected.Clear();
             }
             RenderSelection(clickedChip);
+            SaveViewState();
         }
 
         for(var index=0;index<breakdown.Parts.Count;index++)
@@ -428,9 +520,24 @@ public partial class MainWindow
         };
         resultCard.SetResourceReference(Border.BackgroundProperty,"AccentWashBrush");
         resultCard.SetResourceReference(Border.BorderBrushProperty,"PillBorderBrush");
-        resultCard.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is not Button&&selected.Count>0){selected.Clear();RenderSelection(null);}};
+        resultCard.MouseLeftButtonUp+=(_,e)=>{if(e.OriginalSource is not Button&&selected.Count>0){selected.Clear();RenderSelection(null);SaveViewState();}};
         builder.Children.Add(resultCard);
+        string? restoreDrawer=null;
+        if(_partViewStates.TryGetValue(stateKey,out var saved))
+        {
+            selected.UnionWith(saved.Selected.Where(buttons.ContainsKey));
+            if(selected.Count==buttons.Count)selected.Clear();
+            restoreDrawer=saved.DrawerKey;
+        }
         RenderSelection(null,animate:false);
+        if(restoreDrawer!=null)
+        {
+            var quick=restoreDrawer.StartsWith("quick|",StringComparison.Ordinal);
+            var target=breakdown.Parts.FirstOrDefault(part=>quick
+                ?"quick|"+MnemonicParts.NormalizeFormKey(part.Form)==restoreDrawer
+                :MnemonicParts.NormalizeFormKey(part.Form)+"|"+part.Meaning==restoreDrawer);
+            if(target!=null){if(quick)PopulateQuickDrawer(target);else PopulateFamilyDrawer(target);}
+        }
         wrapper.Children.Add(builder);
         wrapper.Children.Add(familyDrawer);
         return wrapper;
@@ -612,9 +719,9 @@ public partial class MainWindow
         return set;
     }
 
-    private void RootAffixGuideButton_Click(object sender,RoutedEventArgs e)=>OpenRootAffixGuide(null);
+    private void RootAffixGuideButton_Click(object sender,RoutedEventArgs e)=>OpenRootAffixGuide(focusEntryId:null);
 
-    private void OpenRootAffixGuide(string? focusEntryId)
+    private void OpenRootAffixGuide(string? focusEntryId,MnemonicPart? part=null)
     {
         var dialog=Desktop.RootAffixGuideDialog.Build(
             this,
@@ -622,8 +729,17 @@ public partial class MainWindow
             w=>_dictionary.Lookup(w)?.DisplayMeaning,
             lookupWord:w=>_=LoadWordAsync(w),
             openPractice:(form,meaning)=>OpenMorphemePractice(form,meaning,ValidWord(_word)?_word:""),
-            focusEntryId:focusEntryId);
+            focusEntryId:focusEntryId,
+            partEntry:part==null?null:_mnemonics.HandbookEntryFor(part.Form,part.Role,part.Meaning),
+            partPracticeMeaning:part?.Meaning);
         dialog.ShowDialog();
+    }
+
+    // Every block opens the handbook: its own entry when there is one, otherwise a card built for it.
+    private void OpenRootAffixGuide(MnemonicPart part)
+    {
+        if(part.GuideEntryId is {} id)OpenRootAffixGuide(id);
+        else OpenRootAffixGuide(null,part);
     }
 
     private void OpenMorphemePractice(string form,string meaning,string currentWord)
@@ -634,7 +750,7 @@ public partial class MainWindow
             BuildPriorityWordSet());
         if(group==null)
         {
-            StatusText.Text=$"「{form}」同根词数量不足，暂无法组成辨析练习。";
+            StatusText.Text=$"「{form}」词族成员数量不足，暂无法组成辨析练习。";
             return;
         }
         var dialog=Desktop.MorphemeGroupPracticeDialog.Build(

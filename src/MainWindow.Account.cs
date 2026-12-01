@@ -14,6 +14,13 @@ public partial class MainWindow
     private FileSystemWatcher? _accountWatcher;
     private DateTimeOffset? _accountRetryAt;
     private bool _checkingAccount;
+    private Guid? _attemptedPassword;
+    private Desktop.OfficialLoginWindow? _automaticLogin;
+    internal void BeginManualAccountLogin()
+    {
+        _attemptedPassword=_tokens.ExpiredAccount?.PasswordId;
+        _automaticLogin?.Cancel();
+    }
     internal Action<string>? AccountExpiryNotification {get;set;}
     private string InactiveAccountStatus=>_tokens.HasExpiredSession?"登录已失效":"未连接";
     private void StartAccountClock()
@@ -38,9 +45,13 @@ public partial class MainWindow
         if(_checkingAccount)return;_checkingAccount=true;
         try
         {
-            if(_tokens.ExpireIfDue())HandleExpiredAccount();
+            if(_tokens.ExpireIfDue())await HandleExpiredAccountAsync();
             else if(_accountCredentialKey!=_tokens.CredentialKey)await ReloadAccountAsync();
-            else if(_tokens.HasExpiredSession)SetAccountStatus(InactiveAccountStatus);
+            else if(_tokens.HasExpiredSession)
+            {
+                SetAccountStatus(InactiveAccountStatus);
+                await TryAutomaticLoginAsync();
+            }
             else if(_allowCloud&&_ready&&_tokens.HasToken)
             {
                 if(_accountRetryAt<=DateTimeOffset.UtcNow)
@@ -56,10 +67,25 @@ public partial class MainWindow
         catch{}
         finally{_checkingAccount=false;}
     }
-    private async void HandleExpiredAccount()
+    private async Task<bool> TryAutomaticLoginAsync()
+    {
+        var target=_tokens.ExpiredAccount;
+        if(!_allowCloud||!_desktopIntegration||target?.PasswordId is not {} passwordId)return false;
+        if(_automaticLogin!=null||_attemptedPassword==passwordId)return true;
+        if(!IsLoaded||_exitRequested)return true;
+        try
+        {
+            _automaticLogin=new Desktop.OfficialLoginWindow(this,_tokens,target,automatic:true);
+            if(await _automaticLogin.RunAutomaticAsync() && !_exitRequested)await ReloadAccountAsync();
+            else _attemptedPassword=passwordId; // Respect dismissal for this expired session.
+        }
+        finally{_automaticLogin=null;}
+        return true;
+    }
+    private async Task HandleExpiredAccountAsync()
     {
         await ReloadAccountAsync();
-        if(_tokens.HasToken)return;
+        if(_exitRequested||!_tokens.HasExpiredSession||_tokens.HasToken||await TryAutomaticLoginAsync())return;
         SetAccountStatus(InactiveAccountStatus);
         const string message="墨墨登录已失效。重新登录或导入有效授权后，会自动刷新云词本和顽固单词。";
         StatusText.Text=message;
@@ -74,7 +100,7 @@ public partial class MainWindow
             if(key!=_accountCredentialKey||key!=_tokens.CredentialKey)return;
             if(!accepted)
             {
-                try{if(_tokens.ExpireActive(key)){HandleExpiredAccount();return;}}catch{}
+                try{if(_tokens.ExpireActive(key)){_ = HandleExpiredAccountAsync();return;}}catch{}
             }
             _accountAuthenticated=accepted;_accountRejected=!accepted;
             SetAccountStatus(accepted?"已连接":"登录失效");
@@ -104,6 +130,7 @@ public partial class MainWindow
 
     internal async Task ReloadAccountAsync()
     {
+        if(_tokens.HasToken)_attemptedPassword=null;
         ++_accountVersion;_accountCredentialKey=_tokens.CredentialKey;_api.ExpectedCredentialKey=_accountCredentialKey;_accountAuthenticated=_accountRejected=false;_accountRetryAt=null;
         _accountCts.Cancel();_accountCts.Dispose();_accountCts=new CancellationTokenSource();
         ResetStubbornWords();

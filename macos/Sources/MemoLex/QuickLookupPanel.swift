@@ -144,6 +144,7 @@ private struct QuickLookupView: View {
                     }
                     .onChange(of: state.query) { value in runLookup(value) }
                 Text("Esc")
+                    .fixedSize()
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(Palette.muted)
                     .padding(.horizontal, 7).padding(.vertical, 3)

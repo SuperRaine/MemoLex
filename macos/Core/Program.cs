@@ -185,21 +185,37 @@ internal sealed class CoreService : IDisposable
                 var spellingSuggestions = string.IsNullOrWhiteSpace(entry?.translation) ? _dictionary.SuggestSpellingCorrections(word, 5) : Array.Empty<string>();
                 return new { entry, word, testMeaning, notes = DisplayNotes(word, _tokens.CredentialKey), suggestions = _dictionary.Suggest(word, 24), spellingSuggestions };
             }
+            case "mnemonic.quickLookup":
+                return _notes.QuickLookup(T(p, "form"), T(p, "meaning"), candidate => _dictionary.Lookup(candidate)?.DisplayMeaning);
             case "mnemonic.family":
                 return _notes.FindMorphemeFamily(
                     T(p, "form"), T(p, "meaning"), T(p, "excludeWord"),
                     candidate => _dictionary.Lookup(candidate)?.DisplayMeaning,
-                    Number(p, "limit", 18, 1, 40));
+                    Number(p, "limit", int.MaxValue, 1, int.MaxValue));
             case "mnemonic.guide":
                 return new
                 {
                     lessons = RootAffixGuide.Lessons,
+                    // familyCount covers every sense of the form; practice uses the entry's own sense.
                     entries = RootAffixGuide.Entries.Select(entry => new
                     {
                         entry,
-                        familyCount = _notes.CountMorphemeFamily(entry.PrimaryKey, entry.Meaning)
+                        familyCount = _notes.CountMorphemeFamily(entry.PrimaryKey, ""),
+                        practiceCount = _notes.CountMorphemeFamily(entry.PrimaryKey, entry.Meaning),
+                        practiceMeaning = entry.Meaning
                     }).ToArray()
                 };
+            case "mnemonic.guideFor":
+            {
+                var guideEntry = _notes.HandbookEntryFor(T(p, "form"), T(p, "role"), T(p, "meaning"));
+                return new
+                {
+                    entry = guideEntry,
+                    familyCount = _notes.CountMorphemeFamily(guideEntry.PrimaryKey, ""),
+                    practiceCount = _notes.CountMorphemeFamily(guideEntry.PrimaryKey, T(p, "meaning")),
+                    practiceMeaning = T(p, "meaning")
+                };
+            }
             case "mnemonic.guideQuiz":
                 return RootAffixGuide.BuildStarterQuiz(
                     T(p, "scope", "starter"),
@@ -219,7 +235,7 @@ internal sealed class CoreService : IDisposable
                     T(p, "form"), T(p, "meaning"), T(p, "currentWord"),
                     candidate => _dictionary.Lookup(candidate)?.DisplayMeaning,
                     priority,
-                    Number(p, "limit", 6, 2, 8));
+                    Number(p, "questions", 10, 1, 30));
             }
             case "contextSentences.list":
                 return _contextSentences.List(Null(T(p, "word")), _tokens.CredentialKey);
@@ -588,22 +604,25 @@ internal sealed class CoreService : IDisposable
                 note.Id, note.NoteType, note.Text, note.CloudId, note.Origin, note.AccountKey,
                 Breakdowns = analysis.Breakdowns.Select(b =>
                 {
-                    var pr = b.Parts
-                        .Where(pt => pt.Meaning.Length > 0)
-                        .Select(pt => (Part: pt, Count: _notes.CountMorphemeFamily(pt.Form, pt.Meaning, word), IsRoot: pt.Role == "词根"))
-                        .Where(x => x.Count >= 2)
-                        .OrderByDescending(x => x.IsRoot)
-                        .ThenByDescending(x => x.Part.GuideEntryId != null)
-                        .ThenByDescending(x => x.Count)
+                    var parts = b.Parts.Select(part => part with
+                    {
+                        FamilyCount = part.Meaning.Length == 0 ? 0 : _notes.CountMorphemeFamily(part.Form, part.Meaning),
+                        FamilyTotal = part.Meaning.Length == 0 ? 0 : _notes.CountMorphemeFamily(part.Form, "")
+                    }).ToArray();
+                    var primary = parts.Where(part => part.FamilyCount >= 2)
+                        .OrderByDescending(part => part.Role == "词根")
+                        .ThenByDescending(part => part.GuideEntryId != null)
+                        .ThenByDescending(part => part.FamilyCount)
                         .FirstOrDefault();
                     return new
                     {
-                        b.Parts,
+                        Parts = parts,
                         b.Explanation,
                         b.Word,
-                        PrimaryFamilyForm = pr.Part?.Form,
-                        PrimaryFamilyMeaning = pr.Part?.Meaning,
-                        PrimaryFamilyCount = pr.Count
+                        PrimaryFamilyForm = primary?.Form,
+                        PrimaryFamilyLabel = primary?.FamilyLabel,
+                        PrimaryFamilyMeaning = primary?.Meaning,
+                        PrimaryFamilyCount = primary?.FamilyCount ?? 0
                     };
                 }).ToArray(),
                 RemainingText = analysis.RemainingText,

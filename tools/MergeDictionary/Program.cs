@@ -7,14 +7,22 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MemoLex.Build;
 
-if (args.Length != 3)
+var supplement = args.Length == 4 && args[0] == "--supplement";
+if (!supplement && args.Length != 3)
 {
     Console.Error.WriteLine("Usage: MergeDictionary <base-data-directory> <preferred-file> <output-data-directory>");
+    Console.Error.WriteLine("   or: MergeDictionary --supplement <packaged-data-directory> <senses.tsv> <output-data-directory>");
     return 2;
 }
 
 try
 {
+    if (supplement)
+    {
+        var senses = SenseSupplement.Read(args[2]);
+        new DictionaryMerger().Merge(args[1], args[3], [], senses);
+        return 0;
+    }
     var preferred = new LocalBriefDictionary(args[1]);
     await preferred.LoadAsync();
     if (!preferred.Available) throw new InvalidDataException(preferred.LoadWarning);
@@ -46,7 +54,8 @@ internal sealed class DictionaryMerger
     private int _rows;
     private int _indexedRows;
 
-    public void Merge(string baseDirectory, string outputDirectory, IEnumerable<(string Word, string Translation)> entries)
+    public void Merge(string baseDirectory, string outputDirectory, IEnumerable<(string Word, string Translation)> entries,
+        IReadOnlyDictionary<string, SenseSupplement[]>? supplements = null)
     {
         baseDirectory = Path.GetFullPath(baseDirectory);
         outputDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
@@ -64,7 +73,7 @@ internal sealed class DictionaryMerger
         var preferred = new Dictionary<string, (string Word, string Translation)>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries)
             if (!string.IsNullOrWhiteSpace(entry.Translation)) preferred.Add(entry.Word, entry);
-        if (preferred.Count == 0) throw new InvalidDataException("The preferred dictionary has no definitions.");
+        if (preferred.Count == 0 && supplements == null) throw new InvalidDataException("The preferred dictionary has no definitions.");
 
         var otherFiles = Directory.EnumerateFiles(baseDirectory, "*", new EnumerationOptions
         {
@@ -77,14 +86,17 @@ internal sealed class DictionaryMerger
         Directory.CreateDirectory(staging);
         try
         {
-            var (baseRows, added) = WriteDictionary(baseDirectory, staging, preferred, chineseMetadata["dictionary_rows"]!.GetValue<int>());
+            var (baseRows, added) = WriteDictionary(baseDirectory, staging, preferred, chineseMetadata["dictionary_rows"]!.GetValue<int>(), supplements);
             WriteChineseIndex(staging);
 
-            dictionaryMetadata["base_entries"] = baseRows;
-            dictionaryMetadata["entries"] = _rows;
-            dictionaryMetadata["preferred_entries"] = preferred.Count;
-            dictionaryMetadata["license"] = "The base ECDICT data is MIT (see ECDICT-LICENSE.txt).";
-            dictionaryMetadata["record_fields"]?.AsArray().Add("source");
+            if (supplements == null)
+            {
+                dictionaryMetadata["base_entries"] = baseRows;
+                dictionaryMetadata["entries"] = _rows;
+                dictionaryMetadata["preferred_entries"] = preferred.Count;
+                dictionaryMetadata["license"] = "The base ECDICT data is MIT (see ECDICT-LICENSE.txt).";
+                dictionaryMetadata["record_fields"]?.AsArray().Add("source");
+            }
             chineseMetadata["dictionary_rows"] = _rows;
             chineseMetadata["indexed_entries"] = _indexedRows;
             chineseMetadata["tokens"] = _postings.Count;
@@ -100,7 +112,9 @@ internal sealed class DictionaryMerger
             }
 
             Directory.Move(staging, outputDirectory);
-            Console.WriteLine($"Merged {_rows:N0} rows. Replaced {preferred.Count - added:N0} definitions and added {added:N0} terms.");
+            Console.WriteLine(supplements == null
+                ? $"Merged {_rows:N0} rows. Replaced {preferred.Count - added:N0} definitions and added {added:N0} terms."
+                : $"Checked supplements and rebuilt the Chinese index for {_rows:N0} words.");
         }
         finally
         {
@@ -109,7 +123,8 @@ internal sealed class DictionaryMerger
     }
 
     private (int BaseRows, int Added) WriteDictionary(string source, string destination,
-        Dictionary<string, (string Word, string Translation)> preferred, int expectedBaseRows)
+        Dictionary<string, (string Word, string Translation)> preferred, int expectedBaseRows,
+        IReadOnlyDictionary<string, SenseSupplement[]>? supplements)
     {
         using var sourceData = File.OpenRead(Path.Combine(source, WordData));
         using var data = File.Create(Path.Combine(destination, WordData));
@@ -131,7 +146,22 @@ internal sealed class DictionaryMerger
             if (length > buffer.Length) Array.Resize(ref buffer, length);
             sourceData.Position = offset;
             sourceData.ReadExactly(buffer.AsSpan(0, length));
-            if (preferred.TryGetValue(word, out var entry))
+            if (supplements != null && supplements.TryGetValue(word, out var senses))
+            {
+                var row = JsonNode.Parse(buffer.AsSpan(0, length))!.AsObject();
+                if (!string.Equals(row["word"]?.GetValue<string>(), word, StringComparison.Ordinal))
+                    throw new InvalidDataException($"Dictionary record does not match index word {word}.");
+                var original = row["translation"]?.GetValue<string>() ?? "";
+                var translation = SenseSupplement.Apply(original, senses);
+                if (translation == original) WriteRow(data, index, word, buffer.AsSpan(0, length));
+                else
+                {
+                    row["translation"] = translation;
+                    WriteRow(data, index, word, JsonSerializer.SerializeToUtf8Bytes(row, JsonOutput));
+                }
+                IndexChinese(translation, _rows - 1);
+            }
+            else if (preferred.TryGetValue(word, out var entry))
             {
                 matched.Add(word);
                 var row = JsonNode.Parse(buffer.AsSpan(0, length))!.AsObject();
@@ -143,8 +173,9 @@ internal sealed class DictionaryMerger
             else
             {
                 WriteRow(data, index, word, buffer.AsSpan(0, length));
-                if (!EnglishSpelling.IsMatch(word)) continue;
                 using var row = JsonDocument.Parse(buffer.AsMemory(0, length));
+                if (!EnglishSpelling.IsMatch(word) && !(supplements != null &&
+                    row.RootElement.TryGetProperty("source", out var sourceTag) && sourceTag.GetString() == PreferredSource)) continue;
                 if (row.RootElement.TryGetProperty("translation", out var translation) && translation.GetString() is { } meaning)
                     IndexChinese(meaning, _rows - 1);
             }

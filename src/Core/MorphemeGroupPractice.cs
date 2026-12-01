@@ -12,10 +12,24 @@ public sealed record MorphemePracticeMember(
     IReadOnlyList<MorphemeSegment> Segments,
     bool IsUserWord);
 
+/// <summary>
+/// One question: the member at <see cref="Answer"/> is asked for. <see cref="Choices"/>
+/// lists the member indexes shown as options; it is empty for a spelling question.
+/// </summary>
+public sealed record MorphemePracticeQuestion(int Answer, IReadOnlyList<int> Choices)
+{
+    public bool IsSpelling => Choices.Count == 0;
+}
+
 public sealed record MorphemePracticeGroup(
     string RootForm,
     string RootMeaning,
-    IReadOnlyList<MorphemePracticeMember> Members);
+    IReadOnlyList<MorphemePracticeMember> Members,
+    int FamilyCount,
+    IReadOnlyList<MorphemePracticeQuestion> Questions)
+{
+    public string FormKind => RootForm.EndsWith('-') ? "前缀" : RootForm.StartsWith('-') ? "后缀" : "词根";
+}
 
 public static partial class MorphemeGroupPractice
 {
@@ -32,17 +46,62 @@ public static partial class MorphemeGroupPractice
         string currentWord,
         Func<string, string?> lookupMeaning,
         IReadOnlySet<string>? priorityWords = null,
-        int maxMembers = 6)
+        int questionCount = 10,
+        Random? random = null)
     {
+        random ??= Random.Shared;
         var members = store.FindMorphemePracticeMembers(
             rootForm,
             rootMeaning,
             currentWord,
             lookupMeaning,
             priorityWords,
-            Math.Clamp(maxMembers, 2, 8));
+            random: random);
         if (members.Count < 2) return null;
-        return new MorphemePracticeGroup(rootForm.Trim(), rootMeaning.Trim(), members);
+        return new MorphemePracticeGroup(rootForm.Trim(), rootMeaning.Trim(), members,
+            store.CountMorphemeFamily(rootForm, rootMeaning),
+            BuildRound(members.Count, questionCount, random));
+    }
+
+    public const int MaxChoices = 4;
+
+    /// <summary>
+    /// Builds a round over a pool of <paramref name="memberCount"/> words. Each answer is
+    /// drawn independently, so the previous answer is as likely as any other word and
+    /// cannot be ruled out. Options are drawn again for every question. With only two
+    /// words, a choice would give the answer away once the other word was seen, so those
+    /// questions ask for the spelling instead.
+    /// </summary>
+    public static IReadOnlyList<MorphemePracticeQuestion> BuildRound(int memberCount, int questionCount, Random? random = null)
+    {
+        if (memberCount < 2) return [];
+        random ??= Random.Shared;
+        var count = Math.Clamp(questionCount, 1, 30);
+        var questions = new List<MorphemePracticeQuestion>(count);
+        IReadOnlyList<int> previousChoices = [];
+        for (var q = 0; q < count; q++)
+        {
+            var answer = random.Next(memberCount);
+            if (memberCount == 2)
+            {
+                questions.Add(new(answer, []));
+                continue;
+            }
+            var size = Math.Min(MaxChoices, memberCount);
+            int[] choices;
+            var attempts = 0;
+            do
+            {
+                choices = Enumerable.Range(0, memberCount).Where(i => i != answer)
+                    .OrderBy(_ => random.Next()).Take(size - 1).Append(answer)
+                    .OrderBy(_ => random.Next()).ToArray();
+            }
+            // Avoid showing the exact same options twice in a row when the pool allows it.
+            while (memberCount > size && ++attempts < 8 && choices.ToHashSet().SetEquals(previousChoices));
+            previousChoices = choices;
+            questions.Add(new(answer, choices));
+        }
+        return questions;
     }
 
     public static string BuildPromptMeaning(string rawMeaning, string fallbackExplanation, string word)

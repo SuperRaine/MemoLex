@@ -13,25 +13,47 @@ struct MorphemeGroupPracticeView: View {
     @State private var feedback = ""
     @State private var feedbackCorrect = false
     @State private var finished = false
+    @State private var spellingText = ""
+    @State private var spellingAttempts = 0
 
     private var rootForm: String { group["rootForm"].text }
     private var rootMeaning: String { group["rootMeaning"].text }
     private var members: [J] { group["members"].list }
-    private var currentQuestion: J? {
+    /// The question itself: `answer` and `choices` are indexes into `members`.
+    private var question: J? {
         guard !finished, questions.indices.contains(currentIndex) else { return nil }
         return questions[currentIndex]
     }
+    /// The member being asked for.
+    private var currentQuestion: J? {
+        guard let question, members.indices.contains(question["answer"].integer) else { return nil }
+        return members[question["answer"].integer]
+    }
+    private var isSpelling: Bool { question.map { $0["choices"].list.isEmpty } ?? false }
+    private var choiceMembers: [J] {
+        (question?["choices"].list ?? []).map(\.integer).filter { members.indices.contains($0) }.map { members[$0] }
+    }
+    private var reviewMembers: [J] {
+        var seen = Set<Int>()
+        return questions.map { $0["answer"].integer }.filter { members.indices.contains($0) && seen.insert($0).inserted }.map { members[$0] }
+    }
+    private var subtitle: String {
+        let family = group["familyCount"].integer
+        if members.count == 2 { return "这组只有两个词，看释义拼出单词。" }
+        if family > members.count { return "词族共 \(family) 个词，本轮随机取 \(members.count) 个；每题重新抽取答案和选项。" }
+        return "词族共 \(members.count) 个词；每题重新抽取答案和选项。"
+    }
 
     var body: some View {
-        let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: members.count <= 4 ? 2 : 3)
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
         VStack(spacing: 0) {
-            DialogHeader(title: "词根「\(rootForm)」同组辨析") { model.sheet = nil }
+            DialogHeader(title: "\(group["formKind"].text)「\(rootForm)」同组辨析") { model.sheet = nil }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("词根 \(rootForm)（\(rootMeaning)）· 同根辨析")
+                        Text("\(group["formKind"].text) \(rootForm)（\(rootMeaning)）· 词族辨析")
                             .font(.system(size: 19, weight: .bold))
-                        Text("共 \(members.count) 个同源词并排对比，优先挑选你查过或收藏过的词。")
+                        Text(subtitle)
                             .font(.system(size: 11.5))
                             .foregroundStyle(Palette.muted)
                     }
@@ -43,7 +65,7 @@ struct MorphemeGroupPracticeView: View {
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Palette.wash, in: Capsule())
                         .overlay(Capsule().strokeBorder(Palette.accent.opacity(0.28), lineWidth: 0.8))
-                    Button("重新出题") { startQuiz() }
+                    Button("重新出题") { startQuiz(newRound: true) }
                         .buttonStyle(MemoButtonStyle(compact: true))
                 }
 
@@ -51,8 +73,8 @@ struct MorphemeGroupPracticeView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(finished
-                             ? "本组词根辨析完成"
-                             : "第 \(currentIndex + 1) / \(max(1, questions.count)) 题 · 选择对应的英文单词")
+                             ? "本轮练习完成"
+                             : "第 \(currentIndex + 1) / \(max(1, questions.count)) 题 · \(isSpelling ? "拼写单词" : "选择对应的英文单词")")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(Palette.deep)
                         Spacer()
@@ -65,12 +87,12 @@ struct MorphemeGroupPracticeView: View {
 
                     if finished {
                         Text(firstTryCorrect == questions.count
-                             ? "全部掌握！「\(rootForm)」这组 \(members.count) 个词一次答对。"
-                             : "完成本轮练习（一次答对 \(firstTryCorrect) / \(questions.count)），下方可对比复习全部词缀差异。")
+                             ? "全部答对！本轮 \(questions.count) 题都是一次答对。"
+                             : "完成本轮练习（一次答对 \(firstTryCorrect) / \(questions.count)），下面是本轮出现过的答案。")
                             .font(.system(size: 17, weight: .bold))
                             .fixedSize(horizontal: false, vertical: true)
                     } else if let current = currentQuestion {
-                        Text("哪个词表示「\(current["promptMeaning"].text)」？")
+                        Text(isSpelling ? "拼出表示「\(current["promptMeaning"].text)」的单词" : "哪个词表示「\(current["promptMeaning"].text)」？")
                             .font(.system(size: 18, weight: .bold))
                             .fixedSize(horizontal: false, vertical: true)
                         if showAffixHint {
@@ -95,25 +117,53 @@ struct MorphemeGroupPracticeView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.accent.opacity(0.28), lineWidth: 0.85))
 
                 ScrollView {
-                    LazyVGrid(columns: cols, spacing: 10) {
-                        ForEach(Array(members.enumerated()), id: \.offset) { index, member in
-                            memberCard(member: member, index: index, revealAll: finished || answeredCorrectly)
+                    if finished {
+                        LazyVGrid(columns: cols, spacing: 10) {
+                            ForEach(Array(reviewMembers.enumerated()), id: \.offset) { index, member in
+                                memberCard(member: member, index: index, revealAll: true)
+                            }
                         }
+                        .padding(.vertical, 2)
+                    } else if isSpelling, let current = currentQuestion {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(answeredCorrectly ? current["word"].text : "\(current["word"].text.count) 个字母 · 含「\(rootForm.trimmingCharacters(in: CharacterSet(charactersIn: "-")))」")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(Palette.muted)
+                            HStack(spacing: 8) {
+                                TextField("输入单词", text: $spellingText)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.system(size: 18))
+                                    .disabled(answeredCorrectly)
+                                    .onSubmit { checkSpelling() }
+                                Button("检查") { checkSpelling() }
+                                    .buttonStyle(MemoButtonStyle(accent: true))
+                                    .disabled(answeredCorrectly)
+                            }
+                        }
+                        .padding(.horizontal, 4).padding(.top, 6)
+                    } else {
+                        LazyVGrid(columns: cols, spacing: 10) {
+                            ForEach(Array(choiceMembers.enumerated()), id: \.offset) { index, member in
+                                memberCard(member: member, index: index, revealAll: answeredCorrectly)
+                            }
+                        }
+                        .padding(.vertical, 2)
                     }
-                    .padding(.vertical, 2)
                 }
 
                 HStack {
                     Text(finished
-                         ? "点击任意卡片上的「查词」可跳转主界面查看完整例句与助记。"
+                         ? "「再练一轮」会重新抽题。点卡片上的「查词」可回主界面查看完整例句与助记。"
                          : answeredCorrectly
                             ? "按空格或回车进入下一题，也可点卡片上的「查词」深入查看"
-                            : "快捷键：数字键 1–6 选择单词 · 对比词缀前缀含义来判断")
+                            : isSpelling
+                                ? "输入后按回车检查，拼错两次会显示答案"
+                                : "快捷键：数字键 1–\(choiceMembers.count) 选择单词 · 每题的答案和选项都重新抽取")
                         .font(.system(size: 11))
                         .foregroundStyle(Palette.muted)
                     Spacer()
                     if answeredCorrectly || finished {
-                        Button(finished ? "再练一遍" : (currentIndex + 1 < questions.count ? "下一题 →" : "查看总结")) {
+                        Button(finished ? "再练一轮" : (currentIndex + 1 < questions.count ? "下一题 →" : "查看总结")) {
                             advance()
                         }
                         .buttonStyle(MemoButtonStyle(accent: true))
@@ -124,12 +174,12 @@ struct MorphemeGroupPracticeView: View {
             .padding(22)
             .overlay {
                 Group {
-                    if !finished && !answeredCorrectly {
-                        ForEach(Array(members.prefix(6).enumerated()), id: \.offset) { idx, member in
+                    if !finished && !answeredCorrectly && !isSpelling {
+                        ForEach(Array(choiceMembers.prefix(4).enumerated()), id: \.offset) { idx, member in
                             Button("") { selectChoice(member) }
                                 .keyboardShortcut(KeyEquivalent(Character("\(idx + 1)")), modifiers: [])
                         }
-                    } else {
+                    } else if finished || answeredCorrectly {
                         Button("") { advance() }
                             .keyboardShortcut(.space, modifiers: [])
                     }
@@ -144,7 +194,7 @@ struct MorphemeGroupPracticeView: View {
         .foregroundStyle(Palette.ink)
         .font(.system(size: 13))
         .noFocusRing()
-        .onAppear { startQuiz() }
+        .onAppear { startQuiz(newRound: false) }
     }
 
     private func memberCard(member: J, index: Int, revealAll: Bool) -> some View {
@@ -178,10 +228,11 @@ struct MorphemeGroupPracticeView: View {
                 Text(word)
                     .font(.system(size: 16.5, weight: .bold))
                     .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 if isUserWord {
                     Text("查过/收藏")
+                        .fixedSize()
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Color(red: 0.65, green: 0.34, blue: 0.03))
                         .padding(.horizontal, 5).padding(.vertical, 2)
@@ -215,6 +266,7 @@ struct MorphemeGroupPracticeView: View {
                                 .foregroundStyle(isRoot ? Palette.muted : Palette.deep)
                             if showDetail && !isRoot && !segRole.isEmpty {
                                 Text(segRole)
+                                    .fixedSize()
                                     .font(.system(size: 8.5, weight: .semibold))
                                     .foregroundStyle(Palette.deep.opacity(0.85))
                             }
@@ -270,8 +322,9 @@ struct MorphemeGroupPracticeView: View {
         return "词缀线索：" + pieces.joined(separator: " ＋ ")
     }
 
-    private func startQuiz() {
-        questions = members.shuffled()
+    private func startQuiz(newRound: Bool) {
+        let provided = group["questions"].list
+        questions = newRound || provided.isEmpty ? Self.buildRound(memberCount: members.count, count: max(provided.count, 10)) : provided
         currentIndex = 0
         firstTryCorrect = 0
         answeredCorrectly = false
@@ -281,6 +334,62 @@ struct MorphemeGroupPracticeView: View {
         feedback = ""
         feedbackCorrect = false
         finished = false
+        spellingText = ""
+        spellingAttempts = 0
+    }
+
+    /// Mirrors MorphemeGroupPractice.BuildRound in the shared core: each answer is drawn
+    /// independently and each question gets its own options; two words means spelling.
+    static func buildRound(memberCount: Int, count: Int) -> [J] {
+        guard memberCount >= 2 else { return [] }
+        var result: [J] = []
+        var previous = Set<Int>()
+        for _ in 0..<count {
+            let answer = Int.random(in: 0..<memberCount)
+            if memberCount == 2 {
+                result.append(.object(["answer": .number(Double(answer)), "choices": .array([])]))
+                continue
+            }
+            let size = min(4, memberCount)
+            var choices: [Int] = []
+            for _ in 0..<8 {
+                let others = (0..<memberCount).filter { $0 != answer }.shuffled().prefix(size - 1)
+                choices = (Array(others) + [answer]).shuffled()
+                if memberCount <= size || Set(choices) != previous { break }
+            }
+            previous = Set(choices)
+            result.append(.object(["answer": .number(Double(answer)), "choices": .array(choices.map { .number(Double($0)) })]))
+        }
+        return result
+    }
+
+    private func markCorrect(_ word: String, explanation: String) {
+        answeredCorrectly = true
+        if !missedCurrent { firstTryCorrect += 1 }
+        feedback = "✓ 正确！\(word)：\(explanation)"
+        feedbackCorrect = true
+        model.speakWord(word, accent: .american)
+    }
+
+    private func checkSpelling() {
+        guard !finished, !answeredCorrectly, let current = currentQuestion else { return }
+        let typed = spellingText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty else { return }
+        let word = current["word"].text
+        if typed.caseInsensitiveCompare(word) == .orderedSame {
+            markCorrect(word, explanation: current["explanation"].text)
+            return
+        }
+        missedCurrent = true
+        spellingAttempts += 1
+        feedbackCorrect = false
+        if spellingAttempts >= 2 {
+            answeredCorrectly = true
+            feedback = "✗ 正确拼写是 \(word)：\(current["explanation"].text)"
+            model.speakWord(word, accent: .american)
+        } else {
+            feedback = "✗ 「\(typed)」拼得不对，再试一次。"
+        }
     }
 
     private func selectChoice(_ picked: J) {
@@ -288,13 +397,7 @@ struct MorphemeGroupPracticeView: View {
         let pickedWord = picked["word"].text
         let currentWord = current["word"].text
         if pickedWord.caseInsensitiveCompare(currentWord) == .orderedSame {
-            answeredCorrectly = true
-            if !missedCurrent {
-                firstTryCorrect += 1
-            }
-            feedback = "✓ 正确！\(currentWord)：\(current["explanation"].text)"
-            feedbackCorrect = true
-            model.speakWord(currentWord, accent: .american)
+            markCorrect(currentWord, explanation: current["explanation"].text)
         } else {
             missedCurrent = true
             wrongPicked.insert(pickedWord.lowercased())
@@ -305,7 +408,7 @@ struct MorphemeGroupPracticeView: View {
 
     private func advance() {
         if finished {
-            startQuiz()
+            startQuiz(newRound: true)
             return
         }
         guard answeredCorrectly else { return }
@@ -315,6 +418,8 @@ struct MorphemeGroupPracticeView: View {
         wrongPicked = []
         showAffixHint = false
         feedback = ""
+        spellingText = ""
+        spellingAttempts = 0
         if currentIndex >= questions.count { finished = true }
     }
 }

@@ -7,6 +7,7 @@ namespace MemoLex.Core;
 
 public sealed record StoredMnemonic(string Id,string NoteType,string Text,string? CloudId=null,string Origin="local",string? AccountKey=null);
 public sealed record MorphemeFamilyMember(string Word,string Meaning);
+public sealed record MorphemeQuickLookup(string Form,IReadOnlyList<string> Meanings,IReadOnlyList<MorphemeFamilyMember> Members);
 
 public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null)
 {
@@ -18,112 +19,131 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
     private bool _loaded,_writeBlocked;
     public string? LoadWarning {get;private set;}
     public int BundledCount=>_bundled.Count;
-    private IReadOnlyList<(string Word,string Meaning)> CollectMorphemeEntries(string form,string meaning,out HashSet<string> keySet)
-    {
-        var keys=RootAffixGuide.GetSearchKeys(form,meaning);
-        keySet=new HashSet<string>(keys,StringComparer.OrdinalIgnoreCase);
-        if(keys.Count==0)return [];
-        Dictionary<string,(string Word,string Meaning)[]> index;
-        lock(_gate)
-        {
-            index=_morphemeIndex??=BuildMorphemeIndex(_bundled);
-        }
-        if(keys.Count==1)
-            return index.TryGetValue(keys[0],out var single)?single:[];
-
-        var combined=new List<(string Word,string Meaning)>();
-        var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach(var key in keys)
-        {
-            if(!index.TryGetValue(key,out var list))continue;
-            foreach(var item in list)
-            {
-                if(seen.Add(item.Word))combined.Add(item);
-            }
-        }
-        combined.Sort((a,b)=>a.Word.Length!=b.Word.Length?a.Word.Length.CompareTo(b.Word.Length):StringComparer.OrdinalIgnoreCase.Compare(a.Word,b.Word));
-        return combined;
-    }
-    public int CountMorphemeFamily(string form,string meaning,string excludeWord="")
-    {
-        var key=MnemonicParts.NormalizeFormKey(form);
-        if(key.Length<2)return 0;
-        var entries=CollectMorphemeEntries(form,meaning,out _);
-        if(entries.Count==0)return 0;
-        var targetChars=MeaningCharacters(meaning);
-        var isAffix=key.StartsWith('-')||key.EndsWith('-');
-        var matched=0;
-        var fallback=0;
-        foreach(var (candidate,candidateMeaning) in entries)
-        {
-            if(!string.IsNullOrEmpty(excludeWord)&&candidate.Equals(excludeWord,StringComparison.OrdinalIgnoreCase))continue;
-            var sharesMeaning=targetChars.Count>0&&SharesMeaning(targetChars,candidateMeaning);
-            if(sharesMeaning)matched++;
-            else if(isAffix)fallback++;
-        }
-        return matched>0||!isAffix?matched:fallback;
-    }
-    public IReadOnlyList<string> FindMorphemeExamples(string form,string meaning,string excludeWord,int maxCount=3)
+    // Every count, drawer, quick reference and practice round reads the same rows.
+    // Senses: a form with several handbook entries (in- 否定 / in- 向内) splits by entry;
+    // any other form splits by the glosses its notes give (port: 搬运 / 携带 / 港口 / 份额),
+    // see GlossSenses. A form whose glosses form one group shows the same total under
+    // 「本词义」 and 「全部义项」.
+    private IReadOnlyList<(string Word,string Meaning,string Sense)> FamilyRows(string form)
     {
         var key=MnemonicParts.NormalizeFormKey(form);
         if(key.Length<2)return [];
-        var entries=CollectMorphemeEntries(form,meaning,out _);
-        if(entries.Count==0)return [];
-        var targetChars=MeaningCharacters(meaning);
-        var isAffix=key.StartsWith('-')||key.EndsWith('-');
-        var matched=new List<string>(maxCount);
-        var fallback=new List<string>(maxCount);
-        foreach(var (candidate,candidateMeaning) in entries)
+        Dictionary<string,(string Word,string Meaning)[]> index;
+        lock(_gate){index=_morphemeIndex??=BuildMorphemeIndex(_bundled);}
+        var entries=RootAffixGuide.EntriesForForm(key);
+        var entryIds=entries.Select(entry=>entry.Id).ToHashSet(StringComparer.Ordinal);
+        var keys=new List<string>{key};
+        foreach(var entry in entries)
         {
-            if(candidate.Equals(excludeWord,StringComparison.OrdinalIgnoreCase))continue;
-            var sharesMeaning=targetChars.Count>0&&SharesMeaning(targetChars,candidateMeaning);
-            if(sharesMeaning)
+            if(entry.Id is "pre-multi" or "root-tele")continue;
+            foreach(var variant in entry.Variants)
             {
-                matched.Add(candidate);
-                if(matched.Count>=maxCount)return matched;
-            }
-            else if(isAffix&&fallback.Count<maxCount)
-            {
-                fallback.Add(candidate);
+                var normalized=MnemonicParts.NormalizeFormKey(variant);
+                if(normalized.Length>=2&&!keys.Contains(normalized,StringComparer.OrdinalIgnoreCase))keys.Add(normalized);
             }
         }
-        if(matched.Count>0||!isAffix)return matched;
-        return fallback;
+        var rows=new List<(string Word,string Meaning,string Sense)>();
+        foreach(var variant in keys)
+        {
+            if(!index.TryGetValue(variant,out var list))continue;
+            // en- and em- belong only to the en-/em- entries, so every gloss under either
+            // spelling is part of the same family. im- also spells in- 否定, which only
+            // contributes the rows that match one of this form's entries.
+            var ownSpelling=variant==key||RootAffixGuide.EntriesForForm(variant).All(entry=>entryIds.Contains(entry.Id));
+            foreach(var (word,meaning) in list)
+            {
+                var guide=entries.Count==0?null:RootAffixGuide.FindByForm(variant,meaning);
+                if(!ownSpelling&&(guide==null||!entryIds.Contains(guide.Id)))continue;
+                rows.Add((word,meaning,SenseKey(entries,guide,meaning)));
+            }
+        }
+        if(entries.Count>1)return rows;
+        var groups=GlossSenses.Group(rows.Select(row=>row.Meaning));
+        return rows.Select(row=>(row.Word,row.Meaning,"sense:"+groups.GetValueOrDefault(row.Meaning,row.Meaning))).ToArray();
     }
-    public IReadOnlyList<MorphemeFamilyMember> FindMorphemeFamily(string form,string meaning,string excludeWord,Func<string,string?>? lookupMeaning=null,int maxCount=18)
+
+    private static string SenseKey(IReadOnlyList<RootAffixEntry> entries,RootAffixEntry? guide,string meaning) =>
+        entries.Count<=1?"":guide!=null&&entries.Any(entry=>entry.Id==guide.Id)?guide.Id:"gloss:"+meaning;
+
+    private static IReadOnlyList<(string Word,string Meaning)> UniqueWords(IEnumerable<(string Word,string Meaning,string Sense)> rows,string excludeWord="") =>
+        rows.Where(row=>!row.Word.Equals(excludeWord,StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(row=>row.Word,StringComparer.OrdinalIgnoreCase)
+            .OrderBy(row=>row.Word.Length).ThenBy(row=>row.Word,StringComparer.OrdinalIgnoreCase)
+            .Select(row=>(row.Word,row.Meaning)).ToArray();
+
+    private IReadOnlyList<(string Word,string Meaning)> FamilyEntries(string form,string meaning,string excludeWord="")
+    {
+        var rows=FamilyRows(form);
+        if(rows.Count==0)return [];
+        var key=MnemonicParts.NormalizeFormKey(form);
+        var entries=RootAffixGuide.EntriesForForm(key);
+        if(string.IsNullOrWhiteSpace(meaning))return UniqueWords(rows,excludeWord);
+        string sense;
+        if(entries.Count>1)sense=SenseKey(entries,RootAffixGuide.FindByForm(key,meaning),meaning);
+        else
+        {
+            var groups=GlossSenses.Group(rows.Select(row=>row.Meaning));
+            // A handbook line (搬运、携带、港口) is matched to the sense of its first clause.
+            sense="sense:"+(GlossSenses.Match(meaning,groups)??meaning);
+        }
+        return UniqueWords(rows.Where(row=>row.Sense==sense),excludeWord);
+    }
+
+    /// <summary>Every word built with this form, as one flat list, plus its core meanings.</summary>
+    public const string PartEntryPrefix="part:";
+
+    /// <summary>
+    /// A handbook card for a building block the handbook has no entry for (pioneer, ploy …),
+    /// so every block can be opened in the handbook. It lists all of the block's meanings.
+    /// </summary>
+    public RootAffixEntry HandbookEntryFor(string form,string role,string contextMeaning)
     {
         var key=MnemonicParts.NormalizeFormKey(form);
-        if(key.Length<2||maxCount<=0)return [];
-        var entries=CollectMorphemeEntries(form,meaning,out _);
-        if(entries.Count==0)return [];
-        var targetChars=MeaningCharacters(meaning);
-        var isAffix=key.StartsWith('-')||key.EndsWith('-');
-        var matched=new List<(string Word,string MorphemeMeaning)>(maxCount);
-        var fallback=new List<(string Word,string MorphemeMeaning)>(maxCount);
-        foreach(var (candidate,candidateMeaning) in entries)
+        var meanings=QuickLookup(form,contextMeaning).Meanings;
+        var category=key.EndsWith('-')?"prefix":key.StartsWith('-')?"suffix":"root";
+        return new RootAffixEntry(PartEntryPrefix+key,category,"内置积木",form.Trim(),key,[key],
+            string.IsNullOrWhiteSpace(role)?"词根":role,
+            meanings.Count>0?string.Join("；",meanings):contextMeaning,
+            $"手册暂无「{form.Trim()}」的专门讲解。点「内置词族」可查看内置助记中用到它的全部单词。",
+            false,[]);
+    }
+
+    public MorphemeQuickLookup QuickLookup(string form,string contextMeaning,Func<string,string?>? lookupMeaning=null)
+    {
+        var key=MnemonicParts.NormalizeFormKey(form);
+        var rows=FamilyRows(key);
+        var entries=RootAffixGuide.EntriesForForm(key);
+        var meanings=new List<string>();
+        if(entries.Count>1)
         {
-            if(!string.IsNullOrEmpty(excludeWord)&&candidate.Equals(excludeWord,StringComparison.OrdinalIgnoreCase))continue;
-            var sharesMeaning=targetChars.Count>0&&SharesMeaning(targetChars,candidateMeaning);
-            if(sharesMeaning)
-            {
-                matched.Add((candidate,candidateMeaning));
-                if(matched.Count>=maxCount)break;
-            }
-            else if(isAffix&&fallback.Count<maxCount)
-            {
-                fallback.Add((candidate,candidateMeaning));
-            }
+            meanings.AddRange(RootAffixGuide.QuickSenses(key).Select(sense=>sense.Meaning));
+            // Notes whose gloss fits none of the handbook entries form their own sense.
+            meanings.AddRange(rows.Where(row=>row.Sense.StartsWith("gloss:",StringComparison.Ordinal)).Select(row=>row.Meaning));
         }
-        var chosen=matched.Count>0||!isAffix?matched:fallback;
-        var results=new List<MorphemeFamilyMember>(chosen.Count);
-        foreach(var (candidate,morphemeMeaning) in chosen)
+        else
         {
-            var rawMeaning=lookupMeaning?.Invoke(candidate);
-            var gloss=CompactMeaning(rawMeaning);
-            if(gloss.Length==0)gloss=morphemeMeaning;
-            results.Add(new(candidate,gloss));
+            // One label per sense, the most used sense first.
+            meanings.AddRange(rows.GroupBy(row=>row.Sense).OrderByDescending(group=>group.DistinctBy(row=>row.Word,StringComparer.OrdinalIgnoreCase).Count())
+                .Select(group=>group.Key["sense:".Length..]));
+            if(meanings.Count==0&&contextMeaning.Length>0)meanings.Add(contextMeaning);
         }
-        return results;
+        var members=UniqueWords(rows).Select(row=>FamilyMember(row,lookupMeaning)).ToArray();
+        return new(form.Trim(),meanings.Where(m=>m.Length>0).Distinct().ToArray(),members);
+    }
+
+    public int CountMorphemeFamily(string form,string meaning,string excludeWord="") =>
+        FamilyEntries(form,meaning,excludeWord).Count;
+
+    public IReadOnlyList<string> FindMorphemeExamples(string form,string meaning,string excludeWord,int maxCount=3) =>
+        FamilyEntries(form,meaning,excludeWord).Take(maxCount).Select(item=>item.Word).ToArray();
+
+    public IReadOnlyList<MorphemeFamilyMember> FindMorphemeFamily(string form,string meaning,string excludeWord,Func<string,string?>? lookupMeaning=null,int maxCount=int.MaxValue) =>
+        FamilyEntries(form,meaning,excludeWord).Take(maxCount).Select(item=>FamilyMember(item,lookupMeaning)).ToArray();
+
+    private static MorphemeFamilyMember FamilyMember((string Word,string Meaning) item,Func<string,string?>? lookupMeaning)
+    {
+        var gloss=CompactMeaning(lookupMeaning?.Invoke(item.Word));
+        return new MorphemeFamilyMember(item.Word,gloss.Length>0?gloss:item.Meaning);
     }
     public IReadOnlyList<MorphemePracticeMember> FindMorphemePracticeMembers(
         string form,
@@ -131,38 +151,24 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         string currentWord,
         Func<string,string?> lookupMeaning,
         IReadOnlySet<string>? priorityWords=null,
-        int maxCount=6)
+        int maxCount=60,
+        Random? random=null)
     {
         var key=MnemonicParts.NormalizeFormKey(form);
         if(key.Length<2||maxCount<2)return [];
-        var entries=CollectMorphemeEntries(form,meaning,out var keySet);
-        if(entries.Count==0)return [];
+        var keySet=RootAffixGuide.GetSearchKeys(form,meaning).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var family=FamilyEntries(form,meaning);
+        if(family.Count<2)return [];
 
-        var targetChars=MeaningCharacters(meaning);
-        var isAffix=key.StartsWith('-')||key.EndsWith('-');
-        var matched=new List<(string Word,string MorphemeMeaning)>();
-        var fallback=new List<(string Word,string MorphemeMeaning)>();
-
-        foreach(var (candidate,candidateMeaning) in entries)
-        {
-            var isCurrent=!string.IsNullOrEmpty(currentWord)&&candidate.Equals(currentWord,StringComparison.OrdinalIgnoreCase);
-            var sharesMeaning=isCurrent||(targetChars.Count>0&&SharesMeaning(targetChars,candidateMeaning));
-            if(sharesMeaning)
-                matched.Add((candidate,candidateMeaning));
-            else if(isAffix)
-                fallback.Add((candidate,candidateMeaning));
-        }
-        var pool=matched.Count>=2||!isAffix?matched:fallback;
-        if(pool.Count<2)return [];
-
-        // Ensure currentWord is represented if it has a matching breakdown even when not in bundled index.
-        var seenWords=new HashSet<string>(pool.Select(p=>p.Word),StringComparer.OrdinalIgnoreCase);
-        if(!string.IsNullOrWhiteSpace(currentWord)&&seenWords.Add(currentWord.Trim()))
-            pool.Add((currentWord.Trim(),meaning));
-
-        var candidates=new List<(MorphemePracticeMember Member,int Score)>();
+        // Draw a fresh sample of the whole family each round. Words the user has
+        // met are mixed in at random positions instead of being pinned to the top.
+        random??=Random.Shared;
+        var pool=family.OrderBy(_=>random.Next()).ToList();
+        var chosen=new List<MorphemePracticeMember>(Math.Min(maxCount,pool.Count));
+        var usedPrompts=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var (candidateWord,morphemeMeaning) in pool)
         {
+            if(chosen.Count>=maxCount)break;
             var rawMeaning=lookupMeaning(candidateWord);
             var gloss=CompactMeaning(rawMeaning);
             if(gloss.Length==0)continue;
@@ -185,24 +191,11 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
                 explanation=gloss;
             }
 
-            var isCurrent=!string.IsNullOrEmpty(currentWord)&&candidateWord.Equals(currentWord,StringComparison.OrdinalIgnoreCase);
-            var isUser=priorityWords?.Contains(candidateWord)==true;
-            var hasDistinctAffix=segments.Count>=2&&segments.Any(s=>!s.IsTargetRoot);
-            var score=(isCurrent?1000:0)+(isUser?500:0)+(hasDistinctAffix?120:0)+(breakdown!=null?60:0)-candidateWord.Length*2;
+            var isUser=priorityWords?.Contains(candidateWord)==true||candidateWord.Equals(currentWord,StringComparison.OrdinalIgnoreCase);
             var prompt=MorphemeGroupPractice.BuildPromptMeaning(rawMeaning??gloss,explanation,candidateWord);
-            if(prompt.Length<2)continue;
-
-            candidates.Add((new MorphemePracticeMember(candidateWord,gloss,prompt,explanation,segments,isUser),score));
-        }
-
-        // Prefer diverse non-duplicate prompt meanings and distinct affix structures.
-        var chosen=new List<MorphemePracticeMember>(maxCount);
-        var usedPrompts=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach(var (member,_) in candidates.OrderByDescending(c=>c.Score).ThenBy(c=>c.Member.Word,StringComparer.OrdinalIgnoreCase))
-        {
-            if(chosen.Count>=maxCount)break;
-            if(!usedPrompts.Add(member.PromptMeaning))continue;
-            chosen.Add(member);
+            // Two words with the same prompt could not be told apart in a question.
+            if(prompt.Length<2||!usedPrompts.Add(prompt))continue;
+            chosen.Add(new MorphemePracticeMember(candidateWord,gloss,prompt,explanation,segments,isUser));
         }
         return chosen;
     }
@@ -211,7 +204,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         var notes=Get(word);
         foreach(var note in notes)
         {
-            if(MnemonicTypes.Normalize(note.NoteType) is not ("词根词缀" or "派生"))continue;
+            if(MnemonicTypes.Normalize(note.NoteType) is not ("词根词缀" or "派生" or "合成"))continue;
             foreach(var b in MnemonicParts.Parse(word,note.NoteType,note.Text,wordPrimaryPos:primaryPos))
             {
                 if(b.Parts.Any(p=>normalizedKeys.Contains(MnemonicParts.NormalizeFormKey(p.Form))))
@@ -224,14 +217,15 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
     {
         var core=normalizedKey.Trim('-');
         var idx=core.Length>0?word.IndexOf(core,StringComparison.OrdinalIgnoreCase):-1;
-        if(idx<0)return [new(word,rootMeaning,true,"词根")];
+        var role=normalizedKey.EndsWith('-')?"前缀":normalizedKey.StartsWith('-')?"后缀":"词根";
+        if(idx<0)return [new(word,rootMeaning,true,role)];
         var list=new List<MorphemeSegment>(3);
         if(idx>0)
         {
             var pre=word[..idx]+"-";
             list.Add(new(pre,"",false,MnemonicParts.ClassifyRole(pre,"",0,2,primaryPos)));
         }
-        list.Add(new(word.Substring(idx,core.Length),rootMeaning,true,"词根"));
+        list.Add(new(word.Substring(idx,core.Length),rootMeaning,true,role));
         if(idx+core.Length<word.Length)
         {
             var suf="-"+word[(idx+core.Length)..];
@@ -266,10 +260,10 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         var buckets=new Dictionary<string,List<(string Word,string Meaning)>>(StringComparer.OrdinalIgnoreCase);
         foreach(var (word,notes) in bundled)
         {
-            if(string.IsNullOrWhiteSpace(word)||word.Contains(' ')||word.Length>18)continue;
+            if(string.IsNullOrWhiteSpace(word))continue;
             foreach(var note in notes)
             {
-                if(MnemonicTypes.Normalize(note.NoteType) is not ("词根词缀" or "派生"))continue;
+                if(MnemonicTypes.Normalize(note.NoteType) is not ("词根词缀" or "派生" or "合成"))continue;
                 var breakdowns=MnemonicParts.Parse(word,note.NoteType,note.Text);
                 foreach(var breakdown in breakdowns)
                 {
@@ -279,8 +273,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
                         var key=MnemonicParts.NormalizeFormKey(part.Form);
                         if(key.Length<2)continue;
                         if(!buckets.TryGetValue(key,out var list))buckets[key]=list=[];
-                        if(list.Count<60&&!list.Any(item=>item.Word.Equals(word,StringComparison.OrdinalIgnoreCase)))
-                            list.Add((word,part.Meaning));
+                        list.Add((word,part.Meaning));
                     }
                 }
             }

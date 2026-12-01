@@ -48,6 +48,8 @@ enum EnglishAccent: String, CaseIterable {
     @Published var editingContextSentence: J? = nil
     @Published var morphemePracticeGroup: J? = nil
     @Published var rootAffixFocusID: String? = nil
+    /// Card for a building block without a handbook entry, shown at the top of the handbook.
+    @Published var rootAffixPartEntry: J? = nil
     @Published var recallMode = false
     @Published var recallProgress: Double = 0
     @Published var recallReady = false
@@ -84,7 +86,13 @@ enum EnglishAccent: String, CaseIterable {
     @Published var activeAccountID = ""
     @Published var loggedIn = false
     @Published var accountStatus = "未登录"
-    @Published var showLogin = false
+    @Published var showLogin = false {
+        didSet { if oldValue && !showLogin { endAutomaticLogin() } }
+    }
+    private(set) var automaticPasswordID: UUID?
+    private(set) var automaticBrowser: LoginBrowser?
+    private var attemptedPasswordID: UUID?
+    private var openedSettingsForLogin = false
     @Published var loginTarget: SavedAccount?
     @Published var notepads: [J] = []
     @Published var selectedPad = J.null
@@ -956,8 +964,23 @@ enum EnglishAccent: String, CaseIterable {
     }
 
     func openRootAffixGuide(focusEntryID: String? = nil) {
+        rootAffixPartEntry = nil
         rootAffixFocusID = focusEntryID
         sheet = .rootAffixGuide
+    }
+
+    /// Every block opens the handbook: its own entry when there is one, otherwise a card built for it.
+    func openRootAffixGuide(part: J) {
+        let guide = part["guideEntryId"].text
+        if !guide.isEmpty { openRootAffixGuide(focusEntryID: guide); return }
+        Task {
+            guard let result = try? await core.request("mnemonic.guideFor", [
+                "form": .string(part["form"].text), "role": .string(part["role"].text), "meaning": .string(part["meaning"].text)
+            ]), result != .null else { return }
+            rootAffixPartEntry = result
+            rootAffixFocusID = result["entry"]["id"].text
+            sheet = .rootAffixGuide
+        }
     }
 
     func openMorphemePractice(form: String, meaning: String, currentWord: String) {
@@ -977,13 +1000,13 @@ enum EnglishAccent: String, CaseIterable {
                 "meaning": .string(meaning),
                 "currentWord": .string(currentWord),
                 "priorityWords": J.strings(Array(priority)),
-                "limit": .number(6)
+                "questions": .number(10)
             ])
             if let result, result != .null, !result["members"].list.isEmpty {
                 morphemePracticeGroup = result
                 sheet = .morphemePractice
             } else {
-                status = "「\(form)」同根词数量不足，暂无法组成辨析练习。"
+                status = "「\(form)」词族成员数量不足，暂无法组成辨析练习。"
             }
         }
     }
@@ -1042,8 +1065,7 @@ enum EnglishAccent: String, CaseIterable {
         guard let result = try? await core.request("mnemonic.family", [
             "form": .string(form),
             "meaning": .string(meaning),
-            "excludeWord": .string(excludeWord),
-            "limit": .number(18)
+            "excludeWord": .string(excludeWord)
         ]) else { return [] }
         return result.list
     }
@@ -1127,6 +1149,7 @@ enum EnglishAccent: String, CaseIterable {
 
     func activate(_ id: String, verified: Bool = false) async {
         guard let account = accounts.first(where: { $0.id == id }) else { return }
+        if automaticPasswordID != nil, loginTarget?.id != id { endAutomaticLogin(); showLogin = false }
         accountVersion += 1
         let generation = accountVersion
         accountTask?.cancel()
@@ -1143,6 +1166,7 @@ enum EnglishAccent: String, CaseIterable {
             guard let credentialID = account.localCredentialID, !account.needsLogin else {
                 accountStatus = "请重新登录"
                 await clearWorkerAccount(generation)
+                if generation == accountVersion { _ = offerAutomaticLogin() }
                 return
             }
             if let expiry = account.expiresAt, expiry <= Date() { expireAccount(); return }
@@ -1151,6 +1175,7 @@ enum EnglishAccent: String, CaseIterable {
             guard let credential else { expireAccount(missingCredential: true); return }
             try await core.setAccount(token: credential)
             guard generation == accountVersion else { return }
+            attemptedPasswordID = nil
             loggedIn = true
             Task { await refreshContextSentences() }
             let query = word
@@ -1203,14 +1228,28 @@ enum EnglishAccent: String, CaseIterable {
             await refreshStubborn(force: true)
         }
     }
-    func finishLogin(_ authorization: J, identity: String, fromOfficialPage: Bool = false) async throws {
+    func finishLogin(_ authorization: J, identity: String, fromOfficialPage: Bool = false,
+                     submittedLogin: RememberedLogin? = nil, automaticID: UUID? = nil) async throws {
         let token = authorization["token"].text
         guard !token.isEmpty else { throw CoreFailure(code: "login", message: "未能获取登录信息，请重新登录。") }
         guard !savingLogin else { throw CoreFailure(code: "login", message: "正在保存墨墨账号，请稍候。") }
         savingLogin = true
         defer { savingLogin = false }
         let targetID = fromOfficialPage ? loginTarget?.id : nil
-        if !fromOfficialPage { _ = try await core.request("login.validate", ["token": .string(token)]) }
+        let generation = accountVersion
+        func checkTarget() throws {
+            try Task.checkCancellation()
+            guard generation == accountVersion else { throw CancellationError() }
+            if fromOfficialPage {
+                guard loginTarget?.id == targetID, automaticID == automaticPasswordID,
+                      showLogin || (automaticID != nil && automaticBrowser != nil) else { throw CancellationError() }
+            }
+            if let automaticID, activeAccountID != targetID || activeAccount?.passwordID != automaticID
+                || activeAccount?.needsLogin != true { throw CancellationError() }
+        }
+        try checkTarget()
+        let validateToken = !fromOfficialPage || automaticID != nil
+        if validateToken { _ = try await core.request("login.validate", ["token": .string(token)]) }
         let identity = identity.trimmed.lowercased()
         var sameCredential: SavedAccount?
         for account in accounts where !account.needsLogin {
@@ -1244,10 +1283,8 @@ enum EnglishAccent: String, CaseIterable {
         let id = existing?.id ?? UUID().uuidString
         let credentialID = UUID()
         try await CredentialVault.shared.add(token, account: credentialID)
-        if Task.isCancelled {
-            try? await CredentialVault.shared.remove(credentialID)
-            throw CancellationError()
-        }
+        do { try checkTarget() }
+        catch { try? await CredentialVault.shared.remove(credentialID); throw error }
         let resolvedIdentity = identity.isEmpty ? (existing?.identity ?? "") : identity
         let isPlaceholder = existing?.name.range(of: "^墨墨账号 [0-9]+$", options: .regularExpression) != nil
         let name: String
@@ -1256,27 +1293,43 @@ enum EnglishAccent: String, CaseIterable {
         } else {
             name = resolvedIdentity.isEmpty ? "墨墨账号 \(accounts.count + 1)" : SavedAccount.displayIdentity(resolvedIdentity)
         }
-        let account = SavedAccount(id: id, name: name, identity: resolvedIdentity,
-                                   expiresAt: parseISODate(authorization["expiresAt"].text), localCredentialID: credentialID)
+        if let existing, !accounts.contains(where: { $0.id == existing.id && $0.passwordID == existing.passwordID }) {
+            try? await CredentialVault.shared.remove(credentialID)
+            throw CancellationError()
+        }
+        var account = SavedAccount(id: id, name: name, identity: resolvedIdentity,
+                                   expiresAt: parseISODate(authorization["expiresAt"].text), localCredentialID: credentialID,
+                                   passwordID: existing?.passwordID)
+        if let submittedLogin {
+            do {
+                if submittedLogin.password.isEmpty { account.passwordID = nil }
+                else { account.passwordID = try PasswordKeychain.add(submittedLogin) }
+            }
+            catch { try? await CredentialVault.shared.remove(credentialID); throw error }
+        }
         var updatedAccounts = accounts
         if let index = updatedAccounts.firstIndex(where: { $0.id == id }) { updatedAccounts[index] = account }
-        else if existing != nil {
-            try? await CredentialVault.shared.remove(credentialID)
-            throw CoreFailure(code: "login", message: "原账号已移除，请重新添加账号。")
-        }
         else { updatedAccounts.append(account) }
         do { try writeProfile(updatedAccounts, "accounts.json") }
         catch {
+            if let added = account.passwordID, added != existing?.passwordID { try? PasswordKeychain.remove(added) }
             try? await CredentialVault.shared.remove(credentialID)
             throw CredentialStoreError.save
         }
         accounts = updatedAccounts
+        if let old = existing?.passwordID, old != account.passwordID { try? PasswordKeychain.remove(old) }
+        endAutomaticLogin()
         loginTarget = nil
         showLogin = false
+        if automaticID != nil {
+            attemptedPasswordID = nil
+            if openedSettingsForLogin && sheet == .settings { sheet = nil }
+        }
         if let previous = existing?.localCredentialID { Task { try? await CredentialVault.shared.remove(previous) } }
-        Task { await activate(id, verified: !fromOfficialPage) }
+        Task { if generation == accountVersion { await activate(id, verified: validateToken) } }
     }
     func logout() async {
+        if automaticPasswordID != nil { endAutomaticLogin(); showLogin = false }
         accountVersion += 1
         let generation = accountVersion
         accountTask?.cancel()
@@ -1300,6 +1353,7 @@ enum EnglishAccent: String, CaseIterable {
         accountStatus = missingCredential ? "请重新登录" : "登录已失效"
         clearCloudState(keepStubborn: true)
         Task { await clearWorkerAccount(generation) }
+        if offerAutomaticLogin() { return }
         let title = missingCredential ? "请重新登录墨墨账号" : "墨墨登录已失效"
         notice = .init(title: title, message: "请重新登录或导入有效的墨墨 API 授权。登录后，云词本和顽固单词会自动刷新。", confirm: "账号设置", action: { [weak self] in self?.openAccountSettings() })
     }
@@ -1313,7 +1367,8 @@ enum EnglishAccent: String, CaseIterable {
         notes = value.list
     }
     func checkExpiry() {
-        guard let account = activeAccount, !account.needsLogin else { return }
+        guard let account = activeAccount else { return }
+        if account.needsLogin { _ = offerAutomaticLogin(); return }
         if let expiry = account.expiresAt, expiry <= Date() { expireAccount(); return }
         if let retry = nextAccountCheck, retry <= Date() {
             nextAccountCheck = nil
@@ -1324,12 +1379,54 @@ enum EnglishAccent: String, CaseIterable {
             refreshTodayStatus()
         }
     }
+    @discardableResult private func offerAutomaticLogin() -> Bool {
+        guard let account = activeAccount, let id = account.passwordID, account.needsLogin else { return false }
+        guard !showLogin, !savingLogin, automaticBrowser == nil,
+              attemptedPasswordID != id else { return true }
+        attemptedPasswordID = id
+        automaticPasswordID = id
+        openedSettingsForLogin = false
+        loginTarget = account
+        automaticBrowser = LoginBrowser(model: self)
+        return true
+    }
+    func revealAutomaticLogin(_ browser: LoginBrowser) {
+        guard automaticBrowser === browser, !showLogin, let id = automaticPasswordID,
+              activeAccount?.passwordID == id, activeAccount?.needsLogin == true else { return }
+        openedSettingsForLogin = sheet != .settings
+        openAccountSettings()
+        showLogin = true
+    }
+    private func endAutomaticLogin() {
+        automaticPasswordID = nil
+        automaticBrowser?.stop()
+        automaticBrowser = nil
+    }
+    func openLogin(for account: SavedAccount?) {
+        if let browser = automaticBrowser, account?.id == loginTarget?.id {
+            revealAutomaticLogin(browser)
+            return
+        }
+        endAutomaticLogin()
+        loginTarget = account
+        showLogin = true
+    }
+    func forgetPassword(_ id: String) throws {
+        guard let index = accounts.firstIndex(where: { $0.id == id }), let passwordID = accounts[index].passwordID else { return }
+        try PasswordKeychain.remove(passwordID)
+        var updated = accounts
+        updated[index].passwordID = nil
+        try writeProfile(updated, "accounts.json")
+        accounts = updated
+        if automaticPasswordID == passwordID { endAutomaticLogin(); showLogin = false }
+    }
     func renameAccount(_ id: String, _ name: String) {
         guard let index = accounts.firstIndex(where: { $0.id == id }), !name.trimmed.isEmpty else { return }
         accounts[index].name = String(name.trimmed.prefix(80)); save(accounts, "accounts.json")
     }
     func removeAccount(_ id: String) async {
         guard let account = accounts.first(where: { $0.id == id }) else { return }
+        do { try forgetPassword(id) } catch { fail(error); return }
         if let credentialID = account.localCredentialID {
             do { try await CredentialVault.shared.remove(credentialID) }
             catch { fail(error); return }

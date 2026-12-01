@@ -9,11 +9,30 @@ import WebKit
     @Published var showsLoginForm = false
     private unowned let model: AppModel
     private var identity = ""
+    private var submittedLogin: RememberedLogin?
+    private var passwordSubmitted = false
+    private var deadline: Task<Void, Never>?
+    private var isCurrent: Bool {
+        guard model.loginTarget?.id == target?.id, model.automaticPasswordID == automaticID else { return false }
+        if let automaticID {
+            return model.automaticBrowser === self && model.activeAccount?.needsLogin == true && model.activeAccount?.passwordID == automaticID
+        }
+        return model.showLogin
+    }
+    private var background: Bool { automaticID != nil && isCurrent && !model.showLogin }
+    private func requireInteraction() {
+        if background { model.revealAutomaticLogin(self) }
+    }
+    private let target: SavedAccount?
+    private let automaticID: UUID?
+    private static let passwordForm = try? String(contentsOf: AppPaths.resources.appendingPathComponent("official-password-form.js"), encoding: .utf8)
     private var completion: Task<Void, Never>?
     private var finishedCapture: (String, URL)?
     private let startURL = URL(string: "https://open.maimemo.com/open/api/v1/tokens/openapi")!
     init(model: AppModel) {
         self.model = model
+        target = model.loginTarget
+        automaticID = model.automaticPasswordID
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         let controller = WKUserContentController()
@@ -37,23 +56,38 @@ import WebKit
           if (content.length <= 65536) window.webkit.messageHandlers.MemoLexAuthorization.postMessage(content);
         })();
         """#, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        if let script = Self.passwordForm {
+            controller.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         configuration.userContentController = controller
-        browser = WKWebView(frame: .zero, configuration: configuration)
+        browser = WKWebView(frame: NSRect(x: 0, y: 0, width: 720, height: 720), configuration: configuration)
         super.init()
         controller.add(self, name: "MemoLexIdentity")
+        controller.add(self, name: "MemoLexPassword")
         controller.add(self, name: "MemoLexAuthorization")
         browser.navigationDelegate = self
         browser.load(URLRequest(url: startURL))
+        if automaticID != nil {
+            deadline = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                if !Task.isCancelled { self?.requireInteraction() }
+            }
+        }
     }
     func retry() {
+        restartAuthorization()
+    }
+    private func restartAuthorization() {
         guard completion == nil else { return }
         browser.stopLoading()
         identity = ""
+        submittedLogin = nil
+        passwordSubmitted = false
         showsLoginForm = false
         status = "正在打开墨墨官方登录页…"
         browser.configuration.websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
             Task { @MainActor in
-                guard let self, self.model.showLogin else { return }
+                guard let self, self.isCurrent else { return }
                 self.browser.load(URLRequest(url: self.startURL))
             }
         }
@@ -62,17 +96,53 @@ import WebKit
         let origin = message.frameInfo.securityOrigin
         guard message.frameInfo.isMainFrame, origin.protocol == "https",
               let url = message.frameInfo.request.url, origin.host == url.host,
-              url.user == nil, url.port == nil || url.port == 443,
-              let value = message.body as? String else { return }
+              url.user == nil, url.port == nil || url.port == 443 else { return }
+        if message.name == "MemoLexPassword", origin.host == "accounts.maimemo.com", url.path.hasPrefix("/interaction/"),
+           let fields = message.body as? [String: String] {
+            guard isCurrent else { return }
+            if fields["kind"] == "memolex-manual" { requireInteraction(); return }
+            let page = fields["page"] ?? ""
+            if fields["kind"] == "memolex-ready", UUID(uuidString: page) != nil {
+                var saved: Any = NSNull()
+                if let id = target?.passwordID, let login = try? PasswordKeychain.read(id, silently: background) {
+                    saved = ["identity": login.identity, "password": login.password]
+                }
+                let automatic = background && !passwordSubmitted && !(saved is NSNull)
+                browser.callAsyncJavaScript("window.memoLexConfigureLogin?.(page, saved, automatic, suggested)", arguments: [
+                    "page": page, "saved": saved, "automatic": automatic,
+                    "suggested": target?.identity ?? ""
+                ], in: message.frameInfo, in: .page, completionHandler: nil)
+                if !automatic { requireInteraction() }
+            } else if fields["kind"] == "memolex-password", let user = fields["identity"], user.count <= 200,
+                      let password = fields["password"], password.count <= 1024 {
+                submittedLogin = background ? nil : RememberedLogin(identity: user, password: password)
+                if !user.isEmpty { identity = Self.normalizedIdentity(user) }
+                if UUID(uuidString: page) != nil, let request = fields["request"], UUID(uuidString: request) != nil {
+                    passwordSubmitted = true
+                    browser.callAsyncJavaScript("window.memoLexContinueLogin?.(page, request)", arguments: [
+                        "page": page, "request": request
+                    ], in: message.frameInfo, in: .page, completionHandler: nil)
+                }
+            }
+            return
+        }
+        guard let value = message.body as? String else { return }
         if message.name == "MemoLexAuthorization", isTokenDocument(url), value.count <= 65536 {
             acceptAuthorization(value, from: url, finished: false)
             return
         }
         guard message.name == "MemoLexIdentity", origin.host == "accounts.maimemo.com",
               url.path.hasPrefix("/interaction/"), value.count < 200 else { return }
+        identity = Self.normalizedIdentity(value)
+    }
+    private static func normalizedIdentity(_ value: String) -> String {
         let normalized = value.trimmed.lowercased()
-        if normalized.range(of: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", options: .regularExpression) != nil { identity = normalized }
-        else if normalized.range(of: "^\\+?[0-9 ()-]+$", options: .regularExpression) != nil { let digits = normalized.filter(\.isNumber); if (7...18).contains(digits.count) { identity = digits.count == 13 && digits.hasPrefix("86") ? String(digits.dropFirst(2)) : digits } }
+        if normalized.range(of: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", options: .regularExpression) != nil { return normalized }
+        if normalized.range(of: "^\\+?[0-9 ()-]+$", options: .regularExpression) != nil {
+            let digits = normalized.filter(\.isNumber)
+            if (7...18).contains(digits.count) { return digits.count == 13 && digits.hasPrefix("86") ? String(digits.dropFirst(2)) : digits }
+        }
+        return ""
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
@@ -87,7 +157,8 @@ import WebKit
         status = showsLoginForm ? "请在墨墨官方页面完成登录。" : "正在完成登录…"
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        guard let url = webView.url, isTokenDocument(url) else { return }
+        guard let url = webView.url else { return }
+        guard isTokenDocument(url) else { return }
         webView.evaluateJavaScript("document.querySelector('body > pre')?.textContent || document.documentElement.outerHTML") { [weak self] value, _ in
             Task { @MainActor in
                 self?.acceptAuthorization(value as? String ?? "", from: url, finished: true)
@@ -99,7 +170,7 @@ import WebKit
             && url.user == nil && (url.port == nil || url.port == 443)
     }
     private func acceptAuthorization(_ content: String, from url: URL, finished: Bool) {
-        guard model.showLogin, browser.url.map(isTokenDocument) == true else { return }
+        guard isCurrent, browser.url.map(isTokenDocument) == true else { return }
         if completion != nil {
             if finished { finishedCapture = (content, url) }
             return
@@ -118,25 +189,41 @@ import WebKit
             }
             do {
                 let authorization = try await model.core.request("login.inspect", ["url": .string(url.absoluteString), "content": .string(content)], timeout: 8)
-                guard !Task.isCancelled, model.showLogin else { return }
+                guard !Task.isCancelled, isCurrent else { return }
                 if authorization == .null {
-                    if finished || !browser.isLoading { status = "未能读取登录结果，请点击“重新打开”再试。" }
+                    if finished { status = "未能读取登录结果，请点击“重新打开”再试。"; requireInteraction() }
                     return
                 }
-                try await model.finishLogin(authorization, identity: identity, fromOfficialPage: true)
+                guard model.loginTarget?.id == target?.id, model.automaticPasswordID == automaticID else { return }
+                let choice = submittedLogin.flatMap { login in
+                    !identity.isEmpty && Self.normalizedIdentity(login.identity) == identity ? login : nil
+                }
+                try await model.finishLogin(authorization, identity: identity, fromOfficialPage: true,
+                                            submittedLogin: choice, automaticID: automaticID)
             } catch {
-                if !Task.isCancelled { status = error.localizedDescription }
+                if !Task.isCancelled {
+                    status = error.localizedDescription
+                    requireInteraction()
+                }
             }
         }
     }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { status = "登录页面加载失败，请重新打开。" }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { if (error as NSError).code != NSURLErrorCancelled { status = "暂时无法连接墨墨登录页，请检查网络后重试。" } }
+    private func navigationFailed(_ error: Error) {
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        status = "暂时无法连接墨墨登录页，请检查网络或点击重新打开。"
+        requireInteraction()
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { navigationFailed(error) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { navigationFailed(error) }
     func stop() {
+        deadline?.cancel()
         finishedCapture = nil
         completion?.cancel()
+        submittedLogin = nil
         browser.stopLoading()
         let controller = browser.configuration.userContentController
         controller.removeScriptMessageHandler(forName: "MemoLexIdentity")
+        controller.removeScriptMessageHandler(forName: "MemoLexPassword")
         controller.removeScriptMessageHandler(forName: "MemoLexAuthorization")
     }
 }
@@ -151,7 +238,7 @@ struct BrowserHost: NSViewRepresentable {
 struct LoginView: View {
     @ObservedObject var model: AppModel
     @StateObject private var login: LoginBrowser
-    init(model: AppModel) { self.model = model; _login = StateObject(wrappedValue: LoginBrowser(model: model)) }
+    init(model: AppModel) { self.model = model; _login = StateObject(wrappedValue: model.automaticBrowser ?? LoginBrowser(model: model)) }
     var body: some View {
         VStack(spacing: 0) {
             DialogHeader(title: "登录墨墨官方账号") { model.showLogin = false }

@@ -33,6 +33,8 @@ struct MnemonicPartsView: View {
     var loadFamily: ((String, String) async -> [J])? = nil
     var practiceGroup: ((String, String) -> Void)? = nil
     var openGuide: ((String?) -> Void)? = nil
+    var openPartGuide: ((J) -> Void)? = nil
+    var loadQuickLookup: ((String, String) async -> J?)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -42,7 +44,9 @@ struct MnemonicPartsView: View {
                     lookupWord: lookupWord,
                     loadFamily: loadFamily,
                     practiceGroup: practiceGroup,
-                    openGuide: openGuide
+                    openGuide: openGuide,
+                    openPartGuide: openPartGuide,
+                    loadQuickLookup: loadQuickLookup
                 )
             }
         }
@@ -55,7 +59,10 @@ private struct MnemonicBreakdownView: View {
     let loadFamily: ((String, String) async -> [J])?
     let practiceGroup: ((String, String) -> Void)?
     let openGuide: ((String?) -> Void)?
+    let openPartGuide: ((J) -> Void)?
+    let loadQuickLookup: ((String, String) async -> J?)?
     @State private var selected: Set<Int> = []
+    @State private var familyGuidePart: J? = nil
     @State private var familyKey: String? = nil
     @State private var familyTitle = ""
     @State private var familyPart: (form: String, meaning: String)? = nil
@@ -67,7 +74,7 @@ private struct MnemonicBreakdownView: View {
         let parts = breakdown["parts"].list
         let word = breakdown["word"].text
         let clickableIndices = Set(parts.indices.filter { !parts[$0]["meaning"].text.isEmpty })
-        let allLit = selected.isEmpty || selected.count >= clickableIndices.count
+        let allLit = selected.isEmpty
         let chosenParts: [J] = allLit ? [] : selected.sorted().compactMap { parts.indices.contains($0) ? parts[$0] : nil }
         let detail: String = {
             if allLit {
@@ -185,38 +192,16 @@ private struct MnemonicBreakdownView: View {
                         let primaryForm = breakdown["primaryFamilyForm"].text
                         let primaryMeaning = breakdown["primaryFamilyMeaning"].text
                         let primaryCount = breakdown["primaryFamilyCount"].integer
+                        let familyLabel = breakdown["primaryFamilyLabel"].text
                         MorphemeFlowLayout(spacing: 6, lineSpacing: 5, expandLast: false) {
                             Text("点积木看详解")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Palette.muted.opacity(0.85))
-                            if !primaryForm.isEmpty, primaryCount >= 2, let loadFamily {
-                                let key = "\(primaryForm)|\(primaryMeaning)"
-                                Button(familyKey == key ? "收起同根词" : (loadingFamily ? "加载中…" : "「\(primaryForm)」同根词 (\(primaryCount)) →")) {
-                                    if familyKey == key {
-                                        familyKey = nil
-                                        familyPart = nil
-                                        familyMembers = []
-                                    } else {
-                                        loadingFamily = true
-                                        Task {
-                                            let items = await loadFamily(primaryForm, primaryMeaning)
-                                            loadingFamily = false
-                                            if !items.isEmpty {
-                                                familyTitle = "「\(primaryForm)（\(primaryMeaning)）」同根词家族 · 共 \(items.count) 词"
-                                                familyPart = (primaryForm, primaryMeaning)
-                                                familyMembers = items
-                                                familyKey = key
-                                            }
-                                        }
-                                    }
-                                }
-                                .buttonStyle(PillButtonStyle())
-                                .disabled(loadingFamily)
-                                if let practiceGroup {
-                                    Button("练这组") { practiceGroup(primaryForm, primaryMeaning) }
-                                        .buttonStyle(MemoButtonStyle(accent: true, compact: true))
-                                        .help("把这组同根词放在一起对比词缀并做辨析小测")
-                                }
+                            familyMenu(parts.sorted { a, _ in a["form"].text == primaryForm })
+                            if !primaryForm.isEmpty, primaryCount >= 2, let practiceGroup {
+                                Button("练这组") { practiceGroup(primaryForm, primaryMeaning) }
+                                    .buttonStyle(MemoButtonStyle(accent: true, compact: true))
+                                    .help("用「\(primaryForm)」本词义的\(familyLabel)做辨析练习")
                             }
                         }
                     }
@@ -252,10 +237,11 @@ private struct MnemonicBreakdownView: View {
                         }
                     }
 
-                    if !allLit && (lookupWord != nil) && (!cognateExamples.isEmpty || (chosenParts.count == 1 && (loadFamily != nil || !chosenParts[0]["guideEntryId"].text.isEmpty))) {
+                    if !allLit && lookupWord != nil && (!cognateExamples.isEmpty
+                            || chosenParts.contains { $0["familyTotal"].integer > 0 }) {
                         MorphemeFlowLayout(spacing: 5, lineSpacing: 5, expandLast: false) {
                             if !cognateExamples.isEmpty {
-                                Text("同根词：")
+                                Text(chosenParts.count == 1 ? "本词义的\(chosenParts[0]["familyLabel"].text)：" : "所选积木的例词：")
                                     .font(.system(size: 11))
                                     .foregroundStyle(Palette.muted)
                                 ForEach(cognateExamples, id: \.self) { ex in
@@ -264,45 +250,12 @@ private struct MnemonicBreakdownView: View {
                                         .help("点击查询「\(ex)」")
                                 }
                             }
-                            if chosenParts.count == 1 {
+                            familyMenu(chosenParts)
+                            if chosenParts.count == 1, let practiceGroup, chosenParts[0]["familyCount"].integer >= 2 {
                                 let part = chosenParts[0]
-                                let form = part["form"].text
-                                let meaning = part["meaning"].text
-                                let guideID = part["guideEntryId"].text
-                                if let loadFamily {
-                                    let key = "\(form)|\(meaning)"
-                                    Button(familyKey == key ? "收起家族" : (loadingFamily ? "加载中…" : "同根词家族 →")) {
-                                        if familyKey == key {
-                                            familyKey = nil
-                                            familyPart = nil
-                                            familyMembers = []
-                                        } else {
-                                            loadingFamily = true
-                                            Task {
-                                                let items = await loadFamily(form, meaning)
-                                                loadingFamily = false
-                                                if !items.isEmpty {
-                                                    familyTitle = "「\(form)（\(meaning)）」同根词家族 · 共 \(items.count) 词"
-                                                    familyPart = (form, meaning)
-                                                    familyMembers = items
-                                                    familyKey = key
-                                                }
-                                            }
-                                        }
-                                    }
-                                    .buttonStyle(PillButtonStyle())
-                                    .disabled(loadingFamily)
-                                    if let practiceGroup {
-                                        Button("练这组") { practiceGroup(form, meaning) }
-                                            .buttonStyle(MemoButtonStyle(accent: true, compact: true))
-                                            .help("把这组同根词放在一起对比词缀并做辨析小测")
-                                    }
-                                }
-                                if !guideID.isEmpty, let openGuide {
-                                    Button("入门速查") { openGuide(guideID) }
-                                        .buttonStyle(PillButtonStyle())
-                                        .help("在词根词缀入门手册中查看完整详解与例词")
-                                }
+                                Button("练这组") { practiceGroup(part["form"].text, part["meaning"].text) }
+                                    .buttonStyle(MemoButtonStyle(accent: true, compact: true))
+                                    .help("用「\(part["form"].text)」本词义的\(part["familyLabel"].text)做辨析练习")
                             }
                         }
                     }
@@ -332,10 +285,15 @@ private struct MnemonicBreakdownView: View {
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(Palette.deep)
                         Spacer()
+                        if let part = familyGuidePart, let openPartGuide {
+                            Button("打开手册") { openPartGuide(part) }
+                                .buttonStyle(PillButtonStyle())
+                                .help("在词根词缀手册中查看入门讲解")
+                        }
                         if let practiceGroup, let part = familyPart {
                             Button("练这组") { practiceGroup(part.form, part.meaning) }
                                 .buttonStyle(MemoButtonStyle(accent: true, compact: true))
-                                .help("把这组同根词放在一起对比词缀并做辨析小测")
+                                .help("对比这组词的构词和释义")
                         }
                     }
                     MorphemeFlowLayout(spacing: 7, lineSpacing: 7, expandLast: false) {
@@ -350,7 +308,7 @@ private struct MnemonicBreakdownView: View {
                                     Text(memberMeaning)
                                         .font(.system(size: 11))
                                         .foregroundStyle(Palette.muted)
-                                        .lineLimit(1)
+                                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: 168, alignment: .leading)
                                 .padding(.horizontal, 9).padding(.vertical, 6)
@@ -368,6 +326,94 @@ private struct MnemonicBreakdownView: View {
                 .background(Palette.paper.opacity(0.9), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.9))
             }
+        }
+    }
+    /// One 「词族 ▾」 menu: for each block, the words sharing this word's sense (本词义) and every
+    /// word built with the block (全部义项). A single-sense block has one list and one entry.
+    @ViewBuilder private func familyMenu(_ parts: [J]) -> some View {
+        let word = breakdown["word"].text
+        var seen = Set<String>()
+        let matches = parts.filter { !$0["meaning"].text.isEmpty && $0["familyTotal"].integer > 0 && seen.insert($0["form"].text.lowercased()).inserted }
+        if !matches.isEmpty {
+            Menu {
+                ForEach(matches.indices, id: \.self) { index in
+                    let part = matches[index]
+                    let label = part["familyLabel"].text
+                    let scoped = part["familyCount"].integer
+                    let total = part["familyTotal"].integer
+                    Section("\(part["form"].text)（\(part["role"].text)）") {
+                        if scoped == total {
+                            Button("全部\(label)（\(total)）· 只有一个义项") { showScoped(part, word: word) }
+                        } else {
+                            if scoped > 0 {
+                                Button("本词义的\(label)（\(scoped)）· \(part["meaning"].text)") { showScoped(part, word: word) }
+                            }
+                            Button("全部义项的\(label)（\(total)）") { showQuickLookup(part) }
+                        }
+                        if let openPartGuide {
+                            Button("在手册中查看") { openPartGuide(part) }
+                        }
+                    }
+                }
+            } label: {
+                Text(loadingFamily ? "加载中…" : "词族")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(loadingFamily)
+            .help("查看积木的同根词、同前缀词或同后缀词")
+        }
+    }
+
+    /// 「本词义」: the words that use this block in the same sense as the current word.
+    private func showScoped(_ part: J, word: String) {
+        guard let loadFamily else { return }
+        let form = part["form"].text
+        let meaning = part["meaning"].text
+        let key = "\(form)|\(meaning)"
+        if familyKey == key {
+            familyKey = nil
+            familyPart = nil
+            familyMembers = []
+            return
+        }
+        loadingFamily = true
+        Task {
+            let items = await loadFamily(form, meaning)
+            loadingFamily = false
+            guard !items.isEmpty else { return }
+            familyTitle = "\(form) 在 \(word) 中表示「\(meaning)」 · 这个义项的\(part["familyLabel"].text)共 \(items.count) 个"
+            familyPart = items.count >= 2 ? (form, meaning) : nil
+            familyGuidePart = part
+            familyMembers = items
+            familyKey = key
+        }
+    }
+
+    /// 「全部义项」: one flat list of every word built with this form, across all its senses.
+    private func showQuickLookup(_ part: J) {
+        guard let loadQuickLookup else { return }
+        let form = part["form"].text
+        let meaning = part["meaning"].text
+        let key = "quick|\(form.lowercased())"
+        if familyKey == key {
+            familyKey = nil
+            familyPart = nil
+            familyMembers = []
+            return
+        }
+        loadingFamily = true
+        Task {
+            let result = await loadQuickLookup(form, meaning)
+            loadingFamily = false
+            guard let result, !result["members"].list.isEmpty else { return }
+            let meanings = result["meanings"].list.map(\.text).filter { !$0.isEmpty }
+            let label = part["familyLabel"].text
+            familyTitle = "\(form) · 全部义项（\(meanings.isEmpty ? meaning : meanings.joined(separator: "；"))）的\(label)共 \(result["members"].list.count) 个"
+            familyPart = part["familyCount"].integer >= 2 ? (form, meaning) : nil
+            familyGuidePart = part
+            familyMembers = result["members"].list
+            familyKey = key
         }
     }
 }
@@ -395,10 +441,12 @@ private struct MorphemeChipCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .center, spacing: 5) {
                     Text(form)
+                        .fixedSize()
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(Palette.deep)
                     if !role.isEmpty {
                         Text(role)
+                            .fixedSize()
                             .font(.system(size: 9.5, weight: .semibold))
                             .foregroundStyle(rc.fg)
                             .padding(.horizontal, 5)
@@ -431,7 +479,7 @@ private struct MorphemeChipCard: View {
         .buttonStyle(.plain)
         .noFocusRing()
         .onHover { hovered = $0 }
-        .accessibilityLabel("\(form)，点击查看构词含义")
+        .accessibilityLabel("\(form)，\(role)，\(meaning)")
         .accessibilityAddTraits(active ? .isSelected : [])
         .help(tooltip)
     }

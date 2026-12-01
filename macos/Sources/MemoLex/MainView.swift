@@ -105,6 +105,7 @@ struct MainView: View {
                         Text("快速查词").sectionLabel()
                         if let shortcut = preferences.shortcuts["search"]?.label, !shortcut.isEmpty {
                             Text(shortcut)
+                                .fixedSize()
                                 .font(.system(size: 10, weight: .semibold))
                                 .foregroundStyle(Palette.deep)
                                 .padding(.horizontal, 5).padding(.vertical, 1.5)
@@ -117,6 +118,7 @@ struct MainView: View {
                                     .fill(preferences.recallModeEnabled ? Palette.accent : Palette.muted.opacity(0.55))
                                     .frame(width: 6, height: 6)
                                 Text("先回想")
+                                    .fixedSize()
                                     .font(.system(size: 10.5, weight: preferences.recallModeEnabled ? .semibold : .medium))
                                     .foregroundStyle(preferences.recallModeEnabled ? Palette.deep : Palette.muted)
                             }
@@ -186,6 +188,7 @@ struct MainView: View {
                                         Text(w).font(.system(size: 14)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                                         if count >= 2 {
                                             Text("\(count)次")
+                                                .fixedSize()
                                                 .font(.system(size: 10, weight: .medium))
                                                 .foregroundStyle(Color(red: 0.65, green: 0.34, blue: 0.03))
                                                 .padding(.horizontal, 5).padding(.vertical, 1.5)
@@ -660,20 +663,15 @@ private struct WordPage: View {
                         let hasBreakdowns = !breakdowns.isEmpty
                         let remainingText = hasBreakdowns ? note["remainingText"].text : note["text"].text
                         let originText = note["origin"].text == "cloud" ? "云端助记" : "本地助记"
+                        let breakdownTitle = note["noteType"].text == "合成" ? "合成拆解" : "词根拆解"
                         VStack(alignment: .leading, spacing: 7) {
                             HStack(alignment: .center, spacing: 8) {
-                                Text(hasBreakdowns ? "词根拆解 · \(originText)" : originText)
+                                Text(hasBreakdowns ? "\(breakdownTitle) · \(originText)" : originText)
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(Palette.muted)
                                 Spacer()
-                                if hasBreakdowns {
-                                    Button("词根入门") { model.openRootAffixGuide() }
-                                        .buttonStyle(.plain)
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(Palette.deep)
-                                        .help("不熟悉词根词缀？点此查看零基础入门与高频词根速查")
-                                }
                                 Text(note["noteType"].text)
+                                    .fixedSize()
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(Palette.deep)
                                     .padding(.horizontal, 8)
@@ -685,16 +683,26 @@ private struct WordPage: View {
                                     breakdowns: breakdowns,
                                     lookupWord: { model.lookup($0) },
                                     loadFamily: { form, meaning in
-                                        await model.lookupMorphemeFamily(form: form, meaning: meaning, excludeWord: model.word)
+                                        await model.lookupMorphemeFamily(form: form, meaning: meaning, excludeWord: "")
                                     },
                                     practiceGroup: { form, meaning in
                                         model.openMorphemePractice(form: form, meaning: meaning, currentWord: model.word)
                                     },
                                     openGuide: { id in
                                         model.openRootAffixGuide(focusEntryID: id)
+                                    },
+                                    openPartGuide: { part in
+                                        model.openRootAffixGuide(part: part)
+                                    },
+                                    loadQuickLookup: { form, meaning in
+                                        try? await model.core.request("mnemonic.quickLookup", [
+                                            "form": .string(form), "meaning": .string(meaning)
+                                        ])
                                     }
                                 )
-                                    .id("\(model.word)\n\(note["text"].text)")
+                                    // Keyed by the blocks, not the full text: the cloud copy of the same
+                                    // breakdown keeps the blocks the user has selected.
+                                    .id(model.word + "\n" + breakdowns.map { b in b["parts"].list.map { $0["form"].text + "|" + $0["meaning"].text }.joined(separator: "+") }.joined(separator: "\n"))
                             }
                             if !remainingText.trimmed.isEmpty {
                                 if hasBreakdowns {
@@ -860,6 +868,7 @@ private struct WordPage: View {
                     HStack(alignment: .center, spacing: 6) {
                         HStack(spacing: 5) {
                             Text(isCloud ? "云端例句" : hasUnsynced ? "待同步" : "本地例句")
+                                .fixedSize()
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(isCloud ? Palette.deep : hasUnsynced ? Color(red: 0.65, green: 0.34, blue: 0.03) : Palette.muted)
                                 .padding(.horizontal, 7).padding(.vertical, 2)
@@ -873,6 +882,7 @@ private struct WordPage: View {
                                 .overlay(Capsule().strokeBorder(Palette.accent.opacity(0.24), lineWidth: 0.75))
                             ForEach(Array(tags.prefix(3).enumerated()), id: \.offset) { _, tag in
                                 Text(tag)
+                                    .fixedSize()
                                     .font(.system(size: 10.5))
                                     .foregroundStyle(Palette.muted)
                                     .padding(.horizontal, 6).padding(.vertical, 1.5)
@@ -1167,6 +1177,7 @@ private struct ChinesePage: View {
                                         .foregroundStyle(Palette.deep)
                                     if !kind.isEmpty {
                                         Text(kind)
+                                            .fixedSize()
                                             .font(.system(size: 10.5, weight: .semibold))
                                             .foregroundStyle(isExact ? Palette.deep : Palette.muted)
                                             .padding(.horizontal, 7).padding(.vertical, 2)

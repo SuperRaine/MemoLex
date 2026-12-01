@@ -11,7 +11,15 @@ public sealed record MnemonicPart(
     string? BeginnerTip = null,
     string? GuideEntryId = null,
     string? VariantSummary = null,
-    string? RoleHint = null);
+    string? RoleHint = null)
+{
+    public int FamilyCount { get; init; }
+    /// <summary>Words built with this form across all of its senses.</summary>
+    public int FamilyTotal { get; init; }
+    public string FamilyLabel => Role.EndsWith("前缀") ? "同前缀词" :
+        Role.EndsWith("后缀") ? "同后缀词" : Role == "词缀" ? "同词缀词" : "同根词";
+    public IReadOnlyList<RootAffixSense> GuideSenses => RootAffixGuide.QuickSenses(Form, GuideEntryId);
+}
 
 public sealed record MnemonicBreakdown(
     IReadOnlyList<MnemonicPart> Parts,
@@ -26,7 +34,7 @@ public static partial class MnemonicParts
 {
     // Match authored constructions such as re-（再次）＋view（看）→回头再看,
     // including stem changes such as abbreviat(e), accompan(y→i), or "able（能够）变为 abil-，".
-    [GeneratedRegex(@"^(?<form>-?[a-z]+(?:\([a-z]+(?:→[a-z]+)?\))?[a-z]*-?)(?:\s*(?:（(?<meaning>[^。！？\r\n]+)）|\((?<meaning>[^。！？\r\n]+)\))(?:\s*(?:(?:的?词干)?(?:变为|变成|缩为|扩为|改为|改作)\s*[a-z-]+|的词干\s+[a-z-]+|变\s*[a-z]+\s*为\s*[a-z]+|[，,]\s*(?:历史拼写中|接后缀时|去掉|合并)[^＋+→=。！？\r\n]{2,18})\s*[，,]?)?|(?:\s+|\s*[：:]\s*)(?<meaning>[\p{IsCJKUnifiedIdeographs}][^。！？\r\n]*))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?<form>-?[a-z]+(?:[- ][a-z]+)*(?:\([a-z]+(?:→[a-z]+)?\))?[a-z]*-?)(?:\s*(?:（(?<meaning>[^。！？\r\n]+)）|\((?<meaning>[^。！？\r\n]+)\))(?:\s*(?:(?:的?词干)?(?:变为|变成|缩为|扩为|改为|改作)\s*[a-z-]+|的词干\s+[a-z-]+|变\s*[a-z]+\s*为\s*[a-z]+|[，,]\s*(?:历史拼写中|接后缀时|去掉|合并)[^＋+→=。！？\r\n]{2,18})\s*[，,]?)?|(?:\s+|\s*[：:]\s*)(?<meaning>[\p{IsCJKUnifiedIdeographs}][^。！？\r\n]*))$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex LabeledPart();
 
     [GeneratedRegex(@"^-?[a-z]+(?:\([a-z]+(?:→[a-z]+)?\))?[a-z]*-?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -51,7 +59,7 @@ public static partial class MnemonicParts
     private static readonly HashSet<string> PureAdjectiveSuffixes = new(StringComparer.OrdinalIgnoreCase)
     {
         "-able", "-ible", "-ble", "-ful", "-less", "-ous", "-ious", "-eous", "-uous",
-        "-ical", "-etic", "-atic", "-like", "-some", "-id", "-ile", "-escent", "-most",
+        "-ical", "-etic", "-atic", "-like", "-some", "-id", "-ile", "-escent", "-esque", "-most",
         "-proof", "-free", "-worthy", "-fold"
     };
 
@@ -125,7 +133,7 @@ public static partial class MnemonicParts
         var p = pos.Trim().ToLowerInvariant();
         if (p.StartsWith("adv") || p.StartsWith("ad.")) return "adv";
         if (p.StartsWith("adj") || p.StartsWith("a.")) return "adj";
-        if (p.StartsWith("vt") || p.StartsWith("vi") || p.StartsWith("v.")) return "v";
+        if (p == "v" || p.StartsWith("vt") || p.StartsWith("vi") || p.StartsWith("v.")) return "v";
         if (p.StartsWith("n.") || p == "n") return "n";
         if (p.StartsWith("num")) return "num";
         return "";
@@ -249,6 +257,7 @@ public static partial class MnemonicParts
     private static string ClassifyPrefixRole(string key, string meaning, string pos)
     {
         var m = (meaning ?? "").Trim();
+        if (key is "en-" or "em-" && RootAffixGuide.EnSense(m) is "pre-en-in" or "pre-en-within") return "前缀";
         if (m.Contains("动词")) return "动词前缀";
         if (m.Contains("形容词")) return "形容词前缀";
         if (m.Contains("副词")) return "副词前缀";
@@ -299,7 +308,8 @@ public static partial class MnemonicParts
         Func<string, string, string, IReadOnlyList<string>>? findExamples = null,
         string? wordPrimaryPos = null)
     {
-        if (MnemonicTypes.Normalize(type) is not ("词根词缀" or "派生"))
+        var category = MnemonicTypes.Normalize(type);
+        if (category is not ("词根词缀" or "派生" or "合成"))
             return new([], text);
 
         var lines = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -308,7 +318,7 @@ public static partial class MnemonicParts
 
         foreach (var line in lines)
         {
-            if (breakdowns.Count < 3 && TryParseLine(word, line, breakdowns.Count == 0, findExamples, wordPrimaryPos, out var breakdown, out var extraBefore, out var extraAfter))
+            if (breakdowns.Count < 3 && TryParseLine(word, line, breakdowns.Count == 0, category == "合成", findExamples, wordPrimaryPos, out var breakdown, out var extraBefore, out var extraAfter))
             {
                 if (!string.IsNullOrWhiteSpace(extraBefore))
                     remaining.Add(extraBefore);
@@ -330,6 +340,7 @@ public static partial class MnemonicParts
         string word,
         string line,
         bool isPrimary,
+        bool isCompound,
         Func<string, string, string, IReadOnlyList<string>>? findExamples,
         string? wordPrimaryPos,
         out MnemonicBreakdown breakdown,
@@ -357,7 +368,7 @@ public static partial class MnemonicParts
 
         var left = candidate[..boundary];
         var pieces = left.Split(['+', '＋'], StringSplitOptions.TrimEntries);
-        if (pieces.Length is < 2 or > 8) return false;
+        if (pieces.Length > 8) return false;
 
         var rawParts = new List<(string Form, string Meaning)>(pieces.Length);
         foreach (var piece in pieces)
@@ -371,7 +382,20 @@ public static partial class MnemonicParts
                 return false;
         }
 
-        if (rawParts.Count(part => part.Meaning.Length > 0) < 2) return false;
+        if (rawParts.Count == 1)
+        {
+            var (form, meaning) = rawParts[0];
+            var afterForm = pieces[0][form.Length..].TrimStart();
+            // An explicitly labeled root can stand alone when it spells the lookup word.
+            if (isCompound || meaning.Length == 0 || afterForm.Length == 0 || afterForm[0] is not ('(' or '（')
+                || !MatchesWord(word, ApplyParen(form, keepParen: true))) return false;
+        }
+        else if (rawParts.Count(part => part.Meaning.Length > 0) < 2) return false;
+        if (isCompound)
+        {
+            var combined = string.Concat(rawParts.Select(part => part.Form.Replace("-", "").Replace(" ", "")));
+            if (!MatchesWord(word.Replace("-", "").Replace(" ", ""), combined)) return false;
+        }
         var explanation = candidate[(boundary + 1)..].Trim();
         if (explanation.Length == 0) return false;
 
@@ -398,6 +422,14 @@ public static partial class MnemonicParts
             var (form, meaning) = rawParts[i];
             var role = ClassifyRole(form, meaning, i, rawParts.Count, linePos);
             var guideEntry = RootAffixGuide.FindByForm(form, meaning, role);
+            if (role.EndsWith("后缀") || role.EndsWith("前缀"))
+            {
+                var separator = meaning.LastIndexOfAny(['；', ';', '，', ',']);
+                if (separator > 0 && meaning[(separator + 1)..].Trim() == role)
+                    meaning = meaning[..separator].TrimEnd();
+                else if (guideEntry?.Role == role && GenericTailMeanings.Contains(meaning))
+                    meaning = guideEntry.Meaning;
+            }
             var examples = meaning.Length > 0 && findExamples != null
                 ? findExamples(form, meaning, word)
                 : [];
@@ -512,7 +544,7 @@ public static partial class MnemonicParts
 
     private static string ApplyParen(string form, bool keepParen)
     {
-        var value = form.Replace("-", "");
+        var value = form.Trim('-');
         if (value.Contains('→'))
         {
             return Regex.Replace(value, @"\([a-z]+→([a-z]+)\)", "$1", RegexOptions.IgnoreCase);

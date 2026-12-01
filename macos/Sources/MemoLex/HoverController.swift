@@ -150,6 +150,7 @@ private struct HoverView: View {
             if let note = value["notes"].list.first {
                 HStack(alignment: .top, spacing: 6) {
                     Text("记")
+                        .fixedSize()
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Palette.deep)
                         .padding(.horizontal, 5).padding(.vertical, 2)

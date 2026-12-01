@@ -14,7 +14,9 @@ internal static class RootAffixGuideDialog
         Func<string, string?> lookupMeaning,
         Action<string> lookupWord,
         Action<string, string> openPractice,
-        string? focusEntryId = null)
+        string? focusEntryId = null,
+        RootAffixEntry? partEntry = null,
+        string? partPracticeMeaning = null)
     {
         var dialog = InputDialog.Shell(owner, "词根词缀入门与速查", out _);
         dialog.Width = Math.Min(900, SystemParameters.WorkArea.Width - 40);
@@ -100,7 +102,8 @@ internal static class RootAffixGuideDialog
         root.Children.Add(contentHost);
 
         var activeTab = 0;
-        var currentFocusId = focusEntryId;
+        // A block without a handbook entry opens as its own card at the top of the list.
+        var currentFocusId = partEntry?.Id ?? focusEntryId;
 
         // Shared panels
         var introPanel = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 4, 0) };
@@ -395,6 +398,8 @@ internal static class RootAffixGuideDialog
                     return entry.Group == catalogGroupFilter;
                 })
                 .ToArray();
+            if (partEntry != null && currentFocusId == partEntry.Id && (partEntry.Category == "root") == (catalogMode == "root"))
+                entries = entries.Prepend(partEntry).ToArray();
 
             if (entries.Length == 0)
             {
@@ -422,13 +427,17 @@ internal static class RootAffixGuideDialog
         UIElement BuildEntryCard(RootAffixEntry entry, bool autoExpandFamily, bool highlighted)
         {
             var cardStack = new StackPanel();
-            var familyCount = mnemonics.CountMorphemeFamily(entry.PrimaryKey, entry.Meaning);
+            // 内置词族 lists every sense of the form; 练这组 practises this entry's own sense.
+            var practiceMeaning = entry == partEntry ? partPracticeMeaning ?? "" : entry.Meaning;
+            var familyCount = mnemonics.CountMorphemeFamily(entry.PrimaryKey, "");
+            var practiceCount = mnemonics.CountMorphemeFamily(entry.PrimaryKey, practiceMeaning);
 
             var topBar = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
             var rightActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(rightActions, Dock.Right);
 
-            var familyDrawer = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+            var familyDrawer = new StackPanel { Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+            var familyWords = new WrapPanel();
             var familyLoaded = false;
 
             void ToggleFamily()
@@ -441,8 +450,12 @@ internal static class RootAffixGuideDialog
                 if (!familyLoaded)
                 {
                     familyLoaded = true;
-                    var members = mnemonics.FindMorphemeFamily(entry.PrimaryKey, entry.Meaning, "", lookupMeaning, 14);
-                    foreach (var m in members)
+                    // The example cards above are already part of the family: list only the rest.
+                    var shown = entry.Examples.Select(ex => ex.Word).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                    var members = mnemonics.FindMorphemeFamily(entry.PrimaryKey, "", "", lookupMeaning);
+                    var rest = members.Where(m => !shown.Contains(m.Word)).ToArray();
+                    familyDrawer.Children.Add(familyWords);
+                    foreach (var m in rest)
                     {
                         var targetWord = m.Word;
                         var mStack = new StackPanel();
@@ -461,7 +474,7 @@ internal static class RootAffixGuideDialog
                             ToolTip = $"{m.Word}\n{m.Meaning}"
                         };
                         mBtn.Click += (_, _) => JumpWord(targetWord);
-                        familyDrawer.Children.Add(mBtn);
+                        familyWords.Children.Add(mBtn);
                     }
                 }
                 if (familyDrawer.Children.Count > 0)
@@ -476,14 +489,14 @@ internal static class RootAffixGuideDialog
                     FontSize = 11,
                     Padding = new Thickness(9, 3, 9, 3),
                     Margin = new Thickness(0, 0, 6, 0),
-                    ToolTip = "展开内置词库中用到此词根/词缀的单词"
+                    ToolTip = "展开内置助记中用到这个词根/词缀的全部单词（包括所有义项）"
                 };
                 if (pillStyle != null) famBtn.Style = pillStyle;
                 famBtn.Click += (_, _) => ToggleFamily();
                 rightActions.Children.Add(famBtn);
             }
 
-            if (familyCount >= 2)
+            if (practiceCount >= 2)
             {
                 var practiceBtn = new Button
                 {
@@ -494,7 +507,7 @@ internal static class RootAffixGuideDialog
                     ToolTip = $"打开「{entry.Form}」同组辨析练习"
                 };
                 if (accentStyle != null) practiceBtn.Style = accentStyle;
-                practiceBtn.Click += (_, _) => JumpPractice(entry.PrimaryKey, entry.Meaning);
+                practiceBtn.Click += (_, _) => JumpPractice(entry.PrimaryKey, practiceMeaning);
                 rightActions.Children.Add(practiceBtn);
             }
             topBar.Children.Add(rightActions);
@@ -1021,7 +1034,11 @@ internal static class RootAffixGuideDialog
         };
 
         BuildIntroTab();
-        if (!string.IsNullOrWhiteSpace(focusEntryId) && RootAffixGuide.FindById(focusEntryId) is { } targetEntry)
+        if (partEntry != null)
+        {
+            SwitchTab(partEntry.Category == "root" ? 2 : 1);
+        }
+        else if (!string.IsNullOrWhiteSpace(focusEntryId) && RootAffixGuide.FindById(focusEntryId) is { } targetEntry)
         {
             SwitchTab(targetEntry.Category == "root" ? 2 : 1);
         }

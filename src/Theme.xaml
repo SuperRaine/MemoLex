@@ -234,6 +234,41 @@
         </Setter>
     </Style>
 
+    <Style x:Key="MorphemeGuideMenu" TargetType="ContextMenu">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="HasDropShadow" Value="False"/>
+        <Setter Property="MinWidth" Value="216"/>
+        <Setter Property="MaxWidth" Value="340"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
+            <Border Margin="6,3,6,8" Padding="6" CornerRadius="11" BorderThickness="1"
+                    Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                <Border.Effect><DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.17"/></Border.Effect>
+                <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                </ScrollViewer>
+            </Border>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="MorphemeGuideRow" TargetType="MenuItem">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+            <Border x:Name="Row" CornerRadius="6" Background="Transparent" Padding="9,5">
+                <DockPanel>
+                    <Path DockPanel.Dock="Right" Margin="12,0,1,0" VerticalAlignment="Center" StrokeThickness="1.4"
+                          Data="M1,1 L5,5 L1,9" Stroke="{DynamicResource SubtleBrush}"/>
+                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectedBgBrush}"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="MorphemeGuideHeading" TargetType="Separator">
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Separator">
+            <ContentPresenter Margin="9,6,9,2" Content="{TemplateBinding Tag}"/>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="PillButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="{DynamicResource PillBgBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource PillBorderBrush}"/>

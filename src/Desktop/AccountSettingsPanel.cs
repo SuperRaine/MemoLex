@@ -18,10 +18,11 @@ internal static class AccountSettingsPanel
         var actions=new WrapPanel();topCard.Children.Add(actions);
         Button Add(string text){var b=new Button {Content=text,Padding=new Thickness(11,6,11,6),FontSize=12,Margin=new Thickness(0,0,8,10)};actions.Children.Add(b);return b;}
         var relogin=Add("重新登录");var logout=Add("退出登录");var remove=Add("移除账号");
+        var forget=Add("忘记密码");
         var nameRow=new DockPanel {Margin=new Thickness(0,2,0,6)};var rename=new Button {Content="保存账号名称",Margin=new Thickness(10,0,0,0),Height=36,VerticalAlignment=VerticalAlignment.Center};DockPanel.SetDock(rename,Dock.Right);nameRow.Children.Add(rename);
         var name=new TextBox {MaxLength=80,Padding=new Thickness(10,6,10,6),Height=36,VerticalAlignment=VerticalAlignment.Center,ToolTip="给账号起一个方便区分的名称"};nameRow.Children.Add(name);topCard.Children.Add(nameRow);
         var status=InputDialog.Text("", status: true);status.Margin=new Thickness(0,6,0,2);topCard.Children.Add(status);
-        var safeNote=InputDialog.Text("登录信息加密保存在本机，过期后请重新登录。");safeNote.FontSize=11.5;topCard.Children.Add(safeNote);
+        var safeNote=InputDialog.Text("使用密码登录时，可勾选在本机记住账密。登录过期后会自动重登。");safeNote.FontSize=11.5;topCard.Children.Add(safeNote);
         panel.Children.Add(new Border
         {
             Child=topCard,Padding=new Thickness(16,14,16,14),Margin=new Thickness(0,0,0,12),
@@ -41,13 +42,14 @@ internal static class AccountSettingsPanel
         {
             var selected=Selected();login.IsEnabled=!busy;accounts.IsEnabled=!busy;
             relogin.IsEnabled=!busy&&selected!=null;
-            logout.IsEnabled=!busy&&store.HasToken;remove.IsEnabled=!busy&&selected!=null;rename.IsEnabled=!busy&&selected!=null;import.IsEnabled=!busy;
+            forget.IsEnabled=!busy&&selected?.PasswordId!=null;
+            logout.IsEnabled=!busy&&(store.HasToken||store.HasExpiredSession);remove.IsEnabled=!busy&&selected!=null;rename.IsEnabled=!busy&&selected!=null;import.IsEnabled=!busy;
         }
         void Refresh(bool force=false)
         {
             try
             {
-                var saved=store.GetAccounts();var key=string.Join(";",saved.Select(a=>$"{a.Id}:{a.Name}:{a.Active}:{a.NeedsLogin}"));
+                var saved=store.GetAccounts();var key=string.Join(";",saved.Select(a=>$"{a.Id}:{a.Name}:{a.Active}:{a.NeedsLogin}:{a.PasswordId}"));
                 var active=saved.FirstOrDefault(a=>a.Active);
                 if(force||state!=key)
                 {
@@ -56,7 +58,7 @@ internal static class AccountSettingsPanel
                     {
                         accounts.ItemsSource=saved;
                         // Leave a signed-out account available to choose, even when it is the only one.
-                        accounts.SelectedItem=active??saved.FirstOrDefault(a=>a.Id==prior&&a.NeedsLogin);
+                        accounts.SelectedItem=active??saved.FirstOrDefault(a=>a.Id==prior&&a.NeedsLogin)??store.ExpiredAccount;
                     }
                     finally{refreshing=false;}
                 }
@@ -82,8 +84,13 @@ internal static class AccountSettingsPanel
             if(busy)return;busy=true;Enable();
             try
             {
+                if(owner.Owner is MainWindow main)main.BeginManualAccountLogin();
                 var dialog=new OfficialLoginWindow(owner,store,target);
-                if(dialog.ShowDialog()==true){Refresh(true);await changed();status.Text="登录成功，已记住此账号。";}
+                if(dialog.ShowDialog()==true)
+                {
+                    Refresh(true);await changed();
+                    status.Text=dialog.Result?.PasswordId!=null?"登录成功，已为此账号开启自动重登。":"登录成功。";
+                }
             }
             catch{status.Text="登录未完成，请稍后重试。";}
             finally{busy=false;Refresh(true);}
@@ -91,6 +98,7 @@ internal static class AccountSettingsPanel
         login.Click+=async(_,_)=>await Login(null);
         relogin.Click+=async(_,_)=>await Login(Selected());
         logout.Click+=async(_,_)=>await Change(store.LogoutActive);
+        forget.Click+=async(_,_)=>{if(Selected() is {} account)await Change(()=>store.ForgetPassword(account.Id));};
         rename.Click+=async(_,_)=>{if(Selected() is {} account)await Change(()=>store.RenameAccount(account.Id,name.Text));};
         remove.Click+=async(_,_)=>
         {

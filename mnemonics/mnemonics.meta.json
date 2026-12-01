@@ -1,17 +1,17 @@
 {
-  "words": 10614,
-  "target_words": 10613,
-  "covered_target_words": 10613,
+  "words": 15206,
+  "target_words": 15204,
+  "covered_target_words": 15204,
   "legacy_family_lists_rewritten": 2773,
   "legacy_family_categories_remaining": 0,
-  "individually_rewritten_to_new_standard": 10613,
+  "individually_rewritten_to_new_standard": 10649,
   "pending_rewrite_words": 0,
-  "mnemonic_revision": "1.3.1",
+  "mnemonic_revision": "1.6.5",
   "other_notes_pending_new_standard_review": 0,
-  "reviewed_target_words": 10613,
-  "entries_changed_this_release": 3233,
-  "review_method": "Explicit semantic revisions and complete morphological bases with word-specific memory cues. Literal spelling operations checked separately. Automated checks do not certify every linguistic judgement.",
-  "scope": "Generated local notes for the requested vocabulary and public exam lists. Per-entry structural review and explicit semantic revisions are recorded separately from the rewrite count.",
+  "reviewed_target_words": 10965,
+  "entries_changed_this_release": 771,
+  "review_method": "Historical rewrite and reviewed-target counts refer to earlier revisions. For 1.6.3, original cues and WordNet sense-based cues are counted separately. All reference headwords and structured notes are checked for lookup and parsing; linguistic review of the source-derived cues is by sampling.",
+  "scope": "Generated local notes for the requested vocabulary and public exam lists. Per-entry structural review and explicit semantic revisions are recorded separately from the rewrite count. Revision 1.4.0 adds 120 previously uncovered words with morphological breakdowns and usage cues. Revision 1.5.0 adds 47 entries and revises 29 existing entries with structured breakdowns. Revision 1.6.0 repairs plain-text morphology notes and expands publishing and journalism vocabulary. Revision 1.6.1 aligns the emphasis and synthesis families across British and American spellings. Revision 1.6.2 removes cross-sense examples and adds 20 structured notes on escape and related terms in -ist and -ism. Revision 1.6.3 fills remaining entries on the ECDICT IELTS list and the TEM-8 starred reference list, including attested inflections, phrases, names and spelling variants. Revision 1.6.4 adds 16 structured notes for pioneering, exploration and innovation. It also separates the en-/em- senses of motion, position and causation, revises 12 entries and adds 6 words illustrating motion into a place or state. Revision 1.6.5 adds 515 words from the ECDICT zk, gk, cet4, cet6 and ky tags that had no note, with compound, derivation, root and etymology cues checked for lookup and parsing.",
   "aliases": [
     {
       "source": "cliché",
@@ -24,24 +24,56 @@
     {
       "source": "résumé",
       "alias": "resume"
+    },
+    {
+      "source": "première",
+      "alias": "premiere"
     }
   ],
   "personal_profiles_included": false,
   "cloud_content_included": false,
   "license": "CC-BY-SA-3.0",
-  "sha256": "11df0d6892a54ea56147ccc51e5a2687cdeb1de2829bc8e45412bb5f0b31c643",
+  "sha256": "e3369444fdab845461dc23ba3e4849786a6a0a7a3f453524591f85f264f84267",
   "sources_file": "mnemonics.sources.json",
   "category_revision": "1.5.1",
   "category_counts": {
-    "语法": 47,
-    "联想": 2235,
-    "派生": 3411,
-    "词根词缀": 3578,
-    "谐音": 548,
-    "词源": 277,
-    "合成": 475,
-    "扩展": 37,
-    "固定搭配": 6,
-    "辨析": 2
+    "语法": 82,
+    "固定搭配": 347,
+    "联想": 4629,
+    "近反义词": 581,
+    "派生": 4035,
+    "词根词缀": 3895,
+    "谐音": 564,
+    "词源": 324,
+    "合成": 704,
+    "扩展": 47,
+    "辨析": 6
+  },
+  "exam_reference_coverage": {
+    "revision": "1.6.3",
+    "ielts": {
+      "words": 5040,
+      "selector": "ECDICT tag contains the whole token ielts",
+      "source": "https://github.com/skywind3000/ECDICT"
+    },
+    "tem8": {
+      "words": 4053,
+      "source": "https://github.com/mahavivo/english-wordlists/blob/395cebd583d97be61b065d281d16dc49c7e4a8b0/英语专业星标八级词汇.txt",
+      "blob": "3658748f3706181a00838be0d5e501c971e77775",
+      "normalization": "Split listed spelling variants, merge numbered homographs, match headwords to searchable dictionary forms."
+    },
+    "union": 8415,
+    "covered": 8415,
+    "new_target_words": 3716,
+    "new_search_aliases": {
+      "premiere": "première"
+    },
+    "original_cues": 1470,
+    "wordnet_sense_cues": 2246,
+    "new_interactive_target_words": 457,
+    "lists_sha256": {
+      "ielts": "5f9eb1660389c162309efc9b4ab9aed34f56d5c2650b68b915197c87ddd3d6b5",
+      "tem8": "24657a89f7b84e2f07886015d860514e9f8898864dc461cfb2cb7ddee6301c2b"
+    }
   }
 }

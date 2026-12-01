@@ -317,6 +317,9 @@ private struct ShortcutRecorder: NSViewRepresentable {
             guard profile.deletingLastPathComponent().resolvingSymlinksInPath() == support, profile.lastPathComponent == "MemoLex", !symbolic else { throw CoreFailure(code: "uninstall", message: "用户资料目录异常，已停止卸载。") }
             guard FileManager.default.isWritableFile(atPath: bundle.deletingLastPathComponent().path) else { throw CoreFailure(code: "uninstall", message: "无法移除当前位置的软件，请先将 App 移到应用程序文件夹，或手动移到废纸篓。") }
             try LoginService.apply(false)
+            if !keepData {
+                for account in model.accounts where account.passwordID != nil { try model.forgetPassword(account.id) }
+            }
             await model.core.shutDown()
             try FileManager.default.trashItem(at: bundle, resultingItemURL: nil)
             if !keepData {

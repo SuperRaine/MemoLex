@@ -27,8 +27,16 @@ if($DeepLKeyFile) {
 }
 & $DotnetCommand publish (Join-Path $repo 'src/MemoLex.csproj') -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=8.0.34 -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $runtime @translationArguments
 if($LASTEXITCODE -ne 0){throw 'Application build failed'}
-$targetData=Join-Path $runtime 'data';New-Item -ItemType Directory -Path $targetData -Force | Out-Null
-Copy-Item -Path (Join-Path $data '*') -Destination $targetData -Recurse -Force
+$targetData=Join-Path $runtime 'data'
+$stagedData=Join-Path ([IO.Path]::GetTempPath()) ('MemoLex-dictionary-'+[guid]::NewGuid().ToString('N'))
+try {
+    & $DotnetCommand run --project (Join-Path $repo 'tools/MergeDictionary') -c Release -- --supplement $data (Join-Path $repo 'tools/MergeDictionary/senses.tsv') $stagedData
+    if($LASTEXITCODE -ne 0){throw 'Offline dictionary preparation failed'}
+    New-Item -ItemType Directory -Path $targetData -Force | Out-Null
+    Copy-Item -Path (Join-Path $stagedData '*') -Destination $targetData -Recurse -Force
+} finally {
+    if(Test-Path -LiteralPath $stagedData){Remove-Item -LiteralPath $stagedData -Recurse -Force}
+}
 if(-not $WebViewDirectory){$WebViewDirectory=Join-Path $repo 'webview2'}
 if($IncludeBrowserRuntime -and (Test-Path -LiteralPath (Join-Path $WebViewDirectory 'msedgewebview2.exe'))){
     $webviewTarget=Join-Path $runtime 'webview2';New-Item -ItemType Directory -Path $webviewTarget -Force | Out-Null

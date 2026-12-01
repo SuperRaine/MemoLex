@@ -11,6 +11,7 @@ struct RootAffixGuideView: View {
     @State private var starterOnly = false
     @State private var groupFilter = "ALL"
     @State private var focusEntryID: String? = nil
+    @State private var partRow: J? = nil
     @State private var expandedFamilies: [String: [J]] = [:]
     @State private var loadingFamilies: Set<String> = []
 
@@ -100,11 +101,17 @@ struct RootAffixGuideView: View {
     private func loadGuide() async {
         loading = true
         focusEntryID = model.rootAffixFocusID
+        partRow = model.rootAffixPartEntry
         if let result = try? await model.core.request("mnemonic.guide") {
             lessons = result["lessons"].list
             entries = result["entries"].list
         }
         loading = false
+        if let part = partRow {
+            switchTab(part["entry"]["category"].text == "root" ? 2 : 1)
+            await toggleFamily(for: part["entry"], forceExpand: true)
+            return
+        }
         if let focus = focusEntryID, !focus.isEmpty,
            let matched = entries.first(where: { $0["entry"]["id"].text.caseInsensitiveCompare(focus) == .orderedSame }) {
             let cat = matched["entry"]["category"].text
@@ -133,6 +140,7 @@ struct RootAffixGuideView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
                             Text(lesson["stepTag"].text)
+                                .fixedSize()
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(Palette.deep)
                                 .padding(.horizontal, 8).padding(.vertical, 2.5)
@@ -283,6 +291,10 @@ struct RootAffixGuideView: View {
                 $0["word"].text.lowercased().contains(q) || $0["meaning"].text.lowercased().contains(q)
             })
         }
+        if let part = partRow, part["entry"]["id"].text == focusEntryID,
+           (part["entry"]["category"].text == "root") == (mode == "root") {
+            return [part] + list
+        }
         guard let focus = focusEntryID, !focus.isEmpty else { return list }
         return list.sorted { a, b in
             let aHit = a["entry"]["id"].text.caseInsensitiveCompare(focus) == .orderedSame
@@ -300,17 +312,22 @@ struct RootAffixGuideView: View {
         let meaning = entry["meaning"].text
         let tip = entry["beginnerTip"].text
         let isStarter = entry["isStarter"].flag
+        // 内置词族 lists every sense of the form; 练这组 practises the entry's own sense.
         let familyCount = row["familyCount"].integer
+        let practiceCount = row["practiceCount"].integer
+        let practiceMeaning = row["practiceMeaning"].text.isEmpty ? meaning : row["practiceMeaning"].text
         let highlighted = focusEntryID?.caseInsensitiveCompare(id) == .orderedSame
         let rc = MorphemeRolePalette.colors(for: role)
         let expandedMembers = expandedFamilies[id]
 
         return VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .center, spacing: 7) {
+            MorphemeFlowLayout(spacing: 7, lineSpacing: 5, expandLast: false) {
                 Text(form)
+                    .fixedSize()
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(Palette.deep)
                 Text(role)
+                    .fixedSize()
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(rc.fg)
                     .padding(.horizontal, 6).padding(.vertical, 2)
@@ -318,13 +335,13 @@ struct RootAffixGuideView: View {
                     .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(rc.border, lineWidth: 0.7))
                 if isStarter {
                     Text("零基础必学")
+                        .fixedSize()
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Color(red: 0.05, green: 0.49, blue: 0.33))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.14), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.35), lineWidth: 0.7))
                 }
-                Spacer()
                 if familyCount > 0 {
                     Button(loadingFamilies.contains(id) ? "加载中…" : (expandedMembers != nil ? "收起词族" : "内置词族 (\(familyCount))")) {
                         Task { await toggleFamily(for: entry, forceExpand: false) }
@@ -332,10 +349,10 @@ struct RootAffixGuideView: View {
                     .buttonStyle(PillButtonStyle())
                     .disabled(loadingFamilies.contains(id))
                 }
-                if familyCount >= 2 {
+                if practiceCount >= 2 {
                     Button("练这组") {
                         model.sheet = nil
-                        model.openMorphemePractice(form: primaryKey, meaning: meaning, currentWord: model.word)
+                        model.openMorphemePractice(form: primaryKey, meaning: practiceMeaning, currentWord: model.word)
                     }
                     .buttonStyle(MemoButtonStyle(accent: true, compact: true))
                 }
@@ -374,9 +391,12 @@ struct RootAffixGuideView: View {
             }
 
             if let members = expandedMembers, !members.isEmpty {
+                // The example cards above are already part of the family: list only the rest.
+                let shown = Set(entry["examples"].list.map { $0["word"].text.lowercased() })
+                let rest = members.filter { !shown.contains($0["word"].text.lowercased()) }
                 Divider().overlay(Palette.border.opacity(0.75))
                 MorphemeFlowLayout(spacing: 6, lineSpacing: 6, expandLast: false) {
-                    ForEach(Array(members.enumerated()), id: \.offset) { _, m in
+                    ForEach(Array(rest.enumerated()), id: \.offset) { _, m in
                         let targetWord = m["word"].text
                         let mMeaning = m["meaning"].text
                         Button {
@@ -385,7 +405,7 @@ struct RootAffixGuideView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 1.5) {
                                 Text(targetWord).font(.system(size: 12.5, weight: .bold)).foregroundStyle(Palette.deep)
-                                Text(mMeaning).font(.system(size: 10.5)).foregroundStyle(Palette.muted).lineLimit(1)
+                                Text(mMeaning).font(.system(size: 10.5)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
                             }
                             .frame(maxWidth: 160, alignment: .leading)
                             .padding(.horizontal, 8).padding(.vertical, 5)
@@ -411,10 +431,10 @@ struct RootAffixGuideView: View {
             return
         }
         loadingFamilies.insert(id)
-        let list = await model.lookupMorphemeFamily(form: entry["primaryKey"].text, meaning: entry["meaning"].text, excludeWord: "")
+        let list = await model.lookupMorphemeFamily(form: entry["primaryKey"].text, meaning: "", excludeWord: "")
         loadingFamilies.remove(id)
         if !list.isEmpty {
-            expandedFamilies[id] = Array(list.prefix(14))
+            expandedFamilies[id] = list
         }
     }
 
@@ -479,6 +499,7 @@ struct RootAffixGuideView: View {
                                     .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.accent.opacity(0.35), lineWidth: 1))
                                 let rc = MorphemeRolePalette.colors(for: q["badgeRole"].text)
                                 Text(q["badgeRole"].text)
+                                    .fixedSize()
                                     .font(.system(size: 10.5, weight: .semibold))
                                     .foregroundStyle(rc.fg)
                                     .padding(.horizontal, 7).padding(.vertical, 3)

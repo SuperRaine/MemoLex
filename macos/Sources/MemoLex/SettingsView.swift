@@ -304,7 +304,7 @@ private struct AccountSettings: View {
                         Text(model.accountStatus).font(.system(size: 12)).foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    Button("登录或添加账号") { model.loginTarget = nil; model.showLogin = true }.buttonStyle(MemoButtonStyle(accent: true))
+                    Button("登录或添加账号") { model.openLogin(for: nil) }.buttonStyle(MemoButtonStyle(accent: true))
                 }
             }
             SettingsCard(title: "切换与管理") {
@@ -321,12 +321,15 @@ private struct AccountSettings: View {
                     name = model.accounts.first { $0.id == id }?.displayName ?? ""
                 }
                 HStack(spacing: 8) {
-                    Button("重新登录") { model.loginTarget = model.accounts.first { $0.id == selected }; model.showLogin = true }.disabled(selected.isEmpty)
-                    Button("退出登录") { Task { await model.logout() } }.disabled(!model.loggedIn)
+                    Button("重新登录") { model.openLogin(for: model.accounts.first { $0.id == selected }) }.disabled(selected.isEmpty)
+                    Button("退出登录") { Task { await model.logout() } }.disabled(model.activeAccount == nil)
+                    Button("忘记密码") {
+                        do { try model.forgetPassword(selected) } catch { model.fail(error) }
+                    }.disabled(model.accounts.first(where: { $0.id == selected })?.passwordID == nil)
                     Button("移除账号") { model.notice = .init(title: "移除账号？", message: "只移除本机登录信息，助记与查词历史会保留。", confirm: "移除", destructive: true, action: { Task { await model.removeAccount(selected); selected = "" } }) }.disabled(selected.isEmpty)
                 }.buttonStyle(MemoButtonStyle(compact: true))
                 HStack { TextField("账号名称", text: $name).inputFrame(); Button("保存账号名称") { model.renameAccount(selected, name) }.buttonStyle(MemoButtonStyle()).disabled(selected.isEmpty) }
-                Text("登录凭证保存在这台 Mac，过期后请重新登录。").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Text("使用密码登录时，可勾选在这台 Mac 的钥匙串记住账密。登录过期后会自动重登。").font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
             SettingsCard(title: "手动导入授权") {
                 DisclosureGroup("导入已有的 API 授权") {

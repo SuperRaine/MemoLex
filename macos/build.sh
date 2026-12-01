@@ -42,9 +42,11 @@ for ARCH in arm64 x64; do
   cp "$WORK/core-$ARCH/MemoLex.Core" "$APP/Contents/Resources/Core-$ARCH/"
   codesign --force --sign - --identifier "com.superraine.MemoLex.Core.$ARCH" --entitlements "$ROOT/macos/Core.entitlements" "$APP/Contents/Resources/Core-$ARCH/MemoLex.Core"
 done
-ditto "$DATA_ROOT/data" "$APP/Contents/Resources/data"
+dotnet run --project "$ROOT/tools/MergeDictionary" -c Release -- --supplement "$DATA_ROOT/data" "$ROOT/tools/MergeDictionary/senses.tsv" "$APP/Contents/Resources/data"
+cp "$ROOT/mnemonics/"{mnemonics.json,mnemonics.meta.json,mnemonics.revisions.json,mnemonics.sources.json,Mnemonics-CC-BY-SA-3.0.txt,README-Mnemonics.txt} "$APP/Contents/Resources/data/"
 ditto "$DATA_ROOT/ThirdParty" "$APP/Contents/Resources/ThirdParty"
 cp "$ROOT/src/Assets/owl-logo.png" "$ROOT/src/Assets/sponsor-wechat.jpg" "$ROOT/src/Assets/sponsor-alipay.jpg" "$APP/Contents/Resources/"
+cp "$ROOT/src/Assets/official-password-form.js" "$APP/Contents/Resources/"
 cp "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE.txt"
 cp "$ROOT/macos/使用说明.md" "$APP/Contents/Resources/使用说明.md"
 ICONSET="$WORK/MemoLex.iconset"

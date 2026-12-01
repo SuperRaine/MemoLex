@@ -1,6 +1,7 @@
 namespace MemoLex.Core;
 
 public sealed record RootAffixExample(string Word, string Formula, string Meaning);
+public sealed record RootAffixSense(string EntryId, string Meaning);
 
 public sealed record RootAffixLesson(
     string Id,
@@ -322,13 +323,38 @@ public static class RootAffixGuide
                 new("cooperate", "co-（共同）＋ operate（操作）", "合作")
             ]),
         new("pre-en", "prefix", "共同与数量", "en- / em-", "en-", ["en-", "em-"], "动词前缀",
-            "使成为、使具有、置于……之中",
+            "使成为、使具有",
             "少数会改变词性的前缀！把名词或形容词变成动词（在 b/p 前变 em-）：rich → enrich 使丰富，power → empower 赋能。",
             true,
             [
                 new("encourage", "en-（给予、使有）＋ courage（勇气）", "鼓励"),
                 new("enable", "en-（使）＋ able（能够）", "使能够"),
-                new("employ", "em-（引入）＋ ploy（使用）", "雇佣；使用")
+                new("empower", "em-（使具有）＋ power（权力）", "授权；赋能")
+            ]),
+        new("pre-en-in", "prefix", "位置与方向", "en- / em-", "em-", ["en-", "em-"], "前缀",
+            "向内、投入",
+            "表示把某物放入、把人带入某个范围或状态。embed 是把东西嵌入，employ 可联想把人力投入工作。",
+            false,
+            [
+                new("employ", "em-（向内、投入）＋ ploy（折、使用）", "雇用；使用"),
+                new("embed", "em-（进入）＋ bed（安放处）", "嵌入"),
+                new("entangle", "en-（使陷入）＋ tangle（乱团）", "使缠住；使陷入困境")
+            ]),
+        new("pre-en-within", "prefix", "位置与方向", "en- / em-", "em-", ["en-", "em-"], "前缀",
+            "在内、在……中",
+            "表示事物所处的位置或状态。希腊语 en 在 emphasis 中保留了这层意思，可以想成让重点在话中显出来。",
+            false,
+            [
+                new("emphasis", "em-（在内）＋ phas（显现）＋ -is", "强调；重点"),
+                new("energy", "en-（在内）＋ erg（工作）＋ -y", "能量；精力")
+            ]),
+        new("pre-syn", "prefix", "共同与数量", "syn- / sym-", "syn-", ["syn-", "sym-"], "前缀",
+            "一起、共同",
+            "synthesis 把不同部分放在一起；symphony 让不同乐器一起发声。在 p、b 等音前，syn- 常写成 sym-。",
+            false,
+            [
+                new("synthesis", "syn-（一起）＋ thes（放置）＋ -is", "综合；合成"),
+                new("symphony", "sym-（一起）＋ -phony（声音）", "交响曲")
             ]),
         new("pre-auto", "prefix", "共同与数量", "auto-", "auto-", ["auto-"], "前缀",
             "自己、自动",
@@ -367,6 +393,15 @@ public static class RootAffixGuide
                 new("development", "develop（发展）＋ -ment", "n. 发展；开发"),
                 new("agreement", "agree（同意）＋ -ment", "n. 协议；同意"),
                 new("achievement", "achieve（实现）＋ -ment", "n. 成就")
+            ]),
+        new("suf-ing", "suffix", "名词或形容词后缀", "-ing", "-ing", ["-ing"], "后缀",
+            "活动、过程或事物；具有……特点的；令人……的；正在进行的；构成介词",
+            "先看 -ing 在句中的作用：is working 表示正在工作，swimming 可指游泳这项活动，a pioneering study 则是开创性的研究。",
+            true,
+            [
+                new("working", "work（工作）＋ -ing", "正在工作"),
+                new("swimming", "swim（游泳）＋ -ing", "游泳这项活动"),
+                new("pioneering", "pioneer（开拓）＋ -ing", "开创性的")
             ]),
         new("suf-ness", "suffix", "名词后缀", "-ness", "-ness", ["-ness"], "名词后缀",
             "性质、状态",
@@ -536,12 +571,12 @@ public static class RootAffixGuide
         // ==================== 后缀：动词与副词后缀 ====================
         new("suf-ize", "suffix", "动词后缀", "-ize / -ise", "-ize", ["-ize", "-ise"], "动词后缀",
             "使成为、……化",
-            "美式常写 -ize，英式常写 -ise，译成中文几乎都是「使……化」：modernize 现代化，realize 实现/意识到。",
+            "接上 -ize，civil（文明的）变成 civilize（使文明）。有些词要按动作来记，如 emphasize 是突出重点。许多词也有 -ise 的英式拼法。",
             true,
             [
                 new("modernize", "modern（现代）＋ -ize（使……化）", "v. 使现代化"),
                 new("realize", "real（真实）＋ -ize", "v. 实现；意识到"),
-                new("organize", "organ（组织）＋ -ize", "v. 组织；整理")
+                new("emphasize", "emphasis 去 -is ＋ -ize", "v. 强调；着重指出")
             ]),
         new("suf-ify", "suffix", "动词后缀", "-ify / -fy", "-ify", ["-ify", "-fy"], "动词后缀",
             "使变成、……化",
@@ -610,14 +645,14 @@ public static class RootAffixGuide
                 new("supervise", "super-（从上）＋ vis（看）＋ -e", "监督"),
                 new("provide", "pro-（提前）＋ vid（看）＋ -e", "提供；准备")
             ]),
-        new("root-spect", "root", "高频核心词根", "spect / spic", "spect", ["spect", "spic"], "词根",
+        new("root-spect", "root", "高频核心词根", "spect / spic / pect / pic", "spect", ["spect", "spic", "pect", "pic"], "词根",
             "看、观察",
             "和 vis 一样表「看」，侧重「注视、审视」：往里看 inspect 检查，回头看 respect 尊重，往外看 expect 期待。",
             true,
             [
                 new("inspect", "in-（向内）＋ spect（看）", "检查；视察"),
                 new("respect", "re-（再/回头）＋ spect（看）", "尊重"),
-                new("expect", "ex-（向外）＋ (s)pect（看）", "期待；预料"),
+                new("expect", "ex-（向外）＋ pect（看，是 spect 的变体）", "期待；预料"),
                 new("aspect", "a-（朝向）＋ spect（看）", "方面；外貌")
             ]),
         new("root-dict", "root", "高频核心词根", "dict / dic", "dict", ["dict", "dic"], "词根",
@@ -629,14 +664,15 @@ public static class RootAffixGuide
                 new("contradict", "contra-（相反）＋ dict（说）", "反驳；矛盾"),
                 new("indicate", "in-（指向）＋ dic（说）＋ -ate", "表明；指出")
             ]),
-        new("root-act", "root", "高频核心词根", "act / ag", "act", ["act", "ag"], "词根",
+        new("root-act", "root", "高频核心词根", "act / ag / agit", "act", ["act", "ag", "agit"], "词根",
             "做、行动、驱动",
             "act 本身就是独立词（行动、表演），衍生出超大家族：active 活跃、react 反应、interact 互动、agent 代理人。",
             true,
             [
                 new("action", "act（行动）＋ -ion", "行动；动作"),
                 new("react", "re-（回、反）＋ act（行动）", "反应"),
-                new("interact", "inter-（相互）＋ act（行动）", "互动")
+                new("interact", "inter-（相互）＋ act（行动）", "互动"),
+                new("agitate", "agit（驱动、摇动）＋ -ate", "搅动；鼓动")
             ]),
         new("root-fact", "root", "高频核心词根", "fact / fect / fic", "fact", ["fact", "fect", "fic", "fac"], "词根",
             "做、制造",
@@ -746,7 +782,7 @@ public static class RootAffixGuide
                 new("educate", "e-（向外）＋ duc（引导）＋ -ate", "教育"),
                 new("conduct", "con-（共同）＋ duct（引导）", "指挥；实施")
             ]),
-        new("root-cept", "root", "高频核心词根", "cap / cept / ceiv", "cept", ["cept", "cap", "ceiv", "cip"], "词根",
+        new("root-cept", "root", "高频核心词根", "cap / cept / ceiv / ceit", "cept", ["cept", "cap", "ceiv", "cip", "ceit"], "词根",
             "拿、取、抓",
             "高频变身词根：accept 拿过来（接受），except 拿到外面（除了），receive 拿回来（收到），concept 拿到一起的想法（概念）。",
             false,
@@ -835,12 +871,12 @@ public static class RootAffixGuide
                 new("subscribe", "sub-（在下面）＋ scrib（写/签名）＋ -e", "订阅；赞成"),
                 new("prescribe", "pre-（提前）＋ scrib（写）＋ -e", "开处方；规定")
             ]),
-        new("root-log", "root", "高频核心词根", "log / loqu", "log", ["log", "loqu"], "词根",
+        new("root-log", "root", "高频核心词根", "log / logue", "log", ["log", "logue"], "词根",
             "说、言语、道理",
             "两人对说 dialogue（对话），说抱歉的话 apology（道歉），合乎道理 logic（逻辑），列清单目录 catalog。",
             false,
             [
-                new("dialogue", "dia-（两人间）＋ log（说）＋ -ue", "对话"),
+                new("dialogue", "dia-（相互）＋ logue（说、话语）", "对话"),
                 new("apology", "apo-（离开）＋ log（说）＋ -y", "道歉"),
                 new("logic", "log（道理）＋ -ic", "逻辑")
             ]),
@@ -985,7 +1021,7 @@ public static class RootAffixGuide
                 new("vital", "vit（生命）＋ -al", "至关重要的"),
                 new("biology", "bio（生命）＋ -logy（学科）", "生物学")
             ]),
-        new("root-tele", "root", "高频核心词根", "tele / geo / micro", "tele", ["tele", "geo", "micro"], "词根",
+        new("root-tele", "root", "高频核心词根", "tele / geo / micro", "tele", ["tele", "geo", "micro", "tele-", "geo-", "micro-"], "词根",
             "远（tele）/ 地球（geo）/ 微小（micro）",
             "三个最容易在科技和日常词里秒认的希腊词根：tele- 远（telephone 电话、television 电视）、geo- 地球（geography 地理）、micro- 微小（microwave 微波）。",
             false,
@@ -993,6 +1029,349 @@ public static class RootAffixGuide
                 new("telephone", "tele（远）＋ phone（声音）", "电话"),
                 new("geography", "geo（地球）＋ graphy（写画）", "地理"),
                 new("microwave", "micro（微）＋ wave（波）", "微波；微波炉")
+            ]),
+        new("pre-circum", "prefix", "方向与时间", "circum-", "circum-", ["circum-"], "前缀",
+            "在四周；环绕",
+            "先想画一个圈。circumference 量绕一圈的长度，circumspect 是做决定前先看一圈。",
+            true,
+            [
+                new("circumference", "circum-（环绕）＋ fer（带）＋ -ence", "周长"),
+                new("circumspect", "circum-（四周）＋ spect（看）", "谨慎周详的"),
+                new("circumscribe", "circum-（环绕）＋ scrib（写、划）＋ -e", "限制；作外接图形")
+            ]),
+        new("pre-retro", "prefix", "方向与时间", "retro-", "retro-", ["retro-"], "前缀",
+            "向后；回到过去",
+            "和 re- 的「再次」区分。retro- 常指方向向后或时间回到过去，例如法律向过去生效。",
+            false,
+            [
+                new("retroactive", "retro-（向过去）＋ active（起作用的）", "有追溯效力的"),
+                new("retrograde", "retro-（向后）＋ grad（走）＋ -e", "逆行的"),
+                new("retrospective", "retro-（向后）＋ spect（看）＋ -ive", "回顾性的")
+            ]),
+        new("pre-intro", "prefix", "方向与时间", "intro-", "intro-", ["intro-"], "前缀",
+            "向内；进入",
+            "记 introduce 这个熟词。introduce 是引进，introvert 是把注意力转向内在。",
+            true,
+            [
+                new("introduce", "intro-（向内）＋ duc（引导）＋ -e", "介绍；引进"),
+                new("introvert", "intro-（向内）＋ vert（转）", "内向的人"),
+                new("introspect", "intro-（向内）＋ spect（看）", "自省")
+            ]),
+        new("pre-contra", "prefix", "否定与反向", "contra- / counter-", "contra-", ["contra-", "counter-"], "前缀",
+            "相反；对抗",
+            "contradict 是说出反对意见，counterattack 是针对攻击再发起反击。",
+            true,
+            [
+                new("contradict", "contra-（相反）＋ dict（说）", "反驳；与……矛盾"),
+                new("counterattack", "counter-（反击）＋ attack（攻击）", "反击"),
+                new("counterproductive", "counter-（相反）＋ productive（富有成效的）", "适得其反的")
+            ]),
+        new("pre-hypo", "prefix", "程度与数量", "hypo-", "hypo-", ["hypo-"], "前缀",
+            "低于；不足",
+            "医学词里常表低于正常范围。hypothermia 是体温过低，和同表温度的 hyperthermia 方向相反。",
+            false,
+            [
+                new("hypothermia", "hypo-（偏低）＋ therm（热）＋ -ia", "低体温症"),
+                new("hypoglycemia", "hypo-（偏低）＋ glyc（糖）＋ -emia（血液状态）", "低血糖")
+            ]),
+        new("pre-hyper", "prefix", "程度与数量", "hyper-", "hyper-", ["hyper-"], "前缀",
+            "超过正常；过度",
+            "把 hyper- 和 hypo- 成对记。hyperactive 是过度活跃，hypertension 是血压持续偏高。",
+            false,
+            [
+                new("hyperactive", "hyper-（过度）＋ active（活跃的）", "过度活跃的"),
+                new("hypertension", "hyper-（过高）＋ tension（压力）", "高血压"),
+                new("hyperthermia", "hyper-（过高）＋ therm（热）＋ -ia", "体温过高")
+            ]),
+        new("suf-ee", "suffix", "名词后缀", "-ee", "-ee", ["-ee"], "名词后缀",
+            "接受某动作或处于某状态的人",
+            "用 employer / employee 对照记。-er 常是发出动作的一方，-ee 常是接收的一方。escapee 等也可以是动作的发出者。",
+            true,
+            [
+                new("employee", "employ（雇用）＋ -ee（受雇者）", "雇员"),
+                new("trainee", "train（训练）＋ -ee（受训者）", "受训者；实习生"),
+                new("interviewee", "interview（面试）＋ -ee（受访者）", "受访者；应试者")
+            ]),
+        new("suf-ery", "suffix", "名词后缀", "-ery / -ry", "-ery", ["-ery", "-ry"], "名词后缀",
+            "行为、活动、场所或事物的集合",
+            "看词干判断用途。bake 变成 bakery（做烘焙的地方），trick 变成 trickery（耍花招的行为）。",
+            true,
+            [
+                new("bakery", "bak(e)（烘焙）＋ -ery（场所）", "面包店"),
+                new("trickery", "trick（耍花招）＋ -ery（行为）", "欺骗；诡计"),
+                new("savagery", "savage（野蛮的）＋ -ry（行为）", "野蛮；残暴")
+            ]),
+        new("suf-ure", "suffix", "名词后缀", "-ure", "-ure", ["-ure"], "名词后缀",
+            "动作、状态或结果",
+            "常把一个动作变成可以指称的事件或结果。depart 是离开，departure 可以指一次出发。",
+            true,
+            [
+                new("departure", "depart（离开）＋ -ure（动作）", "出发；离开"),
+                new("failure", "fail（失败）＋ -ure（结果）", "失败"),
+                new("closure", "clos(e)（关闭）＋ -ure（结果）", "关闭；结束")
+            ]),
+        new("suf-esque", "suffix", "形容词后缀", "-esque", "-esque", ["-esque"], "形容词后缀",
+            "像……的；具有……风格的",
+            "先看前面的人名或名词，再说这种风格像谁或像什么。picturesque 常形容景物美得像画。",
+            false,
+            [
+                new("picturesque", "pictur(e)（图画）＋ -esque（像……的）", "如画的"),
+                new("Kafkaesque", "Kafka（卡夫卡）＋ -esque（具有……风格）", "卡夫卡式的")
+            ]),
+        new("suf-escent", "suffix", "形容词后缀", "-escent", "-escent", ["-escent"], "形容词后缀",
+            "开始变成某状态；逐渐变化",
+            "看到 -escent，可想象状态正在发展。obsolescent 表示逐渐过时，obsolete 表示已经过时。",
+            false,
+            [
+                new("obsolescent", "obsol-（废用）＋ -escent（逐渐变得）", "逐渐过时的"),
+                new("convalescent", "conval-（恢复健康）＋ -escent（逐渐变得）", "康复中的")
+            ]),
+        new("root-solv", "root", "高频核心词根", "solv / solut", "solv", ["solv", "solut", "solu"], "词根",
+            "解开；溶解",
+            "解开问题就是 solve，把物质在液体里解开就是 dissolve。solut 常见于名词 solution、dissolution。",
+            true,
+            [
+                new("dissolve", "dis-（分开）＋ solv（解开）＋ -e", "溶解；解散"),
+                new("dissolution", "dis-（分开）＋ solut（解开）＋ -ion", "解散；溶解"),
+                new("soluble", "solu（溶解）＋ -ble（可以……的）", "可溶的")
+            ]),
+        new("root-flect", "root", "高频核心词根", "flect / flex", "flect", ["flect", "flex"], "词根",
+            "弯曲；转向",
+            "想象一束光碰到镜面折返。reflect 表示反射，deflect 表示偏离原方向，flex 表示弯曲。",
+            true,
+            [
+                new("reflect", "re-（回）＋ flect（转向）", "反射；反思"),
+                new("deflect", "de-（偏离）＋ flect（转向）", "使偏转"),
+                new("flexible", "flex（弯曲）＋ -ible（可以……的）", "柔韧的；灵活的")
+            ]),
+        new("root-cis", "root", "高频核心词根", "cis / cid / -cide", "cis", ["cis", "cid", "-cide"], "词根",
+            "切开；杀害",
+            "认出 cis 常与切割有关，如 incision。-cide 一般看前半截判断消灭的对象，如 insecticide。",
+            false,
+            [
+                new("incision", "in-（向内）＋ cis（切）＋ -ion", "切口"),
+                new("excise", "ex-（向外）＋ cis（切）＋ -e", "切除"),
+                new("insecticide", "insecti-（昆虫）＋ -cide（杀灭）", "杀虫剂")
+            ]),
+        new("root-cogn", "root", "高频核心词根", "cogn / cognit", "cogn", ["cogn", "cognit"], "词根",
+            "认识；知道",
+            "先把 cogn 和「认出来」连在一起。有 cogn 的 recognize 是认出，cognitive 和人的认知活动有关。",
+            true,
+            [
+                new("recognize", "re-（再次）＋ cogn（认识）＋ -ize", "认出；认可"),
+                new("cognition", "cognit（认识）＋ -ion", "认知"),
+                new("cognitive", "cognit（认识）＋ -ive", "认知的")
+            ]),
+        new("root-phon", "root", "希腊构词成分", "phon / phono- / -phone / -phony", "phon", ["phon", "phono", "phono-", "-phone", "-phony"], "词根",
+            "声音；语音",
+            "从 phone 想到声音。同样发音的词是 homophones，研究音系的是 phonology。",
+            true,
+            [
+                new("homophone", "homo-（相同）＋ -phone（声音）", "同音词"),
+                new("phonology", "phon（语音）＋ -ology（学科）", "音系学"),
+                new("cacophony", "caco-（坏、刺耳）＋ -phony（声音）", "刺耳的混杂声音")
+            ]),
+        new("root-chron", "root", "希腊构词成分", "chron / chrono-", "chron", ["chron", "chrono", "chrono-"], "词根",
+            "时间",
+            "chronology 把事件按时间排好，synchronize 让多个动作对上同一时间。",
+            true,
+            [
+                new("chronology", "chron（时间）＋ -ology（学科）", "年代顺序；年代学"),
+                new("synchronize", "syn-（同一）＋ chron（时间）＋ -ize", "使同步"),
+                new("chronometer", "chrono-（时间）＋ -meter（测量仪器）", "精密计时器")
+            ]),
+        new("root-morph", "root", "希腊构词成分", "morph / morpho-", "morph", ["morph", "morpho", "morpho-"], "词根",
+            "形态；结构",
+            "morph 描述形态。amorphous 的 a- 表示缺少固定形状，metamorphosis 的 meta- 提示形态发生转变。",
+            true,
+            [
+                new("amorphous", "a-（无）＋ morph（形状）＋ -ous", "无定形的"),
+                new("morphology", "morph（形态）＋ -ology（学科）", "形态学"),
+                new("metamorphosis", "meta-（改变）＋ morph（形态）＋ -osis", "蜕变；变态发育")
+            ]),
+        new("root-therm", "root", "希腊构词成分", "therm / thermo-", "therm", ["therm", "thermo", "thermo-"], "词根",
+            "热；温度",
+            "从 thermometer（温度计）记住 therm。thermostat 用来控温，geothermal 说的是地球内部的热。",
+            true,
+            [
+                new("thermometer", "thermo-（温度）＋ -meter（测量仪器）", "温度计"),
+                new("geothermal", "geo-（地球）＋ therm（热）＋ -al", "地热的"),
+                new("thermostat", "thermo-（温度）＋ stat（使保持）", "恒温器；温控器")
+            ]),
+        new("root-onym", "root", "希腊构词成分", "onym", "onym", ["onym", "-onym"], "词根",
+            "名字；名称；词",
+            "pseudonym 是化名，homonym 指发音或拼写相同而意思不同的词。",
+            true,
+            [
+                new("pseudonym", "pseud-（假的）＋ onym（名字）", "笔名；化名"),
+                new("homonym", "hom-（相同）＋ onym（名字、词）", "同形或同音异义词"),
+                new("toponym", "top-（地方）＋ onym（名字）", "地名")
+            ]),
+        new("root-loqu", "root", "高频核心词根", "loqu / locu / locut", "loqu", ["loqu", "locu", "locut"], "词根",
+            "说话；言语",
+            "看到 loqu，先想有人开口说话。loquacious 是说得多，soliloquy 是独自说。",
+            false,
+            [
+                new("loquacious", "loqu（说）＋ -acious（有……倾向的）", "多话的"),
+                new("soliloquy", "soli-（独自）＋ loqu（说）＋ -y", "独白"),
+                new("interlocutor", "inter-（互相）＋ locut（说）＋ -or", "对话者")
+            ]),
+        new("root-tang", "root", "高频核心词根", "tang / tact / tig", "tang", ["tang", "tact", "tig"], "词根",
+            "触碰；接触",
+            "tangible 是摸得到的，tactile 和触觉有关，contiguous 形容边界彼此接触。",
+            false,
+            [
+                new("tangible", "tang（触碰）＋ -ible（可以……的）", "可触摸的；实在的"),
+                new("tactile", "tact（接触）＋ -ile（……的）", "触觉的"),
+                new("contiguous", "con-（一起）＋ tig（接触）＋ -uous", "毗邻的")
+            ]),
+        new("root-volv", "root", "高频核心词根", "volv / volut", "volv", ["volv", "volu", "volut"], "词根",
+            "卷；转动",
+            "用 revolve 的转圈来记。evolve 原有展开的意思，现常表示逐步发展或演化。",
+            false,
+            [
+                new("revolve", "re-（再、回）＋ volv（转）＋ -e", "旋转；绕转"),
+                new("evolve", "e-（向外）＋ volv（卷）＋ -e", "演化；逐步发展"),
+                new("convolution", "con-（一起）＋ volut（卷）＋ -ion", "盘绕；卷积")
+            ]),
+        new("root-metr", "root", "希腊构词成分", "metr / -meter / -metry", "metr", ["metr", "-meter", "-metry"], "词根",
+            "测量",
+            "-meter 常指仪器，-metry 常指测量过程或方法。thermometer 是仪器，photometry 是测光。",
+            true,
+            [
+                new("thermometer", "thermo-（温度）＋ -meter（仪器）", "温度计"),
+                new("perimeter", "peri-（周围）＋ -meter（测量）", "周长；外围"),
+                new("photometry", "photo-（光）＋ -metry（测量）", "光度测量")
+            ]),
+        new("root-lingu", "root", "高频核心词根", "lingu", "lingu", ["lingu"], "词根",
+            "舌；语言",
+            "从 bilingual 想到会两种语言。把 bi- 换成 multi-，就得到 multilingual。",
+            true,
+            [
+                new("bilingual", "bi-（两）＋ lingu（语言）＋ -al", "双语的"),
+                new("multilingual", "multi-（多）＋ lingu（语言）＋ -al", "多语种的"),
+                new("lingual", "lingu（舌、语言）＋ -al", "舌的；语言的")
+            ]),
+        new("pre-meta", "prefix", "位置与方向", "meta-", "meta-", ["meta-"], "前缀",
+            "改变、超越；关于同类对象本身",
+            "metamorphosis 中是形态改变，metadata 中表示描述数据本身的信息。",
+            true,
+            [
+                new("metadata", "meta-（关于数据本身）＋ data（数据）", "元数据"),
+                new("metamorphosis", "meta-（改变）＋ morph（形态）＋ -osis", "蜕变")
+            ]),
+        new("suf-ese", "suffix", "名词后缀", "-ese", "-ese", ["-ese"], "名词或形容词后缀",
+            "某地的人、语言或某领域的行话",
+            "用 Japanese 记语言和所属地，用 journalese 记专业写作里特有的套语。",
+            true,
+            [
+                new("Japanese", "Japan（日本）＋ -ese", "日语；日本的；日本人"),
+                new("journalese", "journal（期刊、新闻业）＋ -ese（行话）", "新闻行话")
+            ]),
+        new("suf-oid", "suffix", "名词或形容词后缀", "-oid", "-oid", ["-oid"], "名词或形容词后缀",
+            "类似……的；呈……形态的物体",
+            "先辨认前面的参照物。humanoid 是像人的，spheroid 是近似球形的物体。",
+            false,
+            [
+                new("humanoid", "human（人）＋ -oid（类似……）", "类人的；类人形物体"),
+                new("spheroid", "spher(e)（球）＋ -oid（类似……）", "球状体")
+            ]),
+        new("root-pagin", "root", "阅读与出版", "pagin", "pagin", ["pagin"], "词根",
+            "页；书的页面",
+            "知道 page 表示页之后，再认书面词干 pagin。paginate 是给页面编排页码或分页。",
+            false,
+            [
+                new("paginate", "pagin（页）＋ -ate", "分页；编页码"),
+                new("pagination", "pagin（页）＋ -ation", "分页；页码编排")
+            ]),
+        new("root-biblio", "root", "阅读与出版", "biblio-", "biblio-", ["biblio", "biblio-"], "词根",
+            "书；书籍",
+            "看到 biblio 先想到书籍。bibliography 记录书目，bibliophile 指爱书的人。",
+            true,
+            [
+                new("bibliography", "biblio-（书）＋ -graphy（记录）", "书目；参考文献"),
+                new("bibliophile", "biblio-（书）＋ -phile（爱好者）", "爱书人"),
+                new("bibliographic", "biblio-（书）＋ graph（记录）＋ -ic", "书目的")
+            ]),
+        new("root-photo", "root", "新闻与媒体", "photo-", "photo-", ["photo", "photo-"], "词根",
+            "光；照片；摄影",
+            "photograph 用光记录图像，photojournalist 用照片报道新闻。先知道「光」，再记摄影语境。",
+            true,
+            [
+                new("photograph", "photo-（光）＋ graph（记录）", "照片；拍照"),
+                new("photojournalist", "photo-（摄影）＋ journal（新闻）＋ -ist", "摄影记者"),
+                new("photometry", "photo-（光）＋ -metry（测量）", "光度测量")
+            ]),
+        new("root-tribut", "root", "阅读与出版", "tribut", "tribut", ["tribut", "tribute"], "词根",
+            "给予；分配；归属",
+            "contribute 是出一份力，attribute 是把事物归给某一来源。新闻报道的 attribution 常指注明来源。",
+            true,
+            [
+                new("contribute", "con-（一起）＋ tribut（给予）＋ -e", "贡献；投稿"),
+                new("attribute", "at-（向）＋ tribut（归给）＋ -e", "归因于；归属于"),
+                new("attribution", "at-（向）＋ tribut（归给）＋ -ion", "归属；来源标注")
+            ]),
+        new("root-semin", "root", "新闻与媒体", "semin", "semin", ["semin"], "词根",
+            "种子；播撒",
+            "把信息想象成种子。disseminate 是向多处散播信息，seminal 常形容为后来的成果播下种子的事物。",
+            false,
+            [
+                new("disseminate", "dis-（四处分开）＋ semin（种子）＋ -ate", "传播；散布"),
+                new("seminal", "semin（种子）＋ -al", "有开创性的；种子的")
+            ]),
+        new("root-typ", "root", "阅读与出版", "typ / typo-", "typ", ["typ", "type", "typo-"], "词根",
+            "印出的形状；字模；类型",
+            "typography 里的 typo- 指印刷字形，常说的 a typo 则是打字错误。type 单用还可指类型。",
+            false,
+            [
+                new("typography", "typo-（字形）＋ -graphy（呈现）", "字体排印"),
+                new("typographic", "typo-（字形）＋ graph（呈现）＋ -ic", "排印的"),
+                new("typify", "typ(e)（类型）＋ -ify（体现）", "是……的典型")
+            ]),
+        new("root-civ", "root", "社会与公民", "civ", "civ", ["civ"], "词根",
+            "公民",
+            "拉丁语 civis 指公民。civic duty 是公民义务，civil law 是民法；civil 形容言行时还指有礼貌的。",
+            true,
+            [
+                new("civic", "civ（公民）＋ -ic（与……有关的）", "公民的；市政的"),
+                new("civil", "civ（公民）＋ -il（……的）", "公民的；民事的；有礼貌的"),
+                new("civilize", "civ ＋ -il ＋ -ize（使成为）", "使文明；使开化")
+            ]),
+        new("suf-il", "suffix", "形容词后缀", "-il / -ile", "-il", ["-il", "-ile"], "形容词后缀",
+            "与……有关的；具有……性质或能力的",
+            "拉丁语形容词词尾 -ilis 在英语中有 -il 和 -ile 两种拼写。civil 中的 -il 把「公民」变成「公民的」，fragile 中的 -ile 表示容易被打破。",
+            false,
+            [
+                new("civil", "civ（公民）＋ -il", "公民的；民事的"),
+                new("fragile", "frag（打破）＋ -ile", "易碎的"),
+                new("mobile", "mob（移动）＋ -ile", "可移动的")
+            ]),
+        new("root-phas", "root", "表达与感知", "phas / phat", "phas", ["phas", "phat"], "词根",
+            "显现、显示",
+            "emphasis 指话里突出的重点。记 emphasize 时可先认出名词 emphasis，把 -is 换成 -ize；在同族的 emphatic 中，词干写作 emphat-。",
+            false,
+            [
+                new("emphasis", "em-（在内）＋ phas（显现）＋ -is", "强调；重点"),
+                new("emphasize", "em- ＋ phas ＋ -ize（使成为）", "强调；着重指出"),
+                new("emphatic", "em- ＋ phat ＋ -ic（……的）", "语气强烈的；明确的")
+            ]),
+        new("root-thes", "root", "高频核心词根", "thes / thet", "thes", ["thes", "thet"], "词根",
+            "放置、提出",
+            "thesis 是摆出来供讨论的论点。synthesis 把几个部分放在一起，synthetic 则形容合成出来的东西。",
+            false,
+            [
+                new("thesis", "thes（提出）＋ -is", "论点；论文"),
+                new("synthesis", "syn-（一起）＋ thes ＋ -is", "综合；合成"),
+                new("synthetic", "syn- ＋ thet（放置）＋ -ic", "合成的；人造的")
+            ]),
+        new("root-medic", "root", "高频核心词根", "medic", "medic", ["medic"], "词根",
+            "治疗；医药",
+            "medic 属于医药词族。medicate 是用药，medical 形容与医学或医疗有关的事物。",
+            true,
+            [
+                new("medical", "medic（医药）＋ -al", "医学的；医疗的"),
+                new("medicate", "medic（治疗）＋ -ate", "给……用药"),
+                new("medication", "medic（医药）＋ -ation", "药物；药物治疗")
             ])
     ];
 
@@ -1021,6 +1400,26 @@ public static class RootAffixGuide
         return Entries.FirstOrDefault(e => e.Id.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>All handbook entries that list this spelling, in handbook order.</summary>
+    public static IReadOnlyList<RootAffixEntry> EntriesForForm(string? form)
+    {
+        if (string.IsNullOrWhiteSpace(form)) return [];
+        return VariantLookup.TryGetValue(MnemonicParts.NormalizeFormKey(form), out var entries) ? entries : [];
+    }
+
+    public static IReadOnlyList<RootAffixSense> QuickSenses(string form, string? contextEntryId = null)
+    {
+        var key = MnemonicParts.NormalizeFormKey(form);
+        if (!VariantLookup.TryGetValue(key, out var entries)) return [];
+        return entries.OrderByDescending(entry => entry.Id == contextEntryId)
+            .Select(entry => new RootAffixSense(entry.Id, entry.Id switch
+            {
+                "pre-multi" => key switch { "uni-" => "一、单一", "bi-" => "二、双", "tri-" => "三", "semi-" => "半", _ => "多" },
+                "root-tele" => key.Trim('-') switch { "geo" => "地球、土地", "micro" => "微小", _ => "远、远距离" },
+                _ => entry.Meaning
+            })).ToArray();
+    }
+
     public static RootAffixEntry? FindByForm(string? form, string? meaning = null, string? role = null)
     {
         if (string.IsNullOrWhiteSpace(form)) return null;
@@ -1033,6 +1432,11 @@ public static class RootAffixGuide
         // Disambiguate polysemous forms such as in-/im- (negation vs inward).
         var roleText = role ?? "";
         var meaningText = meaning ?? "";
+        if (key is "em-" or "en-")
+        {
+            var sense = EnSense(meaningText);
+            return sense == null ? null : matches.First(entry => entry.Id == sense);
+        }
         if (roleText.Contains("否定") || meaningText.Contains('不') || meaningText.Contains('无') || meaningText.Contains('非'))
         {
             var neg = matches.FirstOrDefault(m => m.Role.Contains("否定"));
@@ -1044,6 +1448,15 @@ public static class RootAffixGuide
             if (inward != null) return inward;
         }
         return matches[0];
+    }
+
+    internal static string? EnSense(string meaning)
+    {
+        if (meaning.Contains("使成为") || meaning.Contains("使具有")) return "pre-en";
+        if (meaning.Contains('入') || meaning.Contains("向内")) return "pre-en-in";
+        if (meaning.Contains('内') || meaning.Contains('里') || meaning.StartsWith("在") && meaning.Contains('中'))
+            return "pre-en-within";
+        return string.IsNullOrWhiteSpace(meaning) || meaning.Contains('使') ? "pre-en" : null;
     }
 
     /// <summary>Returns canonical and variant keys for cognate lookup while keeping polysemous forms safe via meaning matching.</summary>

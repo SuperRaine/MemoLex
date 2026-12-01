@@ -1,5 +1,42 @@
 import Darwin
 import Foundation
+import Security
+
+struct RememberedLogin: Codable {
+    let identity: String
+    let password: String
+}
+
+enum PasswordKeychain {
+    private static func item(_ id: UUID) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "com.superraine.MemoLex.remembered-login",
+         kSecAttrAccount as String: id.uuidString,
+         kSecAttrSynchronizable as String: false]
+    }
+    static func add(_ login: RememberedLogin) throws -> UUID {
+        let id = UUID()
+        var query = item(id)
+        query[kSecAttrLabel as String] = "墨墨搜词 · 自动重新登录"
+        query[kSecValueData as String] = try JSONEncoder().encode(login)
+        guard SecItemAdd(query as CFDictionary, nil) == errSecSuccess else { throw CredentialStoreError.save }
+        return id
+    }
+    static func read(_ id: UUID, silently: Bool = false) throws -> RememberedLogin? {
+        var query = item(id)
+        if silently { query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail }
+        query[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data else { throw CredentialStoreError.read }
+        return try JSONDecoder().decode(RememberedLogin.self, from: data)
+    }
+    static func remove(_ id: UUID) throws {
+        let status = SecItemDelete(item(id) as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw CredentialStoreError.remove }
+    }
+}
 
 enum CredentialStoreError: LocalizedError {
     case read, save, remove

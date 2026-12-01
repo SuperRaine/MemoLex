@@ -277,9 +277,9 @@ struct MnemonicView: View {
                                     let role = part["role"].text
                                     let rc = MorphemeRolePalette.colors(for: role)
                                     HStack(spacing: 4) {
-                                        Text(part["form"].text).font(.system(size: 11.5, weight: .bold)).foregroundStyle(Palette.deep)
+                                        Text(part["form"].text).fixedSize().font(.system(size: 11.5, weight: .bold)).foregroundStyle(Palette.deep)
                                         if !role.isEmpty {
-                                            Text(role).font(.system(size: 9, weight: .semibold)).foregroundStyle(rc.fg)
+                                            Text(role).fixedSize().font(.system(size: 9, weight: .semibold)).foregroundStyle(rc.fg)
                                                 .padding(.horizontal, 4).padding(.vertical, 1)
                                                 .background(rc.bg, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                                         }

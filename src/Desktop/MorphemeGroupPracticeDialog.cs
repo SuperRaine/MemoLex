@@ -17,7 +17,7 @@ internal static class MorphemeGroupPracticeDialog
         Action<string>? lookupWord = null,
         MistakeBookStore? mistakeBook = null)
     {
-        var dialog = InputDialog.Shell(owner, $"词根「{group.RootForm}」同组辨析", out _);
+        var dialog = InputDialog.Shell(owner, $"{group.FormKind}「{group.RootForm}」同组辨析", out _);
         dialog.Width = 740;
         dialog.Height = Math.Min(650, SystemParameters.WorkArea.Height - 60);
         dialog.MinWidth = 580;
@@ -58,12 +58,16 @@ internal static class MorphemeGroupPracticeDialog
         var titleStack = new StackPanel();
         var titleText = new TextBlock
         {
-            Text = $"词根 {group.RootForm}（{group.RootMeaning}）· 同根辨析",
+            Text = $"{group.FormKind} {group.RootForm}（{group.RootMeaning}）· 词族辨析",
             FontSize = 19,
             FontWeight = FontWeights.Bold
         };
         titleText.SetResourceReference(TextBlock.ForegroundProperty, "InkStrongBrush");
-        var subtitleText = InputDialog.Text($"共 {group.Members.Count} 个同源词并排对比，优先挑选你查过或收藏过的词。");
+        var subtitleText = InputDialog.Text(group.Members.Count == 2
+            ? "这组只有两个词，看释义拼出单词。"
+            : group.FamilyCount > group.Members.Count
+                ? $"词族共 {group.FamilyCount} 个词，本轮随机取 {group.Members.Count} 个；每题重新抽取答案和选项。"
+                : $"词族共 {group.Members.Count} 个词；每题重新抽取答案和选项。");
         subtitleText.FontSize = 11.5;
         subtitleText.Margin = new Thickness(0, 2, 0, 0);
         titleStack.Children.Add(titleText);
@@ -134,11 +138,28 @@ internal static class MorphemeGroupPracticeDialog
         Grid.SetRow(promptCard, 1);
         root.Children.Add(promptCard);
 
-        // Members side-by-side grid
-        var cardsGrid = new UniformGrid { Columns = group.Members.Count <= 4 ? 2 : 3, VerticalAlignment = VerticalAlignment.Top };
+        // Options for the current question (or the spelling box)
+        var cardsGrid = new UniformGrid { Columns = 2, VerticalAlignment = VerticalAlignment.Top };
+        var spellingPanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(4, 6, 4, 0) };
+        var spellingMask = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
+        spellingMask.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        var spellingRow = new DockPanel();
+        var spellingCheck = new Button { Content = "检查", Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(8, 0, 0, 0), FontSize = 12.5 };
+        if (Application.Current.TryFindResource("AccentButton") is Style checkStyle) spellingCheck.Style = checkStyle;
+        DockPanel.SetDock(spellingCheck, Dock.Right);
+        var spellingBox = new TextBox { FontSize = 18, Padding = new Thickness(10, 6, 10, 6), VerticalContentAlignment = VerticalAlignment.Center };
+        spellingRow.Children.Add(spellingCheck);
+        spellingRow.Children.Add(spellingBox);
+        spellingPanel.Children.Add(spellingMask);
+        spellingPanel.Children.Add(spellingRow);
+        var reviewGrid = new UniformGrid { Columns = 2, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+        var optionsStack = new StackPanel();
+        optionsStack.Children.Add(cardsGrid);
+        optionsStack.Children.Add(spellingPanel);
+        optionsStack.Children.Add(reviewGrid);
         var cardsScroll = new ScrollViewer
         {
-            Content = cardsGrid,
+            Content = optionsStack,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
@@ -158,32 +179,37 @@ internal static class MorphemeGroupPracticeDialog
         DockPanel.SetDock(nextBtn, Dock.Right);
         footer.Children.Add(nextBtn);
 
-        var footerHint = InputDialog.Text("快捷键：数字键 1–6 选择单词 · 空格/回车进入下一题");
+        var footerHint = InputDialog.Text("");
         footerHint.FontSize = 11;
         footerHint.VerticalAlignment = VerticalAlignment.Center;
         footer.Children.Add(footerHint);
         Grid.SetRow(footer, 3);
         root.Children.Add(footer);
 
-        // Quiz state
-        var rng = new Random();
-        var questions = new List<MorphemePracticeMember>();
+        // Quiz state. Each question draws its own answer and options.
+        var questions = new List<MorphemePracticeQuestion>(group.Questions);
         var currentIndex = 0;
         var firstTryCorrect = 0;
         var answeredCorrectly = false;
         var missedCurrent = false;
+        var spellingAttempts = 0;
         var wrongPicked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var finished = false;
 
-        void StartQuiz()
+        MorphemePracticeMember? CurrentMember() =>
+            finished || currentIndex >= questions.Count ? null : group.Members[questions[currentIndex].Answer];
+
+        void StartQuiz(bool newRound)
         {
-            questions = group.Members.OrderBy(_ => rng.Next()).ToList();
+            if (newRound) questions = new List<MorphemePracticeQuestion>(MorphemeGroupPractice.BuildRound(group.Members.Count, group.Questions.Count));
             currentIndex = 0;
             firstTryCorrect = 0;
             answeredCorrectly = false;
             missedCurrent = false;
+            spellingAttempts = 0;
             wrongPicked.Clear();
             finished = false;
+            feedbackText.Visibility = Visibility.Collapsed;
             Render();
         }
 
@@ -268,50 +294,73 @@ internal static class MorphemeGroupPracticeDialog
         void Render()
         {
             cardsGrid.Children.Clear();
+            reviewGrid.Children.Clear();
             affixHintText.Visibility = Visibility.Collapsed;
             affixHintText.Text = "";
 
             if (finished)
             {
-                stepLabel.Text = "本组词根辨析完成";
+                stepLabel.Text = "本轮练习完成";
                 scoreBadgeText.Text = $"一次答对 {firstTryCorrect} / {questions.Count}";
                 questionText.Text = firstTryCorrect == questions.Count
-                    ? $"全部掌握！「{group.RootForm}」这组 {group.Members.Count} 个词一次答对。"
-                    : $"完成本轮练习（一次答对 {firstTryCorrect} / {questions.Count}），下方可对比复习全部词缀差异。";
+                    ? $"全部答对！本轮 {questions.Count} 题都是一次答对。"
+                    : $"完成本轮练习（一次答对 {firstTryCorrect} / {questions.Count}），下面是本轮出现过的答案。";
                 hintToggleBtn.Visibility = Visibility.Collapsed;
                 feedbackText.Visibility = Visibility.Collapsed;
-                nextBtn.Content = "再练一遍";
+                cardsGrid.Visibility = Visibility.Collapsed;
+                spellingPanel.Visibility = Visibility.Collapsed;
+                reviewGrid.Visibility = Visibility.Visible;
+                nextBtn.Content = "再练一轮";
                 nextBtn.Visibility = Visibility.Visible;
-                footerHint.Text = "点击任意卡片上的「查词」可跳转主界面查看完整例句与助记。";
-
-                foreach (var member in group.Members)
-                    cardsGrid.Children.Add(BuildMemberCard(member, -1, revealAll: true));
+                footerHint.Text = "「再练一轮」会重新抽题。点卡片上的「查词」可回主界面查看完整例句与助记。";
+                foreach (var answer in questions.Select(q => q.Answer).Distinct())
+                    reviewGrid.Children.Add(BuildMemberCard(group.Members[answer], -1, revealAll: true));
                 return;
             }
 
-            var current = questions[currentIndex];
-            stepLabel.Text = $"第 {currentIndex + 1} / {questions.Count} 题 · 选择对应的英文单词";
+            var question = questions[currentIndex];
+            var current = group.Members[question.Answer];
+            reviewGrid.Visibility = Visibility.Collapsed;
             scoreBadgeText.Text = $"一次答对 {firstTryCorrect} / {currentIndex + (answeredCorrectly ? 1 : 0)}";
-            questionText.Text = $"哪个词表示「{current.PromptMeaning}」？";
             hintToggleBtn.Visibility = answeredCorrectly ? Visibility.Collapsed : Visibility.Visible;
             nextBtn.Content = currentIndex + 1 < questions.Count ? "下一题 →" : "查看总结";
             nextBtn.Visibility = answeredCorrectly ? Visibility.Visible : Visibility.Collapsed;
-            footerHint.Text = answeredCorrectly
-                ? "按空格或回车进入下一题，也可点卡片上的「查词」深入查看"
-                : "快捷键：数字键 1–6 选择单词 · 对比词缀前缀含义来判断";
-
-            if (!answeredCorrectly && wrongPicked.Count == 0)
-            {
+            if (!answeredCorrectly && wrongPicked.Count == 0 && spellingAttempts == 0)
                 feedbackText.Visibility = Visibility.Collapsed;
+
+            if (question.IsSpelling)
+            {
+                stepLabel.Text = $"第 {currentIndex + 1} / {questions.Count} 题 · 拼写单词";
+                questionText.Text = $"拼出表示「{current.PromptMeaning}」的单词";
+                cardsGrid.Visibility = Visibility.Collapsed;
+                spellingPanel.Visibility = Visibility.Visible;
+                spellingMask.Text = answeredCorrectly
+                    ? current.Word
+                    : $"{current.Word.Length} 个字母 · 含「{group.RootForm.Trim('-')}」";
+                spellingBox.IsEnabled = !answeredCorrectly;
+                spellingCheck.IsEnabled = !answeredCorrectly;
+                if (!answeredCorrectly) spellingBox.Focus();
+                footerHint.Text = answeredCorrectly
+                    ? "按回车进入下一题"
+                    : "输入后按回车检查，拼错两次会显示答案";
+                return;
             }
 
-            for (var i = 0; i < group.Members.Count; i++)
-                cardsGrid.Children.Add(BuildMemberCard(group.Members[i], i, revealAll: answeredCorrectly));
+            stepLabel.Text = $"第 {currentIndex + 1} / {questions.Count} 题 · 选择对应的英文单词";
+            questionText.Text = $"哪个词表示「{current.PromptMeaning}」？";
+            spellingPanel.Visibility = Visibility.Collapsed;
+            cardsGrid.Visibility = Visibility.Visible;
+            cardsGrid.Columns = question.Choices.Count <= 4 ? 2 : 3;
+            footerHint.Text = answeredCorrectly
+                ? "按空格或回车进入下一题，也可点卡片上的「查词」深入查看"
+                : $"快捷键：数字键 1–{question.Choices.Count} 选择单词 · 每题的答案和选项都重新抽取";
+            for (var i = 0; i < question.Choices.Count; i++)
+                cardsGrid.Children.Add(BuildMemberCard(group.Members[question.Choices[i]], i, revealAll: answeredCorrectly));
         }
 
         UIElement BuildMemberCard(MorphemePracticeMember member, int index, bool revealAll)
         {
-            var current = finished ? null : questions[currentIndex];
+            var current = CurrentMember();
             var isAnswer = current != null && member.Word.Equals(current.Word, StringComparison.OrdinalIgnoreCase);
             var isWrong = wrongPicked.Contains(member.Word);
 
@@ -450,55 +499,88 @@ internal static class MorphemeGroupPracticeDialog
             return btn;
         }
 
+        void MarkCorrect(MorphemePracticeMember current)
+        {
+            answeredCorrectly = true;
+            if (!missedCurrent) firstTryCorrect++;
+            feedbackText.Text = $"✓ 正确！{current.Word}：{current.Explanation}";
+            feedbackText.Foreground = ThemeManager.Hex(ThemeManager.IsDark ? "#34D399" : "#0E7C55");
+            feedbackText.Visibility = Visibility.Visible;
+            if (speak != null) _ = speak(current.Word, EnglishAccent.American);
+            Render();
+            nextBtn.Focus();
+        }
+
+        void ShowMiss(string text)
+        {
+            feedbackText.Text = text;
+            feedbackText.Foreground = ThemeManager.Hex(ThemeManager.IsDark ? "#FB7185" : "#C4253F");
+            feedbackText.Visibility = Visibility.Visible;
+        }
+
         void SelectChoice(MorphemePracticeMember picked)
         {
-            if (finished || answeredCorrectly) return;
-            var current = questions[currentIndex];
+            if (CurrentMember() is not { } current || answeredCorrectly) return;
             if (picked.Word.Equals(current.Word, StringComparison.OrdinalIgnoreCase))
             {
+                MarkCorrect(current);
+                return;
+            }
+            missedCurrent = true;
+            wrongPicked.Add(picked.Word);
+            ShowMiss($"✗ {picked.Word} 表示「{picked.PromptMeaning}」，再看看其他词缀！");
+            Render();
+        }
+
+        void CheckSpelling()
+        {
+            if (CurrentMember() is not { } current || answeredCorrectly) return;
+            var typed = spellingBox.Text.Trim();
+            if (typed.Length == 0) return;
+            if (typed.Equals(current.Word, StringComparison.OrdinalIgnoreCase))
+            {
+                MarkCorrect(current);
+                return;
+            }
+            missedCurrent = true;
+            spellingAttempts++;
+            if (spellingAttempts >= 2)
+            {
+                // Reveal after the second miss so the round can continue.
                 answeredCorrectly = true;
-                if (!missedCurrent)
-                {
-                    firstTryCorrect++;
-                }
-                feedbackText.Text = $"✓ 正确！{current.Word}：{current.Explanation}";
-                feedbackText.Foreground = ThemeManager.Hex(ThemeManager.IsDark ? "#34D399" : "#0E7C55");
-                feedbackText.Visibility = Visibility.Visible;
+                ShowMiss($"✗ 正确拼写是 {current.Word}：{current.Explanation}");
                 if (speak != null) _ = speak(current.Word, EnglishAccent.American);
                 Render();
                 nextBtn.Focus();
+                return;
             }
-            else
-            {
-                missedCurrent = true;
-                wrongPicked.Add(picked.Word);
-                feedbackText.Text = $"✗ {picked.Word} 表示「{picked.PromptMeaning}」，再看看其他词缀！";
-                feedbackText.Foreground = ThemeManager.Hex(ThemeManager.IsDark ? "#FB7185" : "#C4253F");
-                feedbackText.Visibility = Visibility.Visible;
-                Render();
-            }
+            ShowMiss($"✗ 「{typed}」拼得不对，再试一次。");
+            spellingBox.SelectAll();
+            spellingBox.Focus();
         }
 
         void Advance()
         {
             if (finished)
             {
-                StartQuiz();
+                StartQuiz(newRound: true);
                 return;
             }
             if (!answeredCorrectly) return;
             currentIndex++;
             answeredCorrectly = false;
             missedCurrent = false;
+            spellingAttempts = 0;
             wrongPicked.Clear();
+            spellingBox.Text = "";
+            feedbackText.Visibility = Visibility.Collapsed;
             if (currentIndex >= questions.Count) finished = true;
             Render();
         }
 
         hintToggleBtn.Click += (_, _) =>
         {
-            if (finished || answeredCorrectly) return;
-            var current = questions[currentIndex];
+            if (CurrentMember() is not { } current || answeredCorrectly) return;
             var affixes = current.Segments.Where(s => !s.IsTargetRoot).ToArray();
             affixHintText.Text = affixes.Length > 0
                 ? "词缀线索：" + string.Join(" ＋ ", affixes.Select(a =>
@@ -512,8 +594,15 @@ internal static class MorphemeGroupPracticeDialog
             affixHintText.Visibility = Visibility.Visible;
         };
 
-        restartBtn.Click += (_, _) => StartQuiz();
+        restartBtn.Click += (_, _) => StartQuiz(newRound: true);
         nextBtn.Click += (_, _) => Advance();
+        spellingCheck.Click += (_, _) => CheckSpelling();
+        spellingBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter || answeredCorrectly) return;
+            e.Handled = true;
+            CheckSpelling();
+        };
 
         dialog.PreviewKeyDown += (_, e) =>
         {
@@ -523,27 +612,25 @@ internal static class MorphemeGroupPracticeDialog
                 if (!e.IsRepeat) Advance();
                 return;
             }
-            if (!finished && !answeredCorrectly && Keyboard.Modifiers == ModifierKeys.None)
+            if (finished || answeredCorrectly || Keyboard.Modifiers != ModifierKeys.None) return;
+            var question = questions[currentIndex];
+            if (question.IsSpelling) return;
+            var idx = e.Key switch
             {
-                var idx = e.Key switch
-                {
-                    Key.D1 or Key.NumPad1 => 0,
-                    Key.D2 or Key.NumPad2 => 1,
-                    Key.D3 or Key.NumPad3 => 2,
-                    Key.D4 or Key.NumPad4 => 3,
-                    Key.D5 or Key.NumPad5 => 4,
-                    Key.D6 or Key.NumPad6 => 5,
-                    _ => -1
-                };
-                if (idx >= 0 && idx < group.Members.Count)
-                {
-                    e.Handled = true;
-                    if (!e.IsRepeat) SelectChoice(group.Members[idx]);
-                }
+                Key.D1 or Key.NumPad1 => 0,
+                Key.D2 or Key.NumPad2 => 1,
+                Key.D3 or Key.NumPad3 => 2,
+                Key.D4 or Key.NumPad4 => 3,
+                _ => -1
+            };
+            if (idx >= 0 && idx < question.Choices.Count)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) SelectChoice(group.Members[question.Choices[idx]]);
             }
         };
 
-        StartQuiz();
+        StartQuiz(newRound: false);
         return dialog;
     }
 }
