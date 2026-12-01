@@ -31,7 +31,8 @@ public sealed record RootAffixQuizQuestion(
     IReadOnlyList<string> Options,
     int CorrectIndex,
     string Explanation,
-    IReadOnlyList<string> RelatedWords);
+    IReadOnlyList<string> RelatedWords,
+    string EntryId = "");
 
 public sealed record RootAffixGuideItemView(
     RootAffixEntry Entry,
@@ -1372,6 +1373,924 @@ public static class RootAffixGuide
                 new("medical", "medic（医药）＋ -al", "医学的；医疗的"),
                 new("medicate", "medic（治疗）＋ -ate", "给……用药"),
                 new("medication", "medic（医药）＋ -ation", "药物；药物治疗")
+            ]),
+        new("root-ann", "root", "程度与数量", "ann / enn", "ann", ["ann", "enn"], "词根",
+            "年",
+            "ann 和 enn 都是「年」：annual 是每年的，anniversary 是周年纪念日，millennium 是一千年（mill 千 ＋ enn 年）。",
+            false,
+            [
+                new("annual", "ann（年）＋ -ual（……的）", "年度的；每年的"),
+                new("annually", "ann（年）＋ -ual（……的）＋ -ly（……地）", "一年一次；每年"),
+                new("millennium", "mill（千）＋ enn（年）＋ -ium（时期）", "一千年；太平盛世")
+            ]),
+        new("root-lect", "root", "高频核心词根", "lect", "lect", ["lect"], "词根",
+            "挑选、读",
+            "lect 是「挑选、读」：select 分开挑出来＝挑选，collect 挑到一起＝收集，lecture 原指「读给人听」＝讲座。",
+            false,
+            [
+                new("collect", "col-（共同）＋ lect（挑选、读）", "收集；募捐"),
+                new("elect", "e-（向外）＋ lect（挑选、读）", "选出的；当选的"),
+                new("select", "se-（分开、离开）＋ lect（挑选、读）", "挑选；选拔")
+            ]),
+        new("root-rect", "root", "高频核心词根", "rect", "rect", ["rect"], "词根",
+            "直、正",
+            "rect 是「直、正」：correct 弄正＝改正，direct 笔直地＝直接的，rectangle 四角都「正」的图形＝长方形。",
+            false,
+            [
+                new("correct", "cor-（加强）＋ rect（直、正）", "改正；正确的"),
+                new("direct", "di-（完全）＋ rect（直、正）", "直接的；指导"),
+                new("rectangle", "rect（直、正）＋ angle（角）", "长方形；矩形")
+            ]),
+        new("root-medi", "root", "位置与方向", "medi", "medi", ["medi"], "词根",
+            "中间",
+            "medi 是「中间」：medium 中等的，media 处在中间传话的＝媒体，immediate 中间没有隔着＝立即的。",
+            false,
+            [
+                new("immediately", "im-（不）＋ medi（中间）＋ -ate（……的）＋ -ly（……地）", "立即；直接地"),
+                new("media", "medi（居中、居间）＋ -a（拉丁语中性复数词尾）", "媒体；媒质"),
+                new("medium", "medi（中间）＋ -um（词尾）", "中间的；半生熟的")
+            ]),
+        new("root-centr", "root", "位置与方向", "centr", "centr", ["centr"], "词根",
+            "中心",
+            "centr 就是 centre / center（中心）：central 中心的，concentrate 聚到中心＝集中，eccentric 偏离中心＝古怪的。",
+            false,
+            [
+                new("central", "centr（中心）＋ -al（……的）", "中心的；主要的"),
+                new("concentrate", "con-（一起）＋ centr（中心）＋ -ate（动词词尾）", "集中；专心"),
+                new("eccentric", "ec-（向外）＋ centr（中心）＋ -ic（……的）", "古怪的；异乎寻常的")
+            ]),
+        new("root-soci", "root", "社会与公民", "soci", "soci", ["soci"], "词根",
+            "同伴、群体",
+            "soci 是「同伴、群体」：social 社会的，society 一群伙伴＝社会，associate 去和……做伴＝联系、交往。",
+            false,
+            [
+                new("social", "soci（同伴、群体）＋ -al（……的）", "社会的；社交的"),
+                new("society", "soci（伙伴）＋ -ety（集合、状态）", "社会；社团"),
+                new("associate", "as-（向）＋ soci（伙伴）＋ -ate（动词词尾）", "联系；交往")
+            ]),
+        new("root-cord", "root", "表达与感知", "cord", "cord", ["cord"], "词根",
+            "心",
+            "cord 是「心」：accord 心向一处＝一致，discord 心分开＝不和，cordial 发自内心的＝热诚的。",
+            false,
+            [
+                new("accord", "ac-（朝向）＋ cord（心）", "一致；符合"),
+                new("record", "re-（回）＋ cord（心）", "记录；唱片"),
+                new("cordial", "cord（心）＋ -ial（……的）", "热诚的；友好的")
+            ]),
+        new("root-just", "root", "社会与公民", "just", "just", ["just"], "词根",
+            "恰当、正确",
+            "just 是「公正、恰当」：justice 公正，justify 证明……是正当的，adjust 调整到恰当＝调节。",
+            false,
+            [
+                new("justice", "just（公正的）＋ -ice（性质）", "正义；司法"),
+                new("adjust", "ad-（使达到）＋ just（恰当、正确）", "调整；适应"),
+                new("justify", "just（公正）＋ -ify（使）", "证明……正当")
+            ]),
+        new("root-opt", "root", "高频核心词根", "opt", "opt", ["opt"], "词根",
+            "选择",
+            "opt 是「选择」：option 选项，optional 可选的，adopt 选来归自己＝采用、收养。注意 optical（视觉的）里的 opt 是「眼」，属另一个来源。",
+            false,
+            [
+                new("adopt", "ad-（朝向）＋ opt（选择）", "收养；采取"),
+                new("optional", "opt（选择）＋ -ion（行为、过程或结果）＋ -al（与……有关的）", "可选择的"),
+                new("option", "opt（选择）＋ -ion（行为、过程或结果）", "选择权；选项")
+            ]),
+        new("root-tect", "root", "高频核心词根", "tect", "tect", ["tect"], "词根",
+            "覆盖",
+            "tect 是「覆盖」：protect 在前面盖住＝保护，detect 把盖子揭开＝发现、侦查。",
+            false,
+            [
+                new("protect", "pro-（在前）＋ tect（覆盖）", "保护；警戒"),
+                new("detective", "de-（去掉）＋ tect（覆盖）＋ -ive（有……作用或倾向的）", "侦探"),
+                new("protection", "pro-（在前）＋ tect（覆盖）＋ -ion（行为、过程或结果）", "保护；贸易保护措施")
+            ]),
+        new("root-ple", "root", "高频核心词根", "ple / plet", "ple", ["ple", "plet"], "词根",
+            "填满",
+            "ple / plet 是「填满」：complete 全部填满＝完成，complement 补满的东西＝补充，supplement 从下面补满＝补品。",
+            false,
+            [
+                new("complete", "com-（完全）＋ ple（填满）＋ -te", "完成；完整的"),
+                new("supplement", "sup-（从下、补上）＋ ple（填满）＋ -ment（事物）", "增补；补品"),
+                new("complement", "com-（完全）＋ ple（填满）＋ -ment（事物）", "补充；补足物")
+            ]),
+        new("root-sens", "root", "表达与感知", "sens", "sens", ["sens"], "词根",
+            "感觉",
+            "sens 是「感觉」：sense 感觉，sensitive 敏感的，sensible 有感觉、懂分寸的＝明智的。",
+            false,
+            [
+                new("sense", "sens（感觉）＋ -e", "感觉；意识"),
+                new("sensitive", "sens（感觉）＋ -itive（有……倾向的）", "敏感的；易受影响的"),
+                new("consensus", "con-（共同）＋ sens（感觉、意见）＋ -us（名词词尾）", "一致；共识")
+            ]),
+        new("root-gener", "root", "高频核心词根", "gener", "gener", ["gener"], "词根",
+            "产生、种类",
+            "gener 是「产生；种类」：generate 产生，generation 同一批出生的人＝一代人，general 涉及整个种类的＝总体的。",
+            false,
+            [
+                new("generate", "gener（产生）＋ -ate（使）", "产生；引起"),
+                new("generation", "gener（产生）＋ -ation（行为、结果）", "一代人；产生"),
+                new("general", "gener（种类）＋ -al（……的）", "一般的；总体的")
+            ]),
+        new("root-leg", "root", "社会与公民", "leg", "leg", ["leg"], "词根",
+            "法律",
+            "leg 是「法律」：legal 合法的，illegal 不合法的，legislation 立法。leg 有时也表示「派遣」或「读」，看例词判断。",
+            false,
+            [
+                new("legal", "leg（法律）＋ -al（……的）", "合法的；法律的"),
+                new("illegal", "il-（不）＋ leg（法律）＋ -al（……的）", "非法的"),
+                new("legalize", "leg（法律）＋ -al（……的）＋ -ize（使）", "使合法化")
+            ]),
+        new("root-liber", "root", "社会与公民", "liber", "liber", ["liber"], "词根",
+            "自由",
+            "liber 是「自由」：liberal 开明的、自由的，liberty 自由，liberate 使自由＝解放。",
+            false,
+            [
+                new("liberty", "liber（自由）＋ -ty（性质、状态）", "自由；许可"),
+                new("liberal", "liber（自由）＋ -al（……的）", "自由的；开明的"),
+                new("liberate", "liber（自由）＋ -ate（使）", "解放；释放")
+            ]),
+        new("root-nat", "root", "高频核心词根", "nat", "nat", ["nat"], "词根",
+            "出生",
+            "nat 是「出生」：native 出生地的＝本地的，nation 同一出生的人群＝国家、民族，nature 生来就有的＝自然、本性。",
+            false,
+            [
+                new("native", "nat（出生）＋ -ive（……的）", "本地的；本国的"),
+                new("nation", "nat（出生）＋ -ion（集合、状态）", "国家；民族"),
+                new("nature", "nat（出生）＋ -ure（状态、性质）", "自然；本性")
+            ]),
+        new("root-serv", "root", "高频核心词根", "serv", "serv", ["serv"], "词根",
+            "服务、侍奉",
+            "serv 是「服务、侍奉；守护」：servant 仆人，service 服务，observe 一直守着看＝观察、遵守。",
+            false,
+            [
+                new("servant", "serv（服务、侍奉）＋ -ant（人）", "仆人；公务员"),
+                new("service", "serv（服务）＋ -ice（名词词尾）", "服务；服役"),
+                new("observe", "ob-（朝向）＋ serv（留意、守）＋ -e", "观察；遵守")
+            ]),
+        new("root-flu", "root", "高频核心词根", "flu", "flu", ["flu"], "词根",
+            "流",
+            "flu 是「流」：fluent 说话像流水＝流利的，fluid 流体，influence 流进去＝影响。",
+            false,
+            [
+                new("influence", "in-（向内）＋ flu（流）＋ -ence（作用）", "影响；感染"),
+                new("fluent", "flu（流）＋ -ent（……的）", "流畅的；液态的"),
+                new("fluency", "flu（流）＋ -ency（状态）", "流畅")
+            ]),
+        new("root-memor", "root", "表达与感知", "memor", "memor", ["memor"], "词根",
+            "记忆",
+            "memor 是「记忆」：memory 记忆，memorize 记住，memorial 用来纪念的＝纪念碑。",
+            false,
+            [
+                new("memory", "memor（记忆）＋ -y（名词或形容词词尾）", "记忆；回忆"),
+                new("memorial", "memor(y→i)（记忆、纪念）＋ -al（与……有关的）", "纪念物；纪念碑"),
+                new("memorize", "memor（记忆）＋ -ize（使、进行）", "记住；记忆")
+            ]),
+        new("root-sequ", "root", "方向与时间", "sequ / secut", "sequ", ["sequ", "secut"], "词根",
+            "跟随",
+            "sequ / secut 是「跟随」：sequence 一个跟一个＝顺序，consequence 随之而来的＝后果，consecutive 一个接一个的＝连续的。",
+            false,
+            [
+                new("sequence", "sequ（跟随）＋ -ence（状态）", "顺序；序列"),
+                new("consequence", "con-（一起）＋ sequ（跟随）＋ -ence（结果）", "结果；后果"),
+                new("consecutive", "con-（一起）＋ secut（跟随）＋ -ive（……的）", "连续的")
+            ]),
+        new("root-sol", "root", "程度与数量", "sol", "sol", ["sol"], "词根",
+            "单独的",
+            "sol 是「单独、独自」：sole 唯一的，solitary 独自的，solo 独唱、单独表演。",
+            false,
+            [
+                new("solitude", "sol（单独）＋ -itude（状态）", "孤独；独处"),
+                new("solitary", "sol（单独）＋ -itary（……的）", "独自的；孤独的"),
+                new("desolate", "de-（加强）＋ sol（单独的）＋ -ate（……的）", "荒凉的；孤寂的")
+            ]),
+        new("root-electr", "root", "高频核心词根", "electr", "electr", ["electr"], "词根",
+            "电",
+            "electr 是「电」：electric 电的，electricity 电力，electronic 电子的。",
+            false,
+            [
+                new("electric", "electr（电）＋ -ic（……的）", "电的；导电的"),
+                new("electronic", "electr（电）＋ -on（微粒）＋ -ic（与……有关的）", "电子的；电子学的"),
+                new("electrical", "electr（电）＋ -ic（……的）＋ -al（与……有关的）", "用电的；与电有关的")
+            ]),
+        new("root-migr", "root", "方向与时间", "migr", "migr", ["migr"], "词根",
+            "迁移",
+            "migr 是「迁移」：migrate 迁徙，immigrant 迁进来的人＝移民，emigrate 迁出去＝移居外国。",
+            false,
+            [
+                new("migrate", "migr（迁移）＋ -ate（动词词尾）", "迁移；移居"),
+                new("immigrant", "im-（向内）＋ migr（迁移）＋ -ant（人）", "移民"),
+                new("immigration", "im-（向内）＋ migr（迁移）＋ -ation（行为）", "移民；移居入境")
+            ]),
+        new("root-path", "root", "表达与感知", "path", "path", ["path"], "词根",
+            "感受、痛苦",
+            "path 在构词里是「感受、痛苦」：sympathy 共同感受＝同情，apathy 没有感受＝冷漠，pathetic 引起痛苦感受的＝可怜的。",
+            false,
+            [
+                new("sympathize", "sym-（共同）＋ path（感受）＋ -ize（进行）", "同情"),
+                new("sympathetic", "sym-（共同）＋ path（感受、痛苦）＋ -etic（……的）", "表示同情的；赞同的"),
+                new("pathetic", "path（感受、痛苦）＋ -etic（引起……的）", "可怜的；感伤的")
+            ]),
+        new("root-nov", "root", "方向与时间", "nov", "nov", ["nov"], "词根",
+            "新",
+            "nov 是「新」：novel 新奇的；小说，novelty 新鲜事物，innovate 引入新东西＝创新。",
+            false,
+            [
+                new("novel", "nov（新）＋ -el", "新奇的；小说"),
+                new("innovate", "in-（进入）＋ nov（新）＋ -ate（使）", "创新；革新"),
+                new("renovation", "re-（重新）＋ nov（新）＋ -ation（行为）", "翻新；修复")
+            ]),
+        new("root-mechan", "root", "高频核心词根", "mechan", "mechan", ["mechan"], "词根",
+            "机械、工具",
+            "mechan 是「机械」：machine 的近亲。mechanic 机修工，mechanical 机械的，mechanism 机制、机械装置。",
+            false,
+            [
+                new("mechanic", "mechan（机械）＋ -ic（人）", "技工；机修工"),
+                new("mechanical", "mechan（机械）＋ -ical（……的）", "机械的；呆板的"),
+                new("mechanism", "mechan（机械）＋ -ism（体系）", "机制；机械装置")
+            ]),
+        new("root-terr", "root", "位置与方向", "terr", "terr", ["terr"], "词根",
+            "土地",
+            "terr 是「土地」：territory 领土，terrain 地形，Mediterranean 在陆地中间的海＝地中海。注意 terrible、terror 里的 terr 是「恐惧」，属另一个来源。",
+            false,
+            [
+                new("territory", "terr（土地）＋ -itory（场所）", "领土；领域"),
+                new("terrain", "terr（土地）＋ -ain（区域）", "地形；地带"),
+                new("Mediterranean", "medi（中间）＋ terr（土地）＋ -anean（……的）", "地中海（的）")
+            ]),
+        new("root-norm", "root", "社会与公民", "norm", "norm", ["norm"], "词根",
+            "标准",
+            "norm 是「标准、规范」：normal 合乎标准的＝正常的，abnormal 偏离标准的＝反常的，enormous 超出标准的＝巨大的。",
+            false,
+            [
+                new("normal", "norm（标准）＋ -al（……的）", "正常的；正规的"),
+                new("abnormal", "ab-（偏离）＋ norm（标准）＋ -al（……的）", "反常的；不正常的"),
+                new("enormous", "e-（超出）＋ norm（标准）＋ -ous（……的）", "巨大的")
+            ]),
+        new("root-apt", "root", "高频核心词根", "apt", "apt", ["apt"], "词根",
+            "适合",
+            "apt 是「适合」：adapt 使适合＝适应，aptitude 适合做某事的能力＝天资。",
+            false,
+            [
+                new("adapt", "ad-（向）＋ apt（适合）", "使适应；改编"),
+                new("adaptation", "ad-（向）＋ apt（适合）＋ -ation（行为、过程或结果）", "改编；改编成的作品"),
+                new("aptitude", "apt（适合）＋ -itude（性质、状态）", "天资；天生的才能")
+            ]),
+        new("root-equ", "root", "程度与数量", "equ", "equ", ["equ"], "词根",
+            "相等",
+            "equ 是「相等」：equal 相等的，equality 平等，equation 两边相等的式子＝方程。",
+            false,
+            [
+                new("equal", "equ（相等）＋ -al（相关的）", "相等的；胜任的"),
+                new("equality", "equ（相等）＋ -al（相关的）＋ -ity（性质、程度）", "平等；相等"),
+                new("adequate", "ad-（向、达到）＋ equ（相等）＋ -ate（形容词词尾）", "适当的；胜任的")
+            ]),
+        new("root-spir", "root", "表达与感知", "spir", "spir", ["spir"], "词根",
+            "呼吸",
+            "spir 是「呼吸、气息」：inspire 吸进灵气＝激励，spirit 气息＝精神，expire 呼出最后一口气＝到期。",
+            false,
+            [
+                new("spirit", "spir（呼吸）＋ -it", "精神；心灵"),
+                new("inspire", "in-（向内）＋ spir（呼吸）＋ -e", "鼓舞；激发"),
+                new("inspiration", "in-（向内）＋ spir（呼吸）＋ -ation（行为、结果）", "灵感；鼓舞")
+            ]),
+        new("root-cit", "root", "表达与感知", "cit", "cit", ["cit"], "词根",
+            "唤起",
+            "cit 是「唤起、引起」：excite 唤出来＝使兴奋，recite 重新唤起＝背诵，cite 唤来作证＝引用。",
+            false,
+            [
+                new("excite", "ex-（向外）＋ cit（唤起）＋ -e", "使兴奋；激起"),
+                new("recite", "re-（再）＋ cit（唤起）＋ -e", "背诵；朗诵"),
+                new("excitement", "ex-（向外）＋ cit（唤起）＋ -e ＋ -ment（状态）", "兴奋；激动")
+            ]),
+        new("root-mod", "root", "程度与数量", "mod", "mod", ["mod"], "词根",
+            "尺度、方式",
+            "mod 是「尺度、方式」：model 样板、模型，modest 有分寸的＝谦虚的，modify 按尺度调整＝修改。",
+            false,
+            [
+                new("modest", "mod（尺度、分寸）＋ -est（形容词词尾）", "谦虚的；适度的"),
+                new("modify", "mod（尺度、方式）＋ -ify（使）", "修改；更改"),
+                new("module", "mod（尺度、标准）＋ -ule（小）", "单元；舱")
+            ]),
+        new("root-fus", "root", "高频核心词根", "fus", "fus", ["fus"], "词根",
+            "倾泻、熔化",
+            "fus 是「倒、流；熔化」：confuse 倒在一起＝使困惑，refuse 倒回去＝拒绝，fusion 熔合。",
+            false,
+            [
+                new("confuse", "con-（一起）＋ fus（倾泻）＋ -e", "使困惑；混淆"),
+                new("refuse", "re-（向回）＋ fus（倾泻）＋ -e", "拒绝"),
+                new("confusion", "con-（一起）＋ fus（倾泻）＋ -ion（行为、状态）", "困惑；混乱")
+            ]),
+        new("root-gest", "root", "高频核心词根", "gest", "gest", ["gest"], "词根",
+            "带、处理",
+            "gest 是「带、运送」：suggest 从下面带出想法＝建议，digest 把食物分开运走＝消化，congestion 带到一起堵住＝拥堵。",
+            false,
+            [
+                new("suggest", "sug-（从下面）＋ gest（带、提出）", "提议；启发"),
+                new("suggestion", "sug-（从下面）＋ gest（带、提出）＋ -ion（行为、过程或结果）", "建议；意见"),
+                new("digest", "di-（分开）＋ gest（带、处理）", "消化；吸收")
+            ]),
+        new("root-grat", "root", "表达与感知", "grat", "grat", ["grat"], "词根",
+            "感激、愉快",
+            "grat 是「感激、使愉快」：grateful 感激的，gratitude 感激之情，congratulate 一起表示高兴＝祝贺。",
+            false,
+            [
+                new("grateful", "grat(e)（感激）＋ -ful（充满……的）", "感激的"),
+                new("gratitude", "grat（感激）＋ -itude（状态）", "感激之情"),
+                new("congratulate", "con-（共同）＋ grat（愉快）＋ -ulate（动词词尾）", "祝贺")
+            ]),
+        new("root-oper", "root", "高频核心词根", "oper", "oper", ["oper"], "词根",
+            "工作",
+            "oper 是「工作、运作」：operate 操作、运转，operation 手术、运作，cooperate 一起工作＝合作。",
+            false,
+            [
+                new("operate", "oper（工作）＋ -ate（动词词尾）", "操作；动手术"),
+                new("operation", "oper（工作）＋ -ation（行为）", "操作；手术"),
+                new("cooperate", "co-（共同）＋ oper（工作）＋ -ate（动词词尾）", "合作；协作")
+            ]),
+        new("root-ordin", "root", "高频核心词根", "ordin", "ordin", ["ordin"], "词根",
+            "顺序、等级",
+            "ordin 是「顺序、等级」：ordinary 按常规顺序的＝普通的，coordinate 排在同一等级＝协调，subordinate 等级在下的＝下属。",
+            false,
+            [
+                new("ordinary", "ordin（顺序、等级）＋ -ary（……的）", "普通的；平常的"),
+                new("coordinate", "co-（共同）＋ ordin（顺序、等级）＋ -ate（动词词尾）", "协调；使配合"),
+                new("subordinate", "sub-（在下）＋ ordin（等级）＋ -ate（……的）", "下级的；下属")
+            ]),
+        new("root-crit", "root", "表达与感知", "crit", "crit", ["crit"], "词根",
+            "判断",
+            "crit 是「判断、分辨」：critic 评论家，critical 关键的、批判的，criticize 批评。",
+            false,
+            [
+                new("critic", "crit（判断）＋ -ic（人）", "批评家；评论家"),
+                new("critical", "crit（判断）＋ -ical（……的）", "关键的；批判的"),
+                new("criticize", "crit（判断）＋ -ic ＋ -ize（使）", "批评；评论")
+            ]),
+        new("root-domin", "root", "社会与公民", "domin", "domin", ["domin"], "词根",
+            "掌控、主人",
+            "domin 是「主人、掌控」：dominate 支配，dominant 占主导的，predominant 占优势的。",
+            false,
+            [
+                new("dominate", "domin（掌控、主人）＋ -ate（动词或形容词词尾）", "支配；控制"),
+                new("dominant", "domin（掌控、主人）＋ -ant（……的、相关的人）", "支配的；占优势的"),
+                new("predominate", "pre-（在前）＋ domin（掌控、主人）＋ -ate（动词或形容词词尾）", "占支配地位")
+            ]),
+        new("root-cent", "root", "程度与数量", "cent", "cent", ["cent"], "词根",
+            "百",
+            "cent 是「百」：century 一百年＝世纪，percent 每一百＝百分之……，centimetre 百分之一米＝厘米。",
+            false,
+            [
+                new("century", "cent（百）＋ -ury（集合、时期）", "世纪；一百分"),
+                new("percent", "per-（贯穿、完全）＋ cent（百）", "百分比；百分数"),
+                new("percentage", "per-（贯穿、完全）＋ cent（百）＋ -age（行为、集合或数量）", "百分比；比例")
+            ]),
+        new("root-loc", "root", "位置与方向", "loc", "loc", ["loc"], "词根",
+            "地方",
+            "loc 是「地方」：local 当地的，locate 找到位置＝定位，location 位置。",
+            false,
+            [
+                new("local", "loc（地方）＋ -al（……的）", "当地的；本地的"),
+                new("locate", "loc（地方）＋ -ate（动词词尾）", "定位；位于"),
+                new("allocate", "al-（向）＋ loc（地方）＋ -ate（动词词尾）", "分配；拨出")
+            ]),
+        new("root-val", "root", "高频核心词根", "val", "val", ["val"], "词根",
+            "价值、力量",
+            "val 是「价值；强壮」：value 价值，valuable 有价值的，evaluate 估出价值＝评估，valid 有力的＝有效的。",
+            false,
+            [
+                new("value", "val（价值）＋ -ue", "价值；重视"),
+                new("evaluate", "e-（向外）＋ val（价值）＋ -uate（使）", "评价；估价"),
+                new("valid", "val（力量）＋ -id（……的）", "有效的；正当的")
+            ]),
+        new("root-termin", "root", "方向与时间", "termin", "termin", ["termin"], "词根",
+            "终点",
+            "termin 是「终点、界限」：terminal 终点站，terminate 使终止，determine 定下界限＝决定。",
+            false,
+            [
+                new("terminal", "termin（终点）＋ -al", "终点站；终端"),
+                new("terminate", "termin（终点）＋ -ate（使）", "终止；结束"),
+                new("determine", "de-（加强）＋ termin（界限）＋ -e", "决定；确定")
+            ]),
+        new("root-punct", "root", "高频核心词根", "punct", "punct", ["punct"], "词根",
+            "点",
+            "punct 是「点；刺」：punctual 准点的＝守时的，punctuation 加点的符号＝标点。",
+            false,
+            [
+                new("punctual", "punct（点）＋ -ual（……的）", "准时的；守时的"),
+                new("punctuate", "punct（点）＋ -uate（使）", "加标点；不时打断"),
+                new("punctuation", "punct（点）＋ -uation（行为、结果）", "标点符号")
+            ]),
+        new("root-anim", "root", "表达与感知", "anim", "anim", ["anim"], "词根",
+            "生命、气息",
+            "anim 是「生命、气息」：animal 有生命的＝动物，animate 赋予生命＝使有生气，animation 动画。",
+            false,
+            [
+                new("animal", "anim（生命）＋ -al", "动物"),
+                new("animate", "anim（生命）＋ -ate（使）", "使有生气；有生命的"),
+                new("animation", "anim（生命）＋ -ation（行为、结果）", "动画；活泼")
+            ]),
+        new("root-mand", "root", "社会与公民", "mand / mend", "mand", ["mand", "mend"], "词根",
+            "命令",
+            "mand 是「命令；托付」：command 命令，demand 要求，recommend 托付给人＝推荐。",
+            false,
+            [
+                new("command", "com-（加强）＋ mand（命令）", "命令；指挥"),
+                new("demand", "de-（加强）＋ mand（命令）", "要求；需要"),
+                new("recommend", "re-（加强）＋ com-（共同）＋ mend（托付）", "推荐；建议")
+            ]),
+        new("root-sci", "root", "表达与感知", "sci", "sci", ["sci"], "词根",
+            "知道",
+            "sci 是「知道」：science 知识＝科学，conscious 知道的＝意识到的，conscience 内心知道对错＝良心。",
+            false,
+            [
+                new("science", "sci（知道、认识）＋ -ence（知识、体系）", "科学；理科"),
+                new("conscious", "con-（清楚、完全）＋ sci（知道）＋ -ous（有……性质的）", "意识到的"),
+                new("consciousness", "con-（清楚、完全）＋ sci（知道）＋ -ous（有……性质的）＋ -ness（性质、状态）", "意识；知觉")
+            ]),
+        new("root-fund", "root", "高频核心词根", "fund / found", "fund", ["fund", "found"], "词根",
+            "底部、基础",
+            "fund 是「底部、基础」：fundamental 基础的，found 打下基础＝建立，foundation 地基、基金会。",
+            false,
+            [
+                new("fundamental", "fund（底部、基础）＋ -ament ＋ -al（……的）", "基本的；根本的"),
+                new("foundation", "found（基础）＋ -ation（行为、结果）", "基础；地基；基金会"),
+                new("found", "found（打下基础）", "建立；创办")
+            ]),
+        new("root-prim", "root", "程度与数量", "prim", "prim", ["prim"], "词根",
+            "第一、最初",
+            "prim 是「第一、最初」：primary 首要的、初级的，prime 首要的，primitive 最初的＝原始的。",
+            false,
+            [
+                new("primary", "prim(e)（第一、最初）＋ -ary（与……有关的）", "主要的；初级的"),
+                new("primitive", "prim（最初）＋ -itive（……的）", "原始的；简陋的"),
+                new("prime", "prim（第一、最初）＋ -e（拼写词尾）", "基本的；最好的")
+            ]),
+        new("root-popul", "root", "社会与公民", "popul", "popul", ["popul"], "词根",
+            "人民、大众",
+            "popul 是「人民」：popular 受大众喜爱的，population 人口，populous 人口多的。",
+            false,
+            [
+                new("popular", "popul（人民、大众）＋ -ar（与……有关的）", "流行的；受欢迎的"),
+                new("population", "popul（人民）＋ -ate（动词词尾）", "人口；居民"),
+                new("popularity", "popul（人民、大众）＋ -ar（与……有关的）＋ -ity（性质、程度）", "普遍；受欢迎")
+            ]),
+        new("root-techn", "root", "高频核心词根", "techn", "techn", ["techn"], "词根",
+            "技艺",
+            "techn 是「技艺、技术」：technique 技巧，technical 技术的，technology 技术学＝科技。",
+            false,
+            [
+                new("technology", "techn（技术）＋ -ology（学科）", "科技；工艺"),
+                new("technique", "techn（技艺）＋ -ique（名词词尾）", "技术；技巧"),
+                new("technical", "techn（技艺）＋ -ical（……的）", "技术的；专业的")
+            ]),
+        new("root-mut", "root", "方向与时间", "mut", "mut", ["mut"], "词根",
+            "改变、交换",
+            "mut 是「改变、交换」：mutual 相互交换的＝相互的，commute 往返交换地点＝通勤，mutation 突变。",
+            false,
+            [
+                new("mutual", "mut（交换）＋ -ual（……的）", "相互的；共同的"),
+                new("commute", "com-（加强）＋ mut（改变、交换）＋ -e", "通勤；折算"),
+                new("mutation", "mut（改变）＋ -ation（行为、结果）", "突变；变化")
+            ]),
+        new("root-simil", "root", "程度与数量", "simil / simul", "simil", ["simil", "simul"], "词根",
+            "相似",
+            "simil / simul 是「相似、同样」：similar 相似的，similarity 相似之处，simulate 模仿得相似＝模拟。",
+            false,
+            [
+                new("similar", "simil（相似）＋ -ar（……的）", "相似的"),
+                new("assimilate", "as-（向）＋ simil（相似）＋ -ate（使）", "吸收；同化"),
+                new("simulate", "simul（相似）＋ -ate（使）", "模拟；假装")
+            ]),
+        new("root-clar", "root", "表达与感知", "clar", "clar", ["clar"], "词根",
+            "清楚",
+            "clar 是「清楚」：clarify 弄清楚＝澄清，declare 公开说清楚＝宣布，clarity 清晰。",
+            false,
+            [
+                new("clarify", "clar（清楚）＋ -ify（使）", "澄清；阐明"),
+                new("declare", "de-（加强）＋ clar（清楚）＋ -e", "宣布；声明"),
+                new("clarity", "clar（清楚）＋ -ity（性质）", "清晰；明确")
+            ]),
+        new("root-cert", "root", "表达与感知", "cert", "cert", ["cert"], "词根",
+            "确定",
+            "cert 是「确定」：certain 确定的，certify 证实，certificate 证明书。",
+            false,
+            [
+                new("certain", "cert（确定）＋ -ain", "确定的；某个"),
+                new("certify", "cert（确定）＋ -ify（使）", "证明；证实"),
+                new("certificate", "cert（确定）＋ -ific（使）＋ -ate（名词词尾）", "证明书；证书")
+            ]),
+        new("root-jur", "root", "社会与公民", "jur", "jur", ["jur"], "词根",
+            "法律、宣誓",
+            "jur 是「法律、发誓」：jury 宣过誓的审判团＝陪审团，injure 违背法理地对待＝伤害，justice 也来自同一家族。",
+            false,
+            [
+                new("injure", "in-（不、违反）＋ jur（法律）＋ -e（词尾）", "伤害"),
+                new("injury", "in-（不、违反）＋ jur（权利、法律）＋ -y（结果、状态）", "伤害；受伤处"),
+                new("jury", "jur（法律）＋ -y（名词或形容词词尾）", "陪审团；评判委员会")
+            ]),
+        new("root-magn", "root", "程度与数量", "magn", "magn", ["magn"], "词根",
+            "大",
+            "magn 是「大」：magnify 放大，magnificent 宏伟的，magnitude 大小、规模。",
+            false,
+            [
+                new("magnificent", "magn（大）＋ fic（做）＋ -ent（……的）", "壮丽的；宏伟的"),
+                new("magnify", "magn（大）＋ -ify（使成为）", "放大；赞美"),
+                new("magnitude", "magn（大）＋ -itude（程度）", "巨大；重要性")
+            ]),
+        new("root-dur", "root", "方向与时间", "dur", "dur", ["dur"], "词根",
+            "持续、持久",
+            "dur 是「持续、坚硬」：during 在……持续期间，durable 耐用的，endure 坚持住＝忍受。",
+            false,
+            [
+                new("during", "dur（持续）＋ -ing（构成介词）", "在…的时候"),
+                new("endure", "en-（使、保持）＋ dur（硬、持久）＋ -e（词尾）", "忍耐；容忍"),
+                new("durable", "dur（持续、坚硬）＋ -able（能够……的）", "耐用的")
+            ]),
+        new("root-tort", "root", "高频核心词根", "tort", "tort", ["tort"], "词根",
+            "扭",
+            "tort 是「扭」：distort 扭歪＝歪曲，torture 扭打折磨＝酷刑，retort 把话扭回去＝反驳。",
+            false,
+            [
+                new("torture", "tort（扭）＋ -ure（行为、结果）", "折磨；拷问"),
+                new("retort", "re-（向回、再次）＋ tort（扭转）", "反驳；曲颈瓶"),
+                new("distort", "dis-（分开、偏离）＋ tort（扭）", "扭曲；曲解")
+            ]),
+        new("root-turb", "root", "高频核心词根", "turb", "turb", ["turb"], "词根",
+            "搅动",
+            "turb 是「搅动、扰乱」：disturb 打扰，turbulent 动荡的，disturbance 骚乱。",
+            false,
+            [
+                new("disturb", "dis-（分开、打乱）＋ turb（搅动）", "打扰；妨碍"),
+                new("turbine", "turb（旋转、搅动）＋ -ine（相关的）", "涡轮；涡轮机"),
+                new("turbulent", "turb（搅动、混乱）＋ -ulent（充满……的）", "骚动的；骚乱的")
+            ]),
+        new("root-greg", "root", "社会与公民", "greg", "greg", ["greg"], "词根",
+            "群",
+            "greg 是「群」：aggregate 聚成一群＝总计，segregate 从群里分开＝隔离，congregate 聚集。",
+            false,
+            [
+                new("segregate", "se-（分开）＋ greg（群）＋ -ate（动词词尾）", "隔离；分开"),
+                new("aggregate", "ag-（向）＋ greg（群）＋ -ate（动词词尾）", "总计；聚集"),
+                new("congregate", "con-（一起）＋ greg（群）＋ -ate（动词词尾）", "聚集；集合")
+            ]),
+        new("root-radi", "root", "高频核心词根", "radi", "radi", ["radi"], "词根",
+            "光线、辐射",
+            "radi 是「光线、辐射」：radiate 放射，radiation 辐射，radio 靠电波辐射传播＝无线电。",
+            false,
+            [
+                new("radio", "radi（射线、辐射）＋ -o", "无线电；收音机"),
+                new("radiate", "radi（光线）＋ -ate（动词词尾）", "辐射；散发"),
+                new("radiation", "radi（光线）＋ -ation（行为、结果）", "辐射；放射")
+            ]),
+        new("root-regul", "root", "社会与公民", "regul", "regul", ["regul"], "词根",
+            "规则",
+            "regul 是「规则、标尺」：regular 有规律的，regulate 用规则管理＝调节，regulation 规章。",
+            false,
+            [
+                new("regular", "regul（规则）＋ -ar（……的）", "有规律的；定期的"),
+                new("regulate", "regul（规则）＋ -ate（使）", "调节；管理"),
+                new("regulation", "regul（规则）＋ -ation（行为、结果）", "规章；管理")
+            ]),
+        new("root-firm", "root", "表达与感知", "firm", "firm", ["firm"], "词根",
+            "牢固",
+            "firm 是「牢固、坚定」：confirm 使牢固＝确认，affirm 坚定地说＝断言，infirm 不牢固的＝体弱的。",
+            false,
+            [
+                new("firmly", "firm（牢固）＋ -ly（……地）", "坚定地；坚固地"),
+                new("confirm", "con-（完全、加强）＋ firm（牢固）", "确认；批准"),
+                new("affirm", "af-（加强）＋ firm（牢固）", "断言；肯定")
+            ]),
+        new("root-fort", "root", "程度与数量", "fort", "fort", ["fort"], "词根",
+            "力量",
+            "fort 是「力量、强」：effort 使出力量＝努力，comfort 一起给力量＝安慰，fortify 加强。",
+            false,
+            [
+                new("effort", "ef-（向外）＋ fort（力量）", "努力；尝试"),
+                new("comfort", "com-（加强）＋ fort（力量）", "安慰；舒适"),
+                new("fortify", "fort（强）＋ -ify（使）", "加强；增强")
+            ]),
+        new("root-vari", "root", "方向与时间", "vari", "vari", ["vari"], "词根",
+            "变化、不同",
+            "vari 是「变化、不同」：vary 变化，various 各种各样的，variety 多样性。",
+            false,
+            [
+                new("variety", "vari（不同）＋ -ety（状态、集合）", "种类；多样"),
+                new("various", "vari（变化、不同）＋ -ous（……的）", "各种各样的；多方面的"),
+                new("invariably", "in-（不）＋ vari（变化）＋ -ably（以……方式）", "不变地；总是")
+            ]),
+        new("root-nomin", "root", "社会与公民", "nomin", "nomin", ["nomin"], "词根",
+            "名字",
+            "nomin 是「名字」：nominate 提名，nomination 提名，nominal 名义上的。",
+            false,
+            [
+                new("nominal", "nomin（名字）＋ -al（相关的）", "名义上的；有名无实的"),
+                new("nominate", "nomin（名字）＋ -ate（动词或形容词词尾）", "提名；任命"),
+                new("nominee", "nomin（名字、提名）＋ -ee（接受行为的人）", "被任命者；被提名的人")
+            ]),
+        new("root-patr", "root", "社会与公民", "patr", "patr", ["patr"], "词根",
+            "父亲、祖国",
+            "patr 是「父亲；祖国」：patriot 爱国者，patron 像父亲一样的支持者＝赞助人，patriotic 爱国的。",
+            false,
+            [
+                new("patriot", "patr（祖国）＋ -iot（人）", "爱国者"),
+                new("patron", "patr（父亲）＋ -on（人）", "赞助人；老主顾"),
+                new("patronage", "patr（父亲）＋ -on（人）＋ -age（行为）", "赞助；光顾")
+            ]),
+        new("pre-ob", "prefix", "位置与方向", "ob- / oc- / of- / op-", "ob-", ["ob-", "oc-", "of-", "op-"], "前缀",
+            "朝向、对着",
+            "ob- 是「朝着、对着；反对」，会随后面的字母变成 oc- / of- / op-：object 扔向对面＝反对，obstacle 站在对面的东西＝障碍，oppose 放在对面＝反对。",
+            false,
+            [
+                new("object", "ob-（对着）＋ ject（投掷）", "物体；反对"),
+                new("obstacle", "ob-（对着）＋ st（站）＋ -acle（物）", "障碍；妨碍"),
+                new("oppose", "op-（对着）＋ pose（放）", "反对；对抗")
+            ]),
+        new("pre-fore", "prefix", "方向与时间", "fore-", "fore-", ["fore-"], "前缀",
+            "在前、预先",
+            "fore- 就是 before 的「前」：forecast 预报，foresee 预见，forehead 头的前部＝额头。",
+            false,
+            [
+                new("foresee", "fore-（在前、预先）＋ see（看见）", "预知；预见"),
+                new("forecast", "fore-（预先、前面）＋ cast（预测）", "预报；预示"),
+                new("forehead", "fore-（预先、前面）＋ head（最前的部分）", "前额")
+            ]),
+        new("pre-se", "prefix", "位置与方向", "se-", "se-", ["se-"], "前缀",
+            "分开、离开",
+            "se- 是「分开、离开」：separate 分开，select 分出来挑＝挑选，secure 离开忧虑＝安全的。",
+            false,
+            [
+                new("separate", "se-（分开）＋ par（安排）＋ -ate（动词词尾）", "分开；分离的"),
+                new("select", "se-（分开）＋ lect（挑选）", "挑选；选拔"),
+                new("secure", "se-（离开）＋ cur（忧虑）＋ -e", "安全的；牢固的")
+            ]),
+        new("pre-para", "prefix", "位置与方向", "para-", "para-", ["para-"], "前缀",
+            "在旁边",
+            "para- 是「在旁边」：parallel 并排的＝平行的，paragraph 写在旁边的分段记号＝段落，paramedic 医护辅助人员。",
+            false,
+            [
+                new("parallel", "para-（在旁）＋ allel（彼此、另一个）", "平行线；对比"),
+                new("paragraph", "para-（在旁边）＋ graph（写、记号）", "段落；节"),
+                new("paradox", "para-（旁边、异常）＋ dox（意见、信念）", "悖论；似非而是的论点")
+            ]),
+        new("pre-be", "prefix", "共同与数量", "be-", "be-", ["be-"], "动词前缀",
+            "使、加强",
+            "be- 能把名词、形容词变成动词或加强语气：little → belittle 贬低，friend → befriend 和……交朋友，ware（小心）→ beware 当心。",
+            false,
+            [
+                new("believe", "be-（加强）＋ lieve（珍爱、看重）", "信任；料想"),
+                new("beloved", "be-（加强）＋ loved（被爱的）", "心爱的；挚爱的"),
+                new("beware", "be-（使、遍及）＋ ware（小心）", "当心")
+            ]),
+        new("pre-extra", "prefix", "位置与方向", "extra-", "extra-", ["extra-"], "前缀",
+            "超出、在……之外",
+            "extra- 是「超出、在……之外」：extraordinary 超出寻常的＝非凡的，extracurricular 课外的，extraterrestrial 地球之外的＝外星的。",
+            false,
+            [
+                new("extraordinary", "extra-（超出）＋ ordinary（普通的）", "非凡的；特别的"),
+                new("extravagant", "extra-（超出）＋ vag（游走）＋ -ant（……的）", "奢侈的；过度的"),
+                new("extracurricular", "extra-（在……之外）＋ curricular（课程的）", "课外的")
+            ]),
+        new("pre-mono", "prefix", "共同与数量", "mono-", "mono-", ["mono-"], "前缀",
+            "单一",
+            "mono- 是「单一、独」：monopoly 独家出售＝垄断，monotonous 只有一个音调的＝单调的，monologue 独白。",
+            false,
+            [
+                new("monopoly", "mono-（单独）＋ pol（卖）＋ -y（状态）", "垄断；专卖"),
+                new("monotonous", "mono-（单一）＋ ton（音调）＋ -ous（……的）", "单调的；无变化的"),
+                new("monologue", "mono-（单独）＋ logue（说话）", "独白")
+            ]),
+        new("pre-bio", "prefix", "希腊构词成分", "bio-", "bio-", ["bio-"], "前缀",
+            "生命、生物",
+            "bio- 是「生命、生物」：biology 生物学，biography 写一个人的一生＝传记，antibiotic 抗生素。",
+            false,
+            [
+                new("biology", "bio-（生命、生物）＋ -logy（研究、学科）", "生物学；生物"),
+                new("biography", "bio-（人生、生命）＋ -graphy（书写、记录）", "传记"),
+                new("autobiography", "auto-（自己）＋ bio-（生命、人生）＋ -graphy（书写、记录）", "自传")
+            ]),
+        new("pre-dia", "prefix", "位置与方向", "dia-", "dia-", ["dia-"], "前缀",
+            "穿过、之间",
+            "dia- 是「穿过、在……之间」：dialogue 在两人之间说＝对话，diameter 穿过圆心量＝直径，diagnose 看穿病情＝诊断。",
+            false,
+            [
+                new("dialogue", "dia-（之间）＋ logue（说话）", "对话；交流"),
+                new("diameter", "dia-（穿过）＋ meter（测量）", "直径"),
+                new("diagram", "dia-（穿过）＋ gram（写、画）", "图表；图解")
+            ]),
+        new("pre-an", "prefix", "否定与反向", "an- / a-（无）", "an-", ["an-"], "否定前缀",
+            "无、不",
+            "an- / a- 是希腊来源的「无、不」：anarchy 无政府状态，anonymous 无名的＝匿名的，atypical 不典型的。",
+            false,
+            [
+                new("anarchy", "an-（无）＋ archy（统治）", "无政府状态；混乱"),
+                new("anonymous", "an-（无）＋ onym（名字）＋ -ous（……的）", "匿名的；无名的"),
+                new("atypical", "a-（不）＋ typical（典型的）", "非典型的")
+            ]),
+        new("pre-a", "prefix", "方向与时间", "a-（处于）", "a-", ["a-"], "前缀",
+            "处于……状态",
+            "a- 加在名词、动词前表示「处于……状态、在……上」：asleep 睡着的，alive 活着的，ahead 在前面，aboard 在船上。",
+            false,
+            [
+                new("alive", "a-（处于……状态）＋ live（活）", "活着的；活泼的"),
+                new("awake", "a-（处于、使进入）＋ wake（醒）", "觉醒；醒来"),
+                new("asleep", "a-（处于）＋ sleep（睡眠）", "睡着的；麻木的")
+            ]),
+        new("pre-psycho", "prefix", "希腊构词成分", "psycho- / psych-", "psycho-", ["psycho-", "psych-"], "前缀",
+            "心理",
+            "psycho- 是「心理、精神」：psychology 心理学，psychologist 心理学家，psychiatrist 精神科医生。",
+            false,
+            [
+                new("psychology", "psycho-（心理）＋ -logy（学科）", "心理学；心理"),
+                new("psychological", "psycho-（心理）＋ log（研究）＋ -ical（……的）", "心理的；精神的"),
+                new("psychologist", "psycho-（心理）＋ log（研究）＋ -ist（专家）", "心理学家")
+            ]),
+        new("pre-poly", "prefix", "共同与数量", "poly-", "poly-", ["poly-"], "前缀",
+            "多",
+            "poly- 是希腊来源的「多」：polygon 多边形，polysyllable 多音节词，polytechnic 多科技术的＝理工学院。",
+            false,
+            [
+                new("polygon", "poly-（多）＋ gon（角）", "多边形"),
+                new("polymer", "poly-（多）＋ mer（部分）", "聚合物"),
+                new("polyglot", "poly-（多）＋ glot（语言）", "通晓多种语言的人")
+            ]),
+        new("pre-peri", "prefix", "位置与方向", "peri-", "peri-", ["peri-"], "前缀",
+            "周围",
+            "peri- 是「周围」：period 绕一圈的时间＝时期，perimeter 周长，periphery 周边。",
+            false,
+            [
+                new("period", "peri-（周围）＋ od（路、行程）", "周期；时期"),
+                new("periodic", "peri-（周围）＋ od（路、行程）＋ -ic（与……有关的）", "周期的"),
+                new("perimeter", "peri-（周围）＋ -meter（测量）", "周边；周围")
+            ]),
+        new("pre-mal", "prefix", "否定与反向", "mal-", "mal-", ["mal-"], "否定前缀",
+            "坏、不良",
+            "mal- 是「坏、不良、错误」：malfunction 运转不良＝故障，malnutrition 营养不良，malicious 恶意的。",
+            false,
+            [
+                new("malpractice", "mal-（坏、不当）＋ practice（执业、行为）", "玩忽职守"),
+                new("maltreat", "mal-（不良、错误）＋ treat（对待）", "虐待；滥用"),
+                new("malfunction", "mal-（不良、错误）＋ function（运转）", "故障；失灵")
+            ]),
+        new("pre-homo", "prefix", "共同与数量", "homo-", "homo-", ["homo-"], "前缀",
+            "相同",
+            "homo- 是「相同」：homogeneous 同种类的＝同质的，homonym 同形同音异义词。和「人」无关。",
+            false,
+            [
+                new("homogeneous", "homo-（相同）＋ gene（种类）＋ -ous（……的）", "同性质的"),
+                new("homograph", "homo-（相同）＋ graph（写）", "同形异义词"),
+                new("homogenize", "homo-（相同）＋ gen（种类）＋ -ize（使）", "使类同；使…均质")
+            ]),
+        new("pre-equi", "prefix", "共同与数量", "equi-", "equi-", ["equi-"], "前缀",
+            "相等",
+            "equi- 是「相等」：equivalent 价值相等的＝等价的，equilibrium 平衡，equator 把地球分成相等两半的线＝赤道。",
+            false,
+            [
+                new("equivalent", "equi-（相等）＋ val（价值、力量）＋ -ent（……的）", "等同的"),
+                new("equilibrium", "equi-（相等）＋ libr（天平）＋ -ium（状态）", "平衡；平静"),
+                new("equivocal", "equi-（相等）＋ voc（声音、说法）＋ -al（……的）", "模棱两可的；模糊的")
+            ]),
+        new("suf-ary", "suffix", "形容词后缀", "-ary", "-ary", ["-ary"], "形容词后缀",
+            "与……有关的；相关的人或物",
+            "-ary 多构成形容词「与……有关的」，也可表示人、物或场所：military 军事的，documentary 纪录的；纪录片，library 放书的地方＝图书馆。",
+            false,
+            [
+                new("military", "milit（士兵）＋ -ary（与……有关的）", "adj. 军事的"),
+                new("library", "libr（书）＋ -ary（场所）", "n. 图书馆"),
+                new("primary", "prim（第一）＋ -ary（与……有关的）", "adj. 主要的；初级的")
+            ]),
+        new("suf-ory", "suffix", "形容词后缀", "-ory", "-ory", ["-ory"], "形容词后缀",
+            "与……有关的；相关场所",
+            "-ory 多构成形容词「与……有关的」，也可以是场所：satisfactory 令人满意的，compulsory 强制的，laboratory 实验室。",
+            false,
+            [
+                new("factory", "fact（制作）＋ -ory（场所）", "n. 工厂"),
+                new("laboratory", "laborat（工作）＋ -ory（场所）", "n. 实验室"),
+                new("satisfactory", "satisfact（满足）＋ -ory（……的）", "adj. 令人满意的")
+            ]),
+        new("suf-ish", "suffix", "形容词后缀", "-ish", "-ish", ["-ish"], "形容词后缀",
+            "像……的；有……特点的",
+            "-ish 加在名词、形容词后表示「像……的、有点……的」：childish 孩子气的，selfish 自私的，reddish 微红的。国名后表示语言或民族：English、British。",
+            false,
+            [
+                new("childish", "child（孩子）＋ -ish（像……的）", "adj. 孩子气的"),
+                new("selfish", "self（自己）＋ -ish（有……特点的）", "adj. 自私的"),
+                new("foolish", "fool（傻瓜）＋ -ish（像……的）", "adj. 愚蠢的")
+            ]),
+        new("suf-ian", "suffix", "名词后缀", "-ian", "-ian", ["-ian"], "名词后缀",
+            "……的人；……的",
+            "-ian 表示「……人；……的」：musician 音乐家，politician 政治家，Canadian 加拿大人；加拿大的。",
+            false,
+            [
+                new("musician", "music（音乐）＋ -ian（……的人）", "n. 音乐家"),
+                new("politician", "politic（政治的）＋ -ian（……的人）", "n. 政治家"),
+                new("Italian", "Ital(y)（意大利）＋ -ian（……的；……人）", "adj. 意大利的；n. 意大利人")
+            ]),
+        new("suf-acy", "suffix", "名词后缀", "-acy", "-acy", ["-acy"], "名词后缀",
+            "性质、状态",
+            "-acy 把形容词变成名词，表示性质、状态：accurate → accuracy 准确性，private → privacy 隐私，democracy 民主。",
+            false,
+            [
+                new("accuracy", "accur(ate)（准确的）＋ -acy（性质）", "n. 准确性"),
+                new("privacy", "priv(ate)（私人的）＋ -acy（状态）", "n. 隐私；独处"),
+                new("literacy", "liter（文字）＋ -acy（状态）", "n. 读写能力")
+            ]),
+        new("suf-ics", "suffix", "名词后缀", "-ics", "-ics", ["-ics"], "名词后缀",
+            "学科、技术",
+            "-ics 表示「学科、技术」，形式像复数但常作单数用：physics 物理学，economics 经济学，mathematics 数学。",
+            false,
+            [
+                new("physics", "phys（自然）＋ -ics（学科）", "n. 物理学；物理现象"),
+                new("mathematics", "mathemat（学习、知识）＋ -ics（学科）", "n. 数学"),
+                new("politics", "polit（城市、公共事务）＋ -ics（活动、学科）", "n. 政治；政治活动")
+            ]),
+        new("suf-graphy", "suffix", "名词后缀", "-graphy", "-graphy", ["-graphy"], "名词后缀",
+            "书写、记录",
+            "-graphy 来自 graph（写、画），表示「书写、记录的学问或作品」：geography 描绘地球＝地理，photography 摄影，biography 传记。",
+            false,
+            [
+                new("geography", "geo-（地球、土地）＋ -graphy（描绘、记录）", "n. 地理"),
+                new("biography", "bio-（人生、生命）＋ -graphy（书写、记录）", "n. 传记"),
+                new("autobiography", "auto-（自己）＋ bio-（生命、人生）＋ -graphy（书写、记录）", "n. 自传")
+            ]),
+        new("suf-some", "suffix", "形容词后缀", "-some", "-some", ["-some"], "形容词后缀",
+            "引起……的；有……倾向的",
+            "-some 构成形容词，表示「引起……的、有……倾向的」：troublesome 惹麻烦的，tiresome 令人厌倦的，handsome 原指好用的＝英俊的。",
+            false,
+            [
+                new("awesome", "awe（敬畏）＋ -some（引起……的）", "adj. 令人敬畏的；令人惊叹的"),
+                new("troublesome", "trouble（烦恼、麻烦）＋ -some（引起……的）", "adj. 令人烦恼的；讨厌的"),
+                new("tiresome", "tire（使疲倦、使厌烦）＋ -some（引起……的）", "adj. 烦人的；令人讨厌的")
+            ]),
+        new("suf-th", "suffix", "名词后缀", "-th", "-th", ["-th"], "名词后缀",
+            "性质、状态",
+            "-th 把形容词或动词变成名词：grow → growth 增长，wide → width 宽度，true → truth 真相。也用于序数词：fourth、tenth。",
+            false,
+            [
+                new("growth", "grow（生长）＋ -th（状态）", "n. 增长；发展"),
+                new("width", "wid(e)（宽的）＋ -th（性质、度量）", "n. 宽度"),
+                new("truth", "tru(e)（真实的）＋ -th（性质、状态）", "n. 真相；真理")
+            ]),
+        new("suf-ia", "suffix", "名词后缀", "-ia", "-ia", ["-ia"], "名词后缀",
+            "状态；病症",
+            "-ia 常见于学术和医学词，表示状态、病症或领域：insomnia 失眠，nostalgia 怀旧，media 媒体。",
+            false,
+            [
+                new("insomnia", "in-（无）＋ somn（睡眠）＋ -ia（状态）", "n. 失眠症"),
+                new("pneumonia", "pneumon（肺）＋ -ia（疾病）", "n. 肺炎"),
+                new("nostalgia", "nost（回家）＋ alg（痛）＋ -ia（状态）", "n. 怀旧；乡愁")
+            ]),
+        new("suf-ar", "suffix", "形容词后缀", "-ar", "-ar", ["-ar"], "形容词后缀",
+            "……的",
+            "-ar 构成形容词「……的」：popular 大众的，similar 相似的，circular 圆形的。少数词里表示人：scholar 学者，liar 说谎者。",
+            false,
+            [
+                new("popular", "popul（人民、大众）＋ -ar（与……有关的）", "adj. 流行的；受欢迎的"),
+                new("similar", "simil（相似）＋ -ar（形容词词尾）", "adj. 相似的"),
+                new("solar", "sol（太阳）＋ -ar（相关的）", "adj. 太阳的；日光的")
+            ]),
+        new("suf-et", "suffix", "名词后缀", "-et / -ette", "-et", ["-et", "-ette"], "名词后缀",
+            "小",
+            "-et / -ette 是「小」：pocket 小口袋，booklet 小册子，cigarette 小雪茄＝香烟。",
+            false,
+            [
+                new("pocket", "pock（袋）＋ -et（小）", "n. 衣袋；口袋"),
+                new("packet", "pack（包）＋ -et（小）", "n. 小包；数据包"),
+                new("booklet", "book（书）＋ -let（小）", "n. 小册子")
+            ]),
+        new("suf-ess", "suffix", "名词后缀", "-ess", "-ess", ["-ess"], "名词后缀",
+            "女性",
+            "-ess 表示女性：actress 女演员，hostess 女主人，princess 公主，waitress 女服务员。",
+            false,
+            [
+                new("actress", "act(o)r（演员）＋ -ess（女性）", "n. 女演员"),
+                new("hostess", "host（主人）＋ -ess（女性）", "n. 女主人"),
+                new("princess", "prince（王子）＋ -ess（女性）", "n. 公主；王妃")
+            ]),
+        new("suf-dom", "suffix", "名词后缀", "-dom", "-dom", ["-dom"], "名词后缀",
+            "状态、领域",
+            "-dom 表示「状态、身份、领域」：free → freedom 自由，wise → wisdom 智慧，king → kingdom 王国。",
+            false,
+            [
+                new("wisdom", "wis(e)（明智的、慎虑的）＋ -dom（状态、领域）", "n. 智慧；明智"),
+                new("freedom", "free（自由的）＋ -dom（状态、领域）", "n. 自由；直率"),
+                new("kingdom", "king（国王、君主）＋ -dom（状态、领域）", "n. 王国；领域")
+            ]),
+        new("suf-eer", "suffix", "名词后缀", "-eer", "-eer", ["-eer"], "名词后缀",
+            "从事……的人",
+            "-eer 表示「从事……的人」：engineer 工程师，volunteer 志愿者，pioneer 先驱。",
+            false,
+            [
+                new("engineer", "engine（机械）＋ -eer（专业人员）", "n. 工程师"),
+                new("volunteer", "volunt（意愿）＋ -eer（人）", "n. 志愿者"),
+                new("pioneer", "pion（步兵）＋ -eer（人）", "n. 先驱；开拓者")
+            ]),
+        new("suf-itude", "suffix", "名词后缀", "-itude", "-itude", ["-itude"], "名词后缀",
+            "性质、状态、程度",
+            "-itude 把形容词变成抽象名词：grateful → gratitude 感激，apt → aptitude 天资，altitude 高度。",
+            false,
+            [
+                new("altitude", "alt（高）＋ -itude（状态、程度）", "n. 高度；高地"),
+                new("gratitude", "grat（使愉快、使满意）＋ -itude（状态、程度）", "n. 感激"),
+                new("latitude", "lat（宽）＋ -itude（程度）", "n. 纬度；界限")
             ])
     ];
 
@@ -1399,6 +2318,25 @@ public static class RootAffixGuide
         if (string.IsNullOrWhiteSpace(id)) return null;
         return Entries.FirstOrDefault(e => e.Id.Equals(id.Trim(), StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>
+    /// How a handbook entry appears in the mistake book: its form, plus its first sense when another
+    /// entry is written the same way (in- / im-（不） and in- / im-（向内）).
+    /// </summary>
+    public static string MistakeLabel(RootAffixEntry entry)
+    {
+        var shared = Entries.Count(other => other.Form.Equals(entry.Form, StringComparison.OrdinalIgnoreCase)) > 1;
+        var sense = entry.Meaning.Split(['、', '；', '，'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? entry.Meaning;
+        return shared ? $"{entry.Form}（{sense}）" : entry.Form;
+    }
+
+    /// <summary>Handbook entries the mistake book holds from the quiz.</summary>
+    public static IReadOnlyList<string> MistakeEntryIds(IEnumerable<MistakeBookItem> items) =>
+        items.Select(item => item.ContextItemId ?? "")
+            .Where(id => id.StartsWith(MistakeBookStore.GuideItemPrefix, StringComparison.Ordinal))
+            .Select(id => id[MistakeBookStore.GuideItemPrefix.Length..])
+            .Where(id => FindById(id) != null)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>All handbook entries that list this spelling, in handbook order.</summary>
     public static IReadOnlyList<RootAffixEntry> EntriesForForm(string? form)
@@ -1536,10 +2474,24 @@ public static class RootAffixGuide
         return result;
     }
 
-    public static IReadOnlyList<RootAffixQuizQuestion> BuildStarterQuiz(string scope = "starter", int count = 8, int? seed = null)
+    /// <summary>
+    /// Builds a round of handbook questions. Scope "mistakes" quizzes only <paramref name="onlyEntryIds"/>
+    /// (the entries in the mistake book). Wrong options never share a core character with the answer, so
+    /// 「向内、投入」 is not offered next to 「向内、进入」.
+    /// </summary>
+    public static IReadOnlyList<RootAffixQuizQuestion> BuildStarterQuiz(string scope = "starter", int count = 8, int? seed = null,
+        IReadOnlyCollection<string>? onlyEntryIds = null)
     {
         var rng = seed.HasValue ? new Random(seed.Value) : Random.Shared;
-        var pool = scope.Trim().ToLowerInvariant() switch
+        var key = scope.Trim().ToLowerInvariant();
+        if (key == "mistakes")
+        {
+            var ids = new HashSet<string>(onlyEntryIds ?? [], StringComparer.OrdinalIgnoreCase);
+            // count 0 reviews every missed entry.
+            var missed = Entries.Where(e => ids.Contains(e.Id)).OrderBy(_ => rng.Next()).Take(count <= 0 ? int.MaxValue : count).ToArray();
+            return missed.Select((entry, i) => BuildQuestion(entry, i, rng)).ToArray();
+        }
+        var pool = key switch
         {
             "prefix" => Entries.Where(e => e.Category == "prefix" && e.Id != "pre-multi").ToArray(),
             "suffix" => Entries.Where(e => e.Category == "suffix").ToArray(),
@@ -1550,39 +2502,91 @@ public static class RootAffixGuide
         if (pool.Length < 4) pool = Entries.Where(e => e.IsStarter).ToArray();
 
         var selected = pool.OrderBy(_ => rng.Next()).Take(Math.Clamp(count, 4, Math.Min(12, pool.Length))).ToArray();
-        var questions = new List<RootAffixQuizQuestion>(selected.Length);
+        return selected.Select((entry, i) => BuildQuestion(entry, i, rng)).ToArray();
+    }
 
-        for (var i = 0; i < selected.Length; i++)
+    /// <summary>
+    /// 错题重练: each missed entry is asked again with the options it had when it was missed (in a new
+    /// order); an older mistake saved without its options gets a fresh question.
+    /// </summary>
+    public static IReadOnlyList<RootAffixQuizQuestion> BuildMistakeQuiz(IReadOnlyList<MistakeBookItem> mistakes, int count = 8, Random? rng = null)
+    {
+        rng ??= Random.Shared;
+        var picked = mistakes
+            .Select(m => (Item: m, Entry: (m.ContextItemId ?? "").StartsWith(MistakeBookStore.GuideItemPrefix, StringComparison.Ordinal)
+                ? FindById(m.ContextItemId![MistakeBookStore.GuideItemPrefix.Length..]) : null))
+            .Where(x => x.Entry != null)
+            .GroupBy(x => x.Entry!.Id).Select(g => g.First())
+            .OrderByDescending(x => x.Item.Weight + rng.NextDouble() * 3)
+            .Take(count <= 0 ? int.MaxValue : count)
+            .ToArray();
+        return picked.Select((x, i) =>
         {
-            var target = selected[i];
+            var entry = x.Entry!;
+            if (x.Item.QuizOptions is { Count: >= 2 } options && x.Item.QuizAnswer is { } answer && options.Contains(answer))
+            {
+                var shuffled = options.OrderBy(_ => rng.Next()).ToArray();
+                return new RootAffixQuizQuestion(
+                    string.IsNullOrWhiteSpace(x.Item.ContextSentence) ? $"「{entry.Form}」通常表示什么含义？" : x.Item.ContextSentence!,
+                    entry.Form,
+                    entry.Role,
+                    shuffled,
+                    Array.IndexOf(shuffled, answer),
+                    $"正确答案：{answer}。{entry.Form}（{entry.Role}）＝「{entry.Meaning}」。{entry.BeginnerTip}",
+                    entry.Examples.Select(e => e.Word).ToArray(),
+                    entry.Id);
+            }
+            return BuildQuestion(entry, i, rng);
+        }).OrderBy(_ => rng.Next()).ToArray();
+    }
+
+    // Three wrong options that do not mean the same as the answer, preferring the target's own category.
+    private static List<string> WrongOptions(IEnumerable<(string Option, string Meaning)> sameCategory, IEnumerable<(string Option, string Meaning)> others,
+        string answerOption, string answerMeaning, Random rng)
+    {
+        bool Distinct((string Option, string Meaning) c) =>
+            !c.Option.Equals(answerOption, StringComparison.OrdinalIgnoreCase) && !GlossSenses.Similar(c.Meaning, answerMeaning);
+        var picked = new List<string>();
+        foreach (var source in new[] { sameCategory, others })
+        {
+            foreach (var c in source.Where(Distinct).OrderBy(_ => rng.Next()))
+            {
+                if (picked.Count >= 3) break;
+                // Wrong options must not mean the same as each other either.
+                if (picked.Any(p => p.Equals(c.Option, StringComparison.OrdinalIgnoreCase))) continue;
+                picked.Add(c.Option);
+            }
+        }
+        return picked;
+    }
+
+    private static RootAffixQuizQuestion BuildQuestion(RootAffixEntry target, int i, Random rng)
+    {
+        {
             var useWordDeduction = i % 3 == 2 && target.Examples.Count > 0;
             if (useWordDeduction)
             {
                 var ex = target.Examples[rng.Next(target.Examples.Count)];
-                var distractorPool = Entries
-                    .Where(e => e.Id != target.Id && e.Category == target.Category)
-                    .SelectMany(e => e.Examples)
-                    .Where(other => !other.Meaning.Equals(ex.Meaning, StringComparison.OrdinalIgnoreCase)
-                                    && !other.Word.Equals(ex.Word, StringComparison.OrdinalIgnoreCase))
-                    .Select(other => other.Meaning)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(_ => rng.Next())
-                    .Take(3)
-                    .ToList();
+                (string, string) Pair(RootAffixExample other) => (other.Meaning, other.Meaning);
+                var distractorPool = WrongOptions(
+                    Entries.Where(e => e.Id != target.Id && e.Category == target.Category).SelectMany(e => e.Examples)
+                        .Where(other => !other.Word.Equals(ex.Word, StringComparison.OrdinalIgnoreCase)).Select(Pair),
+                    Entries.Where(e => e.Id != target.Id && e.Category != target.Category).SelectMany(e => e.Examples).Select(Pair),
+                    ex.Meaning, ex.Meaning, rng);
                 if (distractorPool.Count == 3)
                 {
                     var options = distractorPool.Append(ex.Meaning).OrderBy(_ => rng.Next()).ToArray();
                     var correctIdx = Array.IndexOf(options, ex.Meaning);
                     var roleWord = target.Category switch { "prefix" => "前缀", "suffix" => "后缀", _ => "词根" };
-                    questions.Add(new RootAffixQuizQuestion(
+                    return new RootAffixQuizQuestion(
                         $"已知{roleWord}「{target.Form}」表示「{target.Meaning}」，推测单词 {ex.Word} 最可能的意思是？",
                         ex.Word,
                         $"{target.Form} · {target.Role}",
                         options,
                         correctIdx,
                         $"{ex.Word} ＝ {ex.Formula} → {ex.Meaning}。{target.BeginnerTip}",
-                        target.Examples.Select(e => e.Word).ToArray()));
-                    continue;
+                        target.Examples.Select(e => e.Word).ToArray(),
+                        target.Id);
                 }
             }
 
@@ -1590,14 +2594,11 @@ public static class RootAffixGuide
             var correctOption = target.Category == "suffix"
                 ? $"{target.Role} · 表「{target.Meaning}」"
                 : target.Meaning;
-            var wrongOptions = Entries
-                .Where(e => e.Id != target.Id && e.Category == target.Category && !e.Meaning.Equals(target.Meaning, StringComparison.OrdinalIgnoreCase))
-                .Select(e => e.Category == "suffix" ? $"{e.Role} · 表「{e.Meaning}」" : e.Meaning)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Where(opt => !opt.Equals(correctOption, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(_ => rng.Next())
-                .Take(3)
-                .ToList();
+            (string, string) Option(RootAffixEntry e) => (e.Category == "suffix" ? $"{e.Role} · 表「{e.Meaning}」" : e.Meaning, e.Meaning);
+            var wrongOptions = WrongOptions(
+                Entries.Where(e => e.Id != target.Id && e.Category == target.Category).Select(Option),
+                Entries.Where(e => e.Id != target.Id && e.Category != target.Category && (e.Category == "suffix") == (target.Category == "suffix")).Select(Option),
+                correctOption, target.Meaning, rng);
 
             var finalOptions = wrongOptions.Append(correctOption).OrderBy(_ => rng.Next()).ToArray();
             var answerIdx = Array.IndexOf(finalOptions, correctOption);
@@ -1608,16 +2609,15 @@ public static class RootAffixGuide
                 "suffix" => $"单词末尾出现「{target.Form}」（如 {sampleWords}），通常是什么词性、表示什么？",
                 _ => $"核心词根「{target.Form}」（常见于 {sampleWords}）的核心含义是什么？"
             };
-            questions.Add(new RootAffixQuizQuestion(
+            return new RootAffixQuizQuestion(
                 prompt,
                 target.Form,
                 target.Role,
                 finalOptions,
                 answerIdx,
                 $"{target.Form}（{target.Role}）＝「{target.Meaning}」。{target.BeginnerTip}",
-                target.Examples.Select(e => e.Word).ToArray()));
+                target.Examples.Select(e => e.Word).ToArray(),
+                target.Id);
         }
-
-        return questions;
     }
 }

@@ -721,7 +721,13 @@ public partial class MainWindow
 
     private void RootAffixGuideButton_Click(object sender,RoutedEventArgs e)=>OpenRootAffixGuide(focusEntryId:null);
 
-    private void OpenRootAffixGuide(string? focusEntryId,MnemonicPart? part=null)
+    private Core.RootAffixQuizProgressStore? _rootAffixQuizProgress;
+    private Core.RootAffixQuizProgressStore RootAffixQuizProgress=>_rootAffixQuizProgress??=new(
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MemoLex","root-affix-quiz.json"));
+
+    internal void OpenRootAffixMistakeQuiz(int limit)=>OpenRootAffixGuide(focusEntryId:null,openMistakeQuiz:true);
+
+    private void OpenRootAffixGuide(string? focusEntryId,MnemonicPart? part=null,bool openMistakeQuiz=false)
     {
         var dialog=Desktop.RootAffixGuideDialog.Build(
             this,
@@ -731,8 +737,13 @@ public partial class MainWindow
             openPractice:(form,meaning)=>OpenMorphemePractice(form,meaning,ValidWord(_word)?_word:""),
             focusEntryId:focusEntryId,
             partEntry:part==null?null:_mnemonics.HandbookEntryFor(part.Form,part.Role,part.Meaning),
-            partPracticeMeaning:part?.Meaning);
+            partPracticeMeaning:part?.Meaning,
+            mistakeBook:_mistakeBook,
+            quizProgress:RootAffixQuizProgress,
+            openMistakeQuiz:openMistakeQuiz,
+            mistakeQuizCount:_preferences.MistakeLimitMorpheme);
         dialog.ShowDialog();
+        UpdateContextReviewButtons();
     }
 
     // Every block opens the handbook: its own entry when there is one, otherwise a card built for it.
@@ -742,7 +753,7 @@ public partial class MainWindow
         else OpenRootAffixGuide(null,part);
     }
 
-    private void OpenMorphemePractice(string form,string meaning,string currentWord)
+    private bool OpenMorphemePractice(string form,string meaning,string currentWord)
     {
         var group=MorphemeGroupPractice.Build(
             _mnemonics,form,meaning,currentWord,
@@ -751,7 +762,7 @@ public partial class MainWindow
         if(group==null)
         {
             StatusText.Text=$"「{form}」词族成员数量不足，暂无法组成辨析练习。";
-            return;
+            return false;
         }
         var dialog=Desktop.MorphemeGroupPracticeDialog.Build(
             this,group,
@@ -760,6 +771,26 @@ public partial class MainWindow
             mistakeBook:_mistakeBook);
         dialog.ShowDialog();
         UpdateContextReviewButtons();
+        return true;
+    }
+
+    /// <summary>
+    /// 「练这组」 for one 词根词缀 mistake: a round in the mistake-review style, every question asking
+    /// for a word of that entry's family, answers counting toward the entry's mistake.
+    /// </summary>
+    private bool OpenGuideEntryMistakePractice(string entryId)
+    {
+        var items=_mistakeBook.List(MistakeBookStore.CategoryMorpheme)
+            .Where(i=>i.ContextItemId==MistakeBookStore.GuideItemPrefix+entryId).Take(1).ToArray();
+        var round=items.Length==0?null:MorphemeGroupPractice.BuildGuideMistakeRound(
+            _mnemonics,items,w=>_dictionary.Lookup(w)?.DisplayMeaning,1,null,questionsPerEntry:10);
+        if(round==null)return false;
+        Desktop.MorphemeGroupPracticeDialog.Build(this,round,
+            speak:(w,accent)=>PlaySpeechAsync(w,accent),
+            lookupWord:w=>_=LoadWordAsync(w),
+            mistakeBook:_mistakeBook).ShowDialog();
+        UpdateContextReviewButtons();
+        return true;
     }
 
     private string LocalNotesHint()=>_displayedNotes.Length>0?$"本地助记 · {_displayedNotes.Length} 条":"暂无助记，点击「编辑助记」添加。";

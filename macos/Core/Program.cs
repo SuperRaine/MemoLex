@@ -100,6 +100,7 @@ internal sealed class CoreService : IDisposable
     private readonly ContextSentenceStore _contextSentences;
     private readonly SpellingMistakeStore _spellingMistakes;
     private readonly MistakeBookStore _mistakeBook;
+    private readonly RootAffixQuizProgressStore _quizProgress;
     private readonly TokenStore _tokens = new();
     private readonly MaiMemoClient _api;
     private readonly ExampleSentenceClient _examples = new();
@@ -122,6 +123,7 @@ internal sealed class CoreService : IDisposable
         _contextSentences = new(Path.Combine(profile, "context-sentences.json"));
         _spellingMistakes = new(Path.Combine(profile, "spelling-mistakes.json"));
         _mistakeBook = new(Path.Combine(profile, "mistake-book.json"));
+        _quizProgress = new(Path.Combine(profile, "root-affix-quiz.json"));
         _api = new(_tokens);
         _onlineDictionary = new(_translation);
         _ready = new(async () => { await _dictionary.LoadAsync(); await Task.WhenAll(_related.LoadAsync(), _chinese.LoadAsync(), _notes.LoadAsync()); });
@@ -201,7 +203,7 @@ internal sealed class CoreService : IDisposable
                     {
                         entry,
                         familyCount = _notes.CountMorphemeFamily(entry.PrimaryKey, ""),
-                        practiceCount = _notes.CountMorphemeFamily(entry.PrimaryKey, entry.Meaning),
+                        practiceCount = MorphemeGroupPractice.PracticeCount(_notes, entry, entry.Meaning),
                         practiceMeaning = entry.Meaning
                     }).ToArray()
                 };
@@ -217,9 +219,75 @@ internal sealed class CoreService : IDisposable
                 };
             }
             case "mnemonic.guideQuiz":
+                if (T(p, "scope") == "mistakes")
+                    return RootAffixGuide.BuildMistakeQuiz(_mistakeBook.List(MistakeBookStore.CategoryMorpheme), Number(p, "count", 8, 0, 1000));
                 return RootAffixGuide.BuildStarterQuiz(
                     T(p, "scope", "starter"),
-                    Number(p, "count", 8, 4, 12));
+                    T(p, "scope") == "mistakes" ? Number(p, "count", 8, 0, 1000) : Number(p, "count", 8, 4, 12),
+                    null,
+                    RootAffixGuide.MistakeEntryIds(_mistakeBook.List(MistakeBookStore.CategoryMorpheme)));
+            case "mnemonic.guideEntry":
+                return RootAffixGuide.FindById(T(p, "id"));
+            case "mistakes.groupQuiz":
+            {
+                var picked = p.TryGetProperty("words", out var wordList) && wordList.ValueKind == JsonValueKind.Array
+                    ? wordList.EnumerateArray().Select(e => e.GetString() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase)
+                    : null;
+                var items = _mistakeBook.List(MistakeBookStore.CategoryGroup).Where(i => picked == null || picked.Contains(i.Word)).ToArray();
+                var limit = Number(p, "count", 10, 0, 1000);
+                return MorphemeGroupPractice.BuildMistakeRound(_notes, items, candidate => _dictionary.Lookup(candidate)?.DisplayMeaning,
+                    limit == 0 ? items.Length : limit);
+            }
+            case "mistakes.guideQuiz":
+            {
+                var picked = p.TryGetProperty("words", out var guideWords) && guideWords.ValueKind == JsonValueKind.Array
+                    ? guideWords.EnumerateArray().Select(e => e.GetString() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase)
+                    : null;
+                var items = _mistakeBook.List(MistakeBookStore.CategoryMorpheme).Where(i => picked == null || picked.Contains(i.Word)).ToArray();
+                var limit = Number(p, "count", 8, 0, 1000);
+                // perEntry > 1: the 「练这组」 of one mistake, several questions from its family.
+                var perEntry = Number(p, "perEntry", 1, 1, 30);
+                return MorphemeGroupPractice.BuildGuideMistakeRound(_notes, items, candidate => _dictionary.Lookup(candidate)?.DisplayMeaning,
+                    limit == 0 ? items.Length : limit, null, perEntry);
+            }
+            case "guideQuiz.state":
+                return new
+                {
+                    progress = _quizProgress.Load(),
+                    mistakeCount = RootAffixGuide.MistakeEntryIds(_mistakeBook.List(MistakeBookStore.CategoryMorpheme)).Count
+                };
+            case "guideQuiz.saveProgress":
+            {
+                var questions = p.TryGetProperty("questions", out var list)
+                    ? list.Deserialize<RootAffixQuizQuestion[]>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [] : [];
+                var progress = new RootAffixQuizProgress(T(p, "scope", "starter"), questions,
+                    Number(p, "index", 0, 0, 100), Number(p, "correct", 0, 0, 100), Number(p, "selected", -1, -1, 3));
+                if (questions.Length == 0 || progress.Index >= questions.Length) _quizProgress.Clear();
+                else _quizProgress.Save(progress);
+                return new { ok = true };
+            }
+            case "guideQuiz.clearProgress":
+                _quizProgress.Clear();
+                return new { ok = true };
+            case "guideQuiz.record":
+            {
+                // One mistake-book item per handbook entry, named the same way on both platforms.
+                if (RootAffixGuide.FindById(T(p, "entryId")) is not { } quizEntry) return new { ok = false };
+                var label = RootAffixGuide.MistakeLabel(quizEntry);
+                if (p.TryGetProperty("correct", out var ok) && ok.ValueKind == JsonValueKind.True)
+                    _mistakeBook.RecordRight(label, MistakeBookStore.CategoryMorpheme);
+                else
+                {
+                    // The options shown, so the review asks the question the same way.
+                    var shown = p.TryGetProperty("options", out var opts) && opts.ValueKind == JsonValueKind.Array
+                        ? opts.EnumerateArray().Select(e => e.GetString() ?? "").ToArray() : null;
+                    _mistakeBook.RecordWrong(label, MistakeBookStore.CategoryMorpheme, Null(T(p, "chosen")),
+                        Null(T(p, "prompt")), Null(T(p, "answer")) is { } answer ? "正确答案：" + answer : null,
+                        MistakeBookStore.GuideItemPrefix + quizEntry.Id,
+                        shown, Null(T(p, "answer")), T(p, "kind", "text"));
+                }
+                return new { ok = true };
+            }
             case "mnemonic.preview":
             {
                 var previewPos = MnemonicParts.ExtractPrimaryPos(_dictionary.Lookup(word)?.DisplayMeaning);

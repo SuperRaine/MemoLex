@@ -59,6 +59,9 @@ internal static class GlossSenses
         return items.Select((g, i) => (g, i)).ToDictionary(x => x.g, x => items[Find(x.i)]);
     }
 
+    /// <summary>Whether two glosses share a core character, i.e. could be read as the same meaning.</summary>
+    public static bool Similar(string a, string b) => Core(a).Overlaps(Core(b));
+
     /// <summary>The sense a gloss outside the notes (a handbook line) belongs to.</summary>
     public static string? Match(string gloss, Dictionary<string, string> groups)
     {

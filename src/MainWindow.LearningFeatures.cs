@@ -448,7 +448,57 @@ public partial class MainWindow
                 return null;
             },
             addToCloudNotepad: cloudAdd,
-            activeNotepadTitle: activePad?.Title);
+            activeNotepadTitle: activePad?.Title,
+            openMorphemeQuiz: limit => Dispatcher.BeginInvoke(() => OpenRootAffixMistakeQuiz(limit)),
+            openGuideEntry: id => Dispatcher.BeginInvoke(() => OpenRootAffixGuide(id)),
+            practiceGroup: (form, meaning) => OpenMorphemePractice(form, meaning, ""),
+            practiceGuideEntry: OpenGuideEntryMistakePractice,
+            getQuizLimit: category => category switch
+            {
+                MistakeBookStore.CategorySentence => _preferences.MistakeLimitSentence,
+                MistakeBookStore.CategoryMorpheme => _preferences.MistakeLimitMorpheme,
+                MistakeBookStore.CategoryGroup => _preferences.MistakeLimitGroup,
+                _ => _preferences.MistakeLimitSpelling
+            },
+            setQuizLimit: (category, limit) =>
+            {
+                switch (category)
+                {
+                    case MistakeBookStore.CategorySentence: _preferences.MistakeLimitSentence = limit; break;
+                    case MistakeBookStore.CategoryMorpheme: _preferences.MistakeLimitMorpheme = limit; break;
+                    case MistakeBookStore.CategoryGroup: _preferences.MistakeLimitGroup = limit; break;
+                    default: _preferences.MistakeLimitSpelling = limit; break;
+                }
+                _preferences.Save();
+            },
+            startRootQuiz: (ownerWindow, items) =>
+            {
+                var round = MorphemeGroupPractice.BuildGuideMistakeRound(_mnemonics, items, w => _dictionary.Lookup(w)?.DisplayMeaning, items.Count);
+                if (round == null)
+                {
+                    StatusText.Text = "这些词根词缀的词族成员不足，暂时无法出题。";
+                    return;
+                }
+                Desktop.MorphemeGroupPracticeDialog.Build(ownerWindow, round,
+                    speak: (w, accent) => PlaySpeechAsync(w, accent),
+                    lookupWord: w => _ = LoadWordAsync(w),
+                    mistakeBook: _mistakeBook).ShowDialog();
+                UpdateContextReviewButtons();
+            },
+            startGroupQuiz: (ownerWindow, items) =>
+            {
+                var round = MorphemeGroupPractice.BuildMistakeRound(_mnemonics, items, w => _dictionary.Lookup(w)?.DisplayMeaning, items.Count);
+                if (round == null)
+                {
+                    StatusText.Text = "这些错题的词族成员不足，暂时无法出题。";
+                    return;
+                }
+                Desktop.MorphemeGroupPracticeDialog.Build(ownerWindow, round,
+                    speak: (w, accent) => PlaySpeechAsync(w, accent),
+                    lookupWord: w => _ = LoadWordAsync(w),
+                    mistakeBook: _mistakeBook).ShowDialog();
+                UpdateContextReviewButtons();
+            });
         dialog.ShowDialog();
         _mistakeBook.MarkViewed();
         UpdateContextReviewButtons();

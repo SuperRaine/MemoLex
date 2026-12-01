@@ -23,6 +23,7 @@ struct RootAffixGuideView: View {
     @State private var quizAnswered = false
     @State private var quizSelected = -1
     @State private var quizFinished = false
+    @State private var quizMistakeCount = 0
 
     private let tabTitles = ["零基础入门", "高频前后缀", "核心词根", "入门小测"]
 
@@ -107,6 +108,13 @@ struct RootAffixGuideView: View {
             entries = result["entries"].list
         }
         loading = false
+        if model.rootAffixOpenMistakeQuiz {
+            model.rootAffixOpenMistakeQuiz = false
+            quizScope = "mistakes"
+            activeTab = 3
+            await startQuiz()
+            return
+        }
         if let part = partRow {
             switchTab(part["entry"]["category"].text == "root" ? 2 : 1)
             await toggleFamily(for: part["entry"], forceExpand: true)
@@ -128,7 +136,7 @@ struct RootAffixGuideView: View {
             }
         }
         if index == 3 && quizQuestions.isEmpty {
-            Task { await startQuiz() }
+            Task { if !(await resumeQuiz()) { await startQuiz() } }
         }
     }
 
@@ -440,7 +448,8 @@ struct RootAffixGuideView: View {
 
     // MARK: - Tab 3: 入门小测
     private var quizTab: some View {
-        let scopes = [("starter", "零基础必学"), ("prefix", "高频前缀"), ("suffix", "高频后缀"), ("root", "核心词根"), ("all", "综合测验")]
+        var scopes = [("starter", "零基础必学"), ("prefix", "高频前缀"), ("suffix", "高频后缀"), ("root", "核心词根"), ("all", "综合测验")]
+        if quizMistakeCount > 0 || quizScope == "mistakes" { scopes.append(("mistakes", "错题重练 (\(quizMistakeCount))")) }
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 HStack(spacing: 6) {
@@ -598,23 +607,93 @@ struct RootAffixGuideView: View {
         }
     }
 
+    /// Questions in a mistake review, as set in the mistake book (0 reviews every entry).
+    private var mistakeQuizCount: Int {
+        UserDefaults.standard.object(forKey: "mistakeLimit.morpheme") as? Int ?? 8
+    }
+
     private func startQuiz() async {
-        if let result = try? await model.core.request("mnemonic.guideQuiz", ["scope": .string(quizScope), "count": .number(8)]) {
+        let count = quizScope == "mistakes" ? mistakeQuizCount : 8
+        if let result = try? await model.core.request("mnemonic.guideQuiz", ["scope": .string(quizScope), "count": .number(Double(count))]) {
             quizQuestions = result.list
+        }
+        if quizQuestions.isEmpty && quizScope == "mistakes" {
+            // Nothing left to review: go back to the starter set.
+            quizScope = "starter"
+            if let result = try? await model.core.request("mnemonic.guideQuiz", ["scope": .string(quizScope), "count": .number(8)]) {
+                quizQuestions = result.list
+            }
         }
         quizIndex = 0
         quizCorrect = 0
         quizAnswered = false
         quizSelected = -1
         quizFinished = false
+        await saveQuizProgress()
+        await refreshQuizMistakes()
+    }
+
+    /// Continue an unfinished round from the last visit.
+    private func resumeQuiz() async -> Bool {
+        guard let state = try? await model.core.request("guideQuiz.state") else { return false }
+        quizMistakeCount = state["mistakeCount"].integer
+        let saved = state["progress"]
+        let questions = saved["questions"].list
+        guard !questions.isEmpty, questions.indices.contains(saved["index"].integer) else { return false }
+        quizScope = saved["scope"].text.isEmpty ? "starter" : saved["scope"].text
+        quizQuestions = questions
+        quizIndex = saved["index"].integer
+        quizCorrect = saved["correct"].integer
+        quizSelected = saved["selected"].integer
+        quizAnswered = quizSelected >= 0
+        quizFinished = false
+        return true
+    }
+
+    private func refreshQuizMistakes() async {
+        if let state = try? await model.core.request("guideQuiz.state") {
+            quizMistakeCount = state["mistakeCount"].integer
+        }
+    }
+
+    private func saveQuizProgress() async {
+        if quizFinished || quizQuestions.isEmpty {
+            _ = try? await model.core.request("guideQuiz.clearProgress")
+            return
+        }
+        _ = try? await model.core.request("guideQuiz.saveProgress", [
+            "scope": .string(quizScope),
+            "questions": .array(quizQuestions),
+            "index": .number(Double(quizIndex)),
+            "correct": .number(Double(quizCorrect)),
+            "selected": .number(Double(quizAnswered ? quizSelected : -1))
+        ])
     }
 
     private func answerQuiz(_ idx: Int) {
         guard !quizFinished, !quizAnswered, quizQuestions.indices.contains(quizIndex) else { return }
         quizAnswered = true
         quizSelected = idx
-        if idx == quizQuestions[quizIndex]["correctIndex"].integer {
+        let question = quizQuestions[quizIndex]
+        let correctIndex = question["correctIndex"].integer
+        let options = question["options"].list.map(\.text)
+        if idx == correctIndex {
             quizCorrect += 1
+        }
+        // Wrong answers go to the mistake book's 词根词缀 category; right answers count toward removal.
+        Task {
+            _ = try? await model.core.request("guideQuiz.record", [
+                "entryId": .string(question["entryId"].text),
+                "correct": .bool(idx == correctIndex),
+                "chosen": .string(options.indices.contains(idx) ? options[idx] : ""),
+                "prompt": .string(question["prompt"].text),
+                "answer": .string(options.indices.contains(correctIndex) ? options[correctIndex] : ""),
+                // The options shown, so the review asks the question the same way.
+                "options": J.strings(options), "kind": .string("text")
+            ])
+            await model.refreshMistakeBook()
+            await saveQuizProgress()
+            await refreshQuizMistakes()
         }
     }
 
@@ -630,5 +709,6 @@ struct RootAffixGuideView: View {
         if quizIndex >= quizQuestions.count {
             quizFinished = true
         }
+        Task { await saveQuizProgress() }
     }
 }

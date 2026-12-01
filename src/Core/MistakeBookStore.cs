@@ -15,7 +15,12 @@ public sealed record MistakeBookItem(
     DateTimeOffset FirstWrongAt = default,
     DateTimeOffset UpdatedAt = default,
     string? Category = null,
-    string? ContextItemId = null);
+    string? ContextItemId = null,
+    // The options shown when the question was missed, so a review asks it the same way.
+    IReadOnlyList<string>? QuizOptions = null,
+    string? QuizAnswer = null,
+    // "word": English words of a family; "text": the handbook quiz's meaning options.
+    string? QuizKind = null);
 
 public sealed record MistakeRightResult(
     bool WasInBook,
@@ -26,6 +31,14 @@ public sealed class MistakeBookStore
 {
     public const string CategorySpelling = "spelling";
     public const string CategorySentence = "sentence";
+    /// <summary>Handbook quiz mistakes, one item per root or affix entry.</summary>
+    public const string CategoryMorpheme = "morpheme";
+    /// <summary>「练这组」 mistakes, one item per word, with the family it was practised in.</summary>
+    public const string CategoryGroup = "group";
+    /// <summary>ContextItemId of a handbook-quiz mistake: "guide:" + entry id.</summary>
+    public const string GuideItemPrefix = "guide:";
+    /// <summary>ContextItemId of a 「练这组」 mistake: "group:" + form + "|" + sense.</summary>
+    public const string GroupItemPrefix = "group:";
 
     public const int WrongDelta = 3;
     public const int RightDelta = 1;
@@ -109,8 +122,20 @@ public sealed class MistakeBookStore
             return CategorySpelling;
         if (s.Equals(CategorySentence, StringComparison.OrdinalIgnoreCase) || s.Contains("例句"))
             return CategorySentence;
+        if (s.Equals(CategoryGroup, StringComparison.OrdinalIgnoreCase) || s.Contains("练这组"))
+            return CategoryGroup;
+        if (s.Equals(CategoryMorpheme, StringComparison.OrdinalIgnoreCase) || s.Contains("词根") || s.Contains("词缀"))
+            return CategoryMorpheme;
         return null;
     }
+
+    private static string ReasonOf(string category) => category switch
+    {
+        CategorySentence => "例句填空",
+        CategoryMorpheme => "词根词缀",
+        CategoryGroup => "练这组",
+        _ => "拼写错误"
+    };
 
     private static string KeyOf(string? category, string word) => $"{NormalizeCategory(category) ?? CategorySpelling}:{word.Trim()}";
 
@@ -194,6 +219,8 @@ public sealed class MistakeBookStore
                 return _items.TryGetValue(KeyOf(cat, clean), out var exact) ? exact : null;
             if (_items.TryGetValue(KeyOf(CategorySpelling, clean), out var sp)) return sp;
             if (_items.TryGetValue(KeyOf(CategorySentence, clean), out var se)) return se;
+            if (_items.TryGetValue(KeyOf(CategoryMorpheme, clean), out var mo)) return mo;
+            if (_items.TryGetValue(KeyOf(CategoryGroup, clean), out var gr)) return gr;
             return null;
         }
     }
@@ -267,17 +294,23 @@ public sealed class MistakeBookStore
         string? wrongInput = null,
         string? contextSentence = null,
         string? contextTranslation = null,
-        string? contextItemId = null)
+        string? contextItemId = null,
+        IReadOnlyList<string>? quizOptions = null,
+        string? quizAnswer = null,
+        string? quizKind = null)
     {
         var cleanWord = (word ?? "").Trim();
+        // A question is kept only when its answer is one of its options.
+        var options = quizOptions?.Where(o => !string.IsNullOrWhiteSpace(o)).Select(o => o.Trim()).Distinct().Take(8).ToArray();
+        var hasQuiz = options is { Length: >= 2 } && quizAnswer != null && options.Contains(quizAnswer.Trim());
         if (cleanWord.Length is < 1 or > 100)
             throw new ArgumentException("请输入有效单词。", nameof(word));
 
         var category = NormalizeCategory(reason);
-        // Mistake book strictly collects only spelling mistakes and sentence-quiz mistakes.
+        // Mistake book collects spelling, sentence-quiz and root/affix mistakes only.
         if (category == null) return null;
 
-        var cleanReason = category == CategorySentence ? "例句填空" : "拼写错误";
+        var cleanReason = ReasonOf(category);
         var cleanWrong = string.IsNullOrWhiteSpace(wrongInput) ? null : wrongInput.Trim();
         if (cleanWrong != null && cleanWrong.Length > 100) cleanWrong = cleanWrong[..100];
         var cleanSentence = string.IsNullOrWhiteSpace(contextSentence) ? null : contextSentence.Trim();
@@ -304,6 +337,9 @@ public sealed class MistakeBookStore
                     ContextSentence = cleanSentence ?? existing.ContextSentence,
                     ContextTranslation = cleanTrans ?? existing.ContextTranslation,
                     ContextItemId = cleanItemId ?? existing.ContextItemId,
+                    QuizOptions = hasQuiz ? options : existing.QuizOptions,
+                    QuizAnswer = hasQuiz ? quizAnswer!.Trim() : existing.QuizAnswer,
+                    QuizKind = hasQuiz ? quizKind ?? "text" : existing.QuizKind,
                     UpdatedAt = now
                 };
             }
@@ -321,7 +357,10 @@ public sealed class MistakeBookStore
                     FirstWrongAt: now,
                     UpdatedAt: now,
                     Category: category,
-                    ContextItemId: cleanItemId);
+                    ContextItemId: cleanItemId,
+                    QuizOptions: hasQuiz ? options : null,
+                    QuizAnswer: hasQuiz ? quizAnswer!.Trim() : null,
+                    QuizKind: hasQuiz ? quizKind ?? "text" : null);
             }
             _items[key] = updated;
             _lastWrongAt = now >= _lastWrongAt ? now : _lastWrongAt.AddTicks(1);
@@ -450,13 +489,16 @@ public sealed class MistakeBookStore
                     continue;
                 }
                 var cat = NormalizeCategory(item.Category) ?? NormalizeCategory(item.LastReason);
-                // Drop legacy flashcard/morpheme entries so the Mistake Book only retains spelling & sentence quiz items.
+                // Drop legacy entries whose category the book no longer keeps.
                 if (cat == null)
                 {
                     migrated = true;
                     continue;
                 }
-                var normalizedReason = cat == CategorySentence ? "例句填空" : "拼写错误";
+                // 「练这组」 mistakes were first stored with the handbook quiz ones; they have their own book now.
+                if (cat == CategoryMorpheme && item.ContextItemId?.StartsWith(GroupItemPrefix, StringComparison.Ordinal) == true)
+                    cat = CategoryGroup;
+                var normalizedReason = ReasonOf(cat);
                 var normalized = item with
                 {
                     Word = item.Word.Trim(),

@@ -50,6 +50,8 @@ enum EnglishAccent: String, CaseIterable {
     @Published var rootAffixFocusID: String? = nil
     /// Card for a building block without a handbook entry, shown at the top of the handbook.
     @Published var rootAffixPartEntry: J? = nil
+    /// Open the handbook straight on the quiz, reviewing the root/affix mistakes.
+    @Published var rootAffixOpenMistakeQuiz = false
     @Published var recallMode = false
     @Published var recallProgress: Double = 0
     @Published var recallReady = false
@@ -963,7 +965,15 @@ enum EnglishAccent: String, CaseIterable {
         return "已清除全部 \(active.count) 类本机缓存与记录。"
     }
 
+    func openRootAffixMistakeQuiz() {
+        rootAffixPartEntry = nil
+        rootAffixFocusID = nil
+        rootAffixOpenMistakeQuiz = true
+        sheet = .rootAffixGuide
+    }
+
     func openRootAffixGuide(focusEntryID: String? = nil) {
+        rootAffixOpenMistakeQuiz = false
         rootAffixPartEntry = nil
         rootAffixFocusID = focusEntryID
         sheet = .rootAffixGuide
@@ -977,9 +987,53 @@ enum EnglishAccent: String, CaseIterable {
             guard let result = try? await core.request("mnemonic.guideFor", [
                 "form": .string(part["form"].text), "role": .string(part["role"].text), "meaning": .string(part["meaning"].text)
             ]), result != .null else { return }
+            rootAffixOpenMistakeQuiz = false
             rootAffixPartEntry = result
             rootAffixFocusID = result["entry"]["id"].text
             sheet = .rootAffixGuide
+        }
+    }
+
+    /// 「练这组」 for one handbook entry kept in the mistake book: a mistake-review round whose
+    /// questions all come from that entry's family.
+    func openGuideEntryPractice(word: String) {
+        Task {
+            let result = try? await core.request("mistakes.guideQuiz", ["words": J.strings([word]), "count": .number(1), "perEntry": .number(10)])
+            if let result, result != .null, !result["questions"].list.isEmpty {
+                morphemePracticeGroup = result
+                sheet = .morphemePractice
+            } else {
+                status = "「\(word)」的内置词族和例词不足 2 个，暂时无法练这组。"
+            }
+        }
+    }
+
+    /// Random review of handbook-quiz mistakes in the 「练这组」 style.
+    func openGuideMistakeQuiz(words: [String]?, limit: Int) {
+        Task {
+            var params: [String: J] = ["count": .number(Double(limit))]
+            if let words { params["words"] = J.strings(words) }
+            let result = try? await core.request("mistakes.guideQuiz", params)
+            if let result, result != .null, !result["questions"].list.isEmpty {
+                morphemePracticeGroup = result
+                sheet = .morphemePractice
+            } else {
+                status = "这些词根词缀的词族成员不足，暂时无法出题。"
+            }
+        }
+    }
+
+    func openGroupMistakeQuiz(words: [String]?, limit: Int) {
+        Task {
+            var params: [String: J] = ["count": .number(Double(limit))]
+            if let words { params["words"] = J.strings(words) }
+            let result = try? await core.request("mistakes.groupQuiz", params)
+            if let result, result != .null, !result["questions"].list.isEmpty {
+                morphemePracticeGroup = result
+                sheet = .morphemePractice
+            } else {
+                status = "这些错题的词族成员不足，暂时无法出题。"
+            }
         }
     }
 

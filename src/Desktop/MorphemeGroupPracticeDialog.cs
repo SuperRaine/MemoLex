@@ -17,7 +17,7 @@ internal static class MorphemeGroupPracticeDialog
         Action<string>? lookupWord = null,
         MistakeBookStore? mistakeBook = null)
     {
-        var dialog = InputDialog.Shell(owner, $"{group.FormKind}「{group.RootForm}」同组辨析", out _);
+        var dialog = InputDialog.Shell(owner, group.Title ?? $"{group.FormKind}「{group.RootForm}」同组辨析", out _);
         dialog.Width = 740;
         dialog.Height = Math.Min(650, SystemParameters.WorkArea.Height - 60);
         dialog.MinWidth = 580;
@@ -58,12 +58,16 @@ internal static class MorphemeGroupPracticeDialog
         var titleStack = new StackPanel();
         var titleText = new TextBlock
         {
-            Text = $"{group.FormKind} {group.RootForm}（{group.RootMeaning}）· 词族辨析",
+            Text = group.Title ?? $"{group.FormKind} {group.RootForm}（{group.RootMeaning}）· 词族辨析",
             FontSize = 19,
             FontWeight = FontWeights.Bold
         };
         titleText.SetResourceReference(TextBlock.ForegroundProperty, "InkStrongBrush");
-        var subtitleText = InputDialog.Text(group.Members.Count == 2
+        var subtitleText = InputDialog.Text(group.Title != null
+            ? group.RootForm == "词根词缀错题"
+                ? $"共 {group.Questions.Count} 题，答错过的题目按当时的选项重做，其余题目从词族中出题。"
+                : $"共 {group.Questions.Count} 题，每题的选项都来自这个单词所在的词族。"
+            : group.Members.Count == 2
             ? "这组只有两个词，看释义拼出单词。"
             : group.FamilyCount > group.Members.Count
                 ? $"词族共 {group.FamilyCount} 个词，本轮随机取 {group.Members.Count} 个；每题重新抽取答案和选项。"
@@ -193,20 +197,28 @@ internal static class MorphemeGroupPracticeDialog
         var answeredCorrectly = false;
         var missedCurrent = false;
         var spellingAttempts = 0;
+        var recordedMiss = false;
         var wrongPicked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var finished = false;
 
         MorphemePracticeMember? CurrentMember() =>
             finished || currentIndex >= questions.Count ? null : group.Members[questions[currentIndex].Answer];
+        MorphemePracticeQuestion? CurrentQuestion() =>
+            finished || currentIndex >= questions.Count ? null : questions[currentIndex];
 
         void StartQuiz(bool newRound)
         {
-            if (newRound) questions = new List<MorphemePracticeQuestion>(MorphemeGroupPractice.BuildRound(group.Members.Count, group.Questions.Count));
+            // A mixed mistake review keeps each question's own family options; only the order changes.
+            if (newRound) questions = group.Title != null
+                ? group.Questions.OrderBy(_ => Random.Shared.Next()).ToList()
+                : new List<MorphemePracticeQuestion>(MorphemeGroupPractice.BuildRound(group.Members.Count, group.Questions.Count, null,
+                    MorphemeGroupPractice.ClashByIndex(group.Members, group.RootMeaning)));
             currentIndex = 0;
             firstTryCorrect = 0;
             answeredCorrectly = false;
             missedCurrent = false;
             spellingAttempts = 0;
+            recordedMiss = false;
             wrongPicked.Clear();
             finished = false;
             feedbackText.Visibility = Visibility.Collapsed;
@@ -322,7 +334,8 @@ internal static class MorphemeGroupPracticeDialog
             var current = group.Members[question.Answer];
             reviewGrid.Visibility = Visibility.Collapsed;
             scoreBadgeText.Text = $"一次答对 {firstTryCorrect} / {currentIndex + (answeredCorrectly ? 1 : 0)}";
-            hintToggleBtn.Visibility = answeredCorrectly ? Visibility.Collapsed : Visibility.Visible;
+            // A handbook-quiz question has no word to build a clue from.
+            hintToggleBtn.Visibility = answeredCorrectly || current.IsText ? Visibility.Collapsed : Visibility.Visible;
             nextBtn.Content = currentIndex + 1 < questions.Count ? "下一题 →" : "查看总结";
             nextBtn.Visibility = answeredCorrectly ? Visibility.Visible : Visibility.Collapsed;
             if (!answeredCorrectly && wrongPicked.Count == 0 && spellingAttempts == 0)
@@ -346,14 +359,16 @@ internal static class MorphemeGroupPracticeDialog
                 return;
             }
 
-            stepLabel.Text = $"第 {currentIndex + 1} / {questions.Count} 题 · 选择对应的英文单词";
-            questionText.Text = $"哪个词表示「{current.PromptMeaning}」？";
+            stepLabel.Text = $"第 {currentIndex + 1} / {questions.Count} 题 · " + (current.IsText ? "选择正确的含义" : "选择对应的英文单词");
+            questionText.Text = question.Prompt ?? $"哪个词表示「{current.PromptMeaning}」？";
             spellingPanel.Visibility = Visibility.Collapsed;
             cardsGrid.Visibility = Visibility.Visible;
             cardsGrid.Columns = question.Choices.Count <= 4 ? 2 : 3;
             footerHint.Text = answeredCorrectly
                 ? "按空格或回车进入下一题，也可点卡片上的「查词」深入查看"
-                : $"快捷键：数字键 1–{question.Choices.Count} 选择单词 · 每题的答案和选项都重新抽取";
+                : group.Title != null
+                    ? $"快捷键：数字键 1–{question.Choices.Count} 选择"
+                    : $"快捷键：数字键 1–{question.Choices.Count} 选择单词 · 每题的答案和选项都重新抽取";
             for (var i = 0; i < question.Choices.Count; i++)
                 cardsGrid.Children.Add(BuildMemberCard(group.Members[question.Choices[i]], i, revealAll: answeredCorrectly));
         }
@@ -387,25 +402,8 @@ internal static class MorphemeGroupPracticeDialog
 
             var rightBadges = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(rightBadges, Dock.Right);
-            if (member.IsUserWord)
-            {
-                var userTag = new Border
-                {
-                    CornerRadius = new CornerRadius(6),
-                    Padding = new Thickness(5, 1.5, 5, 1.5),
-                    Margin = new Thickness(4, 0, 0, 0),
-                    Background = ThemeManager.Res("WarnBgBrush", "#FFF7E6", "#332614"),
-                    Child = new TextBlock
-                    {
-                        Text = "查过/收藏",
-                        FontSize = 9.5,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = ThemeManager.Res("WarnFgBrush", "#9A5207", "#F8C76A")
-                    }
-                };
-                rightBadges.Children.Add(userTag);
-            }
-            if ((revealAll || isWrong) && lookupWord != null)
+            // Question cards carry no hints: no 查过/收藏 tag, and 查词 only in the round summary.
+            if (finished && lookupWord != null && !member.IsText)
             {
                 var jumpBtn = new Button
                 {
@@ -428,18 +426,23 @@ internal static class MorphemeGroupPracticeDialog
             var wordTb = new TextBlock
             {
                 Text = member.Word,
-                FontSize = 17,
-                FontWeight = FontWeights.Bold,
+                FontSize = member.IsText ? 14 : 17,
+                FontWeight = member.IsText ? FontWeights.SemiBold : FontWeights.Bold,
                 VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis
+                TextWrapping = member.IsText ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                TextTrimming = member.IsText ? TextTrimming.None : TextTrimming.CharacterEllipsis
             };
             wordTb.SetResourceReference(TextBlock.ForegroundProperty, "InkStrongBrush");
             topBar.Children.Add(wordTb);
             stack.Children.Add(topBar);
 
-            stack.Children.Add(BuildSegmentChips(member, showMeanings: revealAll || isWrong));
+            if (!member.IsText) stack.Children.Add(BuildSegmentChips(member, showMeanings: revealAll || isWrong));
 
-            if (revealAll || isWrong)
+            if (member.IsText)
+            {
+                // A meaning option is its own text: nothing more to reveal.
+            }
+            else if (revealAll || isWrong)
             {
                 var meaningTb = new TextBlock
                 {
@@ -499,14 +502,52 @@ internal static class MorphemeGroupPracticeDialog
             return btn;
         }
 
+        // A word from a 词根词缀 mistake review counts toward that handbook entry; any other
+        // 「练这组」 word is kept in the 练这组 book with its own family.
+        RootAffixEntry? GuideOf(MorphemePracticeMember member) =>
+            member.GuideEntryId is { } id ? RootAffixGuide.FindById(id) : null;
+
+        void RecordMiss(MorphemePracticeMember current, string answer)
+        {
+            if (recordedMiss || mistakeBook == null) return;
+            recordedMiss = true;
+            try
+            {
+                if (GuideOf(current) is { } entry)
+                {
+                    // Keep the options shown, so the review asks this question the same way.
+                    var question = CurrentQuestion();
+                    var shown = question?.Choices.Select(i => group.Members[i].Word).ToArray();
+                    mistakeBook.RecordWrong(RootAffixGuide.MistakeLabel(entry), MistakeBookStore.CategoryMorpheme, answer,
+                        question?.Prompt ?? $"「{entry.Form}」：哪个词表示「{current.PromptMeaning}」？", "正确答案：" + current.Word,
+                        MistakeBookStore.GuideItemPrefix + entry.Id,
+                        shown is { Length: >= 2 } ? shown : null, current.Word, current.IsText ? "text" : "word");
+                    return;
+                }
+                // A mixed review keeps each word's own family.
+                var form = current.GroupForm ?? group.RootForm;
+                var sense = current.GroupMeaning ?? group.RootMeaning;
+                var kind = form.EndsWith('-') ? "前缀" : form.StartsWith('-') ? "后缀" : "词根";
+                mistakeBook.RecordWrong(current.Word, MistakeBookStore.CategoryGroup, answer,
+                    $"{kind}「{form}」：哪个词表示「{current.PromptMeaning}」？", current.Explanation,
+                    MistakeBookStore.GroupItemPrefix + form + "|" + sense);
+            }
+            catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or ArgumentException) { }
+        }
+
         void MarkCorrect(MorphemePracticeMember current)
         {
             answeredCorrectly = true;
-            if (!missedCurrent) firstTryCorrect++;
-            feedbackText.Text = $"✓ 正确！{current.Word}：{current.Explanation}";
+            if (!missedCurrent)
+            {
+                firstTryCorrect++;
+                if (GuideOf(current) is { } entry) mistakeBook?.RecordRight(RootAffixGuide.MistakeLabel(entry), MistakeBookStore.CategoryMorpheme);
+                else mistakeBook?.RecordRight(current.Word, MistakeBookStore.CategoryGroup);
+            }
+            feedbackText.Text = current.IsText ? $"✓ 正确！{current.Explanation}" : $"✓ 正确！{current.Word}：{current.Explanation}";
             feedbackText.Foreground = ThemeManager.Hex(ThemeManager.IsDark ? "#34D399" : "#0E7C55");
             feedbackText.Visibility = Visibility.Visible;
-            if (speak != null) _ = speak(current.Word, EnglishAccent.American);
+            if (speak != null && !current.IsText) _ = speak(current.Word, EnglishAccent.American);
             Render();
             nextBtn.Focus();
         }
@@ -527,8 +568,11 @@ internal static class MorphemeGroupPracticeDialog
                 return;
             }
             missedCurrent = true;
+            RecordMiss(current, picked.Word);
             wrongPicked.Add(picked.Word);
-            ShowMiss($"✗ {picked.Word} 表示「{picked.PromptMeaning}」，再看看其他词缀！");
+            ShowMiss(picked.IsText ? $"✗ 「{picked.Word}」不对，再看看其他选项。"
+                : picked.PromptMeaning.Length > 0 ? $"✗ {picked.Word} 表示「{picked.PromptMeaning}」，再看看其他词缀！"
+                : $"✗ {picked.Word} 不对，再看看其他词。");
             Render();
         }
 
@@ -543,6 +587,7 @@ internal static class MorphemeGroupPracticeDialog
                 return;
             }
             missedCurrent = true;
+            RecordMiss(current, typed);
             spellingAttempts++;
             if (spellingAttempts >= 2)
             {
@@ -571,6 +616,7 @@ internal static class MorphemeGroupPracticeDialog
             answeredCorrectly = false;
             missedCurrent = false;
             spellingAttempts = 0;
+            recordedMiss = false;
             wrongPicked.Clear();
             spellingBox.Text = "";
             feedbackText.Visibility = Visibility.Collapsed;

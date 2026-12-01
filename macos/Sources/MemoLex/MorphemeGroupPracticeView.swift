@@ -15,6 +15,7 @@ struct MorphemeGroupPracticeView: View {
     @State private var finished = false
     @State private var spellingText = ""
     @State private var spellingAttempts = 0
+    @State private var recordedMiss = false
 
     private var rootForm: String { group["rootForm"].text }
     private var rootMeaning: String { group["rootMeaning"].text }
@@ -30,6 +31,8 @@ struct MorphemeGroupPracticeView: View {
         return members[question["answer"].integer]
     }
     private var isSpelling: Bool { question.map { $0["choices"].list.isEmpty } ?? false }
+    /// A handbook-quiz question replayed with its Chinese meaning options.
+    private var isTextQuestion: Bool { currentQuestion?["isText"].flag ?? false }
     private var choiceMembers: [J] {
         (question?["choices"].list ?? []).map(\.integer).filter { members.indices.contains($0) }.map { members[$0] }
     }
@@ -37,7 +40,15 @@ struct MorphemeGroupPracticeView: View {
         var seen = Set<Int>()
         return questions.map { $0["answer"].integer }.filter { members.indices.contains($0) && seen.insert($0).inserted }.map { members[$0] }
     }
+    /// Set for a mixed 「练这组」 mistake review, whose questions each use their own family.
+    private var mixedTitle: String { group["title"].text }
+
     private var subtitle: String {
+        if !mixedTitle.isEmpty {
+            return rootForm == "词根词缀错题"
+                ? "共 \(group["questions"].list.count) 题，答错过的题目按当时的选项重做，其余题目从词族中出题。"
+                : "共 \(group["questions"].list.count) 题，每题的选项都来自这个单词所在的词族。"
+        }
         let family = group["familyCount"].integer
         if members.count == 2 { return "这组只有两个词，看释义拼出单词。" }
         if family > members.count { return "词族共 \(family) 个词，本轮随机取 \(members.count) 个；每题重新抽取答案和选项。" }
@@ -47,11 +58,11 @@ struct MorphemeGroupPracticeView: View {
     var body: some View {
         let cols = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
         VStack(spacing: 0) {
-            DialogHeader(title: "\(group["formKind"].text)「\(rootForm)」同组辨析") { model.sheet = nil }
+            DialogHeader(title: mixedTitle.isEmpty ? "\(group["formKind"].text)「\(rootForm)」同组辨析" : mixedTitle) { model.sheet = nil }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("\(group["formKind"].text) \(rootForm)（\(rootMeaning)）· 词族辨析")
+                        Text(mixedTitle.isEmpty ? "\(group["formKind"].text) \(rootForm)（\(rootMeaning)）· 词族辨析" : mixedTitle)
                             .font(.system(size: 19, weight: .bold))
                         Text(subtitle)
                             .font(.system(size: 11.5))
@@ -74,11 +85,11 @@ struct MorphemeGroupPracticeView: View {
                     HStack {
                         Text(finished
                              ? "本轮练习完成"
-                             : "第 \(currentIndex + 1) / \(max(1, questions.count)) 题 · \(isSpelling ? "拼写单词" : "选择对应的英文单词")")
+                             : "第 \(currentIndex + 1) / \(max(1, questions.count)) 题 · \(isSpelling ? "拼写单词" : isTextQuestion ? "选择正确的含义" : "选择对应的英文单词")")
                             .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(Palette.deep)
                         Spacer()
-                        if !finished && !answeredCorrectly {
+                        if !finished && !answeredCorrectly && !isTextQuestion {
                             Button("词缀提示") { showAffixHint = true }
                                 .buttonStyle(PillButtonStyle())
                                 .help("查看本题正确答案的词缀线索")
@@ -92,7 +103,9 @@ struct MorphemeGroupPracticeView: View {
                             .font(.system(size: 17, weight: .bold))
                             .fixedSize(horizontal: false, vertical: true)
                     } else if let current = currentQuestion {
-                        Text(isSpelling ? "拼出表示「\(current["promptMeaning"].text)」的单词" : "哪个词表示「\(current["promptMeaning"].text)」？")
+                        Text(isSpelling ? "拼出表示「\(current["promptMeaning"].text)」的单词"
+                             : !(question?["prompt"].text ?? "").isEmpty ? question?["prompt"].text ?? ""
+                             : "哪个词表示「\(current["promptMeaning"].text)」？")
                             .font(.system(size: 18, weight: .bold))
                             .fixedSize(horizontal: false, vertical: true)
                         if showAffixHint {
@@ -158,6 +171,7 @@ struct MorphemeGroupPracticeView: View {
                             ? "按空格或回车进入下一题，也可点卡片上的「查词」深入查看"
                             : isSpelling
                                 ? "输入后按回车检查，拼错两次会显示答案"
+                                : !mixedTitle.isEmpty ? "快捷键：数字键 1–\(choiceMembers.count) 选择"
                                 : "快捷键：数字键 1–\(choiceMembers.count) 选择单词 · 每题的答案和选项都重新抽取")
                         .font(.system(size: 11))
                         .foregroundStyle(Palette.muted)
@@ -200,10 +214,10 @@ struct MorphemeGroupPracticeView: View {
     private func memberCard(member: J, index: Int, revealAll: Bool) -> some View {
         let word = member["word"].text
         let meaning = member["meaning"].text
-        let isUserWord = member["isUserWord"].flag
         let isAnswer = currentQuestion?["word"].text.caseInsensitiveCompare(word) == .orderedSame
         let isWrong = wrongPicked.contains(word.lowercased())
-        let showDetail = revealAll || isWrong
+        let isText = member["isText"].flag
+        let showDetail = (revealAll || isWrong) && !isText
 
         let bgColor: Color = {
             if revealAll && isAnswer { return Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.14) }
@@ -226,19 +240,12 @@ struct MorphemeGroupPracticeView: View {
                         .background(Palette.wash, in: Circle())
                 }
                 Text(word)
-                    .font(.system(size: 16.5, weight: .bold))
+                    .font(.system(size: isText ? 13.5 : 16.5, weight: isText ? .semibold : .bold))
                     .foregroundStyle(Palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
-                if isUserWord {
-                    Text("查过/收藏")
-                        .fixedSize()
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.65, green: 0.34, blue: 0.03))
-                        .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(Color(red: 0.96, green: 0.62, blue: 0.04).opacity(0.16), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                }
-                if showDetail {
+                // Question cards carry no hints: no 查过/收藏 tag, and 查词 only in the round summary.
+                if finished && !isText {
                     Button("查词") {
                         model.sheet = nil
                         model.lookup(word)
@@ -283,7 +290,10 @@ struct MorphemeGroupPracticeView: View {
                 }
             }
 
-            if showDetail {
+            if isText {
+                // A meaning option is its own text: nothing more to reveal.
+                EmptyView()
+            } else if showDetail {
                 Text(meaning)
                     .font(.system(size: 12))
                     .foregroundStyle(isAnswer && revealAll ? Palette.ink : Palette.muted)
@@ -324,7 +334,12 @@ struct MorphemeGroupPracticeView: View {
 
     private func startQuiz(newRound: Bool) {
         let provided = group["questions"].list
-        questions = newRound || provided.isEmpty ? Self.buildRound(memberCount: members.count, count: max(provided.count, 10)) : provided
+        if !mixedTitle.isEmpty {
+            // A mixed review keeps each question's own family options; only the order changes.
+            questions = newRound ? provided.shuffled() : provided
+        } else {
+            questions = newRound || provided.isEmpty ? Self.buildRound(memberCount: members.count, count: max(provided.count, 10), clashes: group["clashes"].list.map { Set($0.list.map { $0.integer }) }) : provided
+        }
         currentIndex = 0
         firstTryCorrect = 0
         answeredCorrectly = false
@@ -336,12 +351,15 @@ struct MorphemeGroupPracticeView: View {
         finished = false
         spellingText = ""
         spellingAttempts = 0
+        recordedMiss = false
     }
 
     /// Mirrors MorphemeGroupPractice.BuildRound in the shared core: each answer is drawn
     /// independently and each question gets its own options; two words means spelling.
-    static func buildRound(memberCount: Int, count: Int) -> [J] {
+    /// clashes[i]: members never shown with member i (synonyms, spelling variants).
+    static func buildRound(memberCount: Int, count: Int, clashes: [Set<Int>] = []) -> [J] {
         guard memberCount >= 2 else { return [] }
+        func clash(_ a: Int, _ b: Int) -> Bool { a < clashes.count && clashes[a].contains(b) }
         var result: [J] = []
         var previous = Set<Int>()
         for _ in 0..<count {
@@ -350,12 +368,21 @@ struct MorphemeGroupPracticeView: View {
                 result.append(.object(["answer": .number(Double(answer)), "choices": .array([])]))
                 continue
             }
-            let size = min(4, memberCount)
+            // Synonyms of the answer, or of another option, are never shown together.
+            let usable = (0..<memberCount).filter { $0 != answer && !clash($0, answer) }.count
+            if usable <= 1 {
+                result.append(.object(["answer": .number(Double(answer)), "choices": .array([])]))
+                continue
+            }
             var choices: [Int] = []
             for _ in 0..<8 {
-                let others = (0..<memberCount).filter { $0 != answer }.shuffled().prefix(size - 1)
-                choices = (Array(others) + [answer]).shuffled()
-                if memberCount <= size || Set(choices) != previous { break }
+                var others: [Int] = []
+                for i in (0..<memberCount).shuffled() where others.count < 3 {
+                    if i == answer || clash(i, answer) || others.contains(where: { clash($0, i) }) { continue }
+                    others.append(i)
+                }
+                choices = (others + [answer]).shuffled()
+                if usable < 4 || Set(choices) != previous { break }
             }
             previous = Set(choices)
             result.append(.object(["answer": .number(Double(answer)), "choices": .array(choices.map { .number(Double($0)) })]))
@@ -363,12 +390,58 @@ struct MorphemeGroupPracticeView: View {
         return result
     }
 
+    // 「练这组」 mistakes go to the mistake book's 练这组 category, one per word, with the word's own family.
+    private func recordMiss(_ current: J, answer: String) {
+        guard !recordedMiss else { return }
+        recordedMiss = true
+        let word = current["word"].text
+        // A word from a 词根词缀 mistake review counts toward that handbook entry.
+        let guide = current["guideEntryId"].text
+        if !guide.isEmpty {
+            // Keep the options shown, so the review asks this question the same way.
+            let shown = choiceMembers.map { $0["word"].text }
+            let asked = question?["prompt"].text ?? ""
+            var params: [String: J] = [
+                "entryId": .string(guide), "correct": .bool(false), "chosen": .string(answer),
+                "prompt": .string(asked.isEmpty ? "哪个词表示「\(current["promptMeaning"].text)」？" : asked), "answer": .string(word),
+                "kind": .string(current["isText"].flag ? "text" : "word")
+            ]
+            if shown.count >= 2 { params["options"] = J.strings(shown) }
+            Task {
+                _ = try? await model.core.request("guideQuiz.record", params)
+                await model.refreshMistakeBook()
+            }
+            return
+        }
+        let form = current["groupForm"].text.isEmpty ? rootForm : current["groupForm"].text
+        let sense = current["groupForm"].text.isEmpty ? rootMeaning : current["groupMeaning"].text
+        let kind = form.hasSuffix("-") ? "前缀" : form.hasPrefix("-") ? "后缀" : "词根"
+        let prompt = "\(kind)「\(form)」：哪个词表示「\(current["promptMeaning"].text)」？"
+        Task {
+            _ = await model.recordMistakeWrong(word: word, reason: "group", wrongInput: answer,
+                                               contextSentence: prompt, contextTranslation: current["explanation"].text,
+                                               contextItemId: "group:\(form)|\(sense)")
+        }
+    }
+
     private func markCorrect(_ word: String, explanation: String) {
         answeredCorrectly = true
-        if !missedCurrent { firstTryCorrect += 1 }
-        feedback = "✓ 正确！\(word)：\(explanation)"
+        if !missedCurrent {
+            firstTryCorrect += 1
+            let guide = currentQuestion?["guideEntryId"].text ?? ""
+            if guide.isEmpty {
+                Task { _ = await model.recordMistakeRight(word: word, category: "group") }
+            } else {
+                Task {
+                    _ = try? await model.core.request("guideQuiz.record", ["entryId": .string(guide), "correct": .bool(true)])
+                    await model.refreshMistakeBook()
+                }
+            }
+        }
+        let isText = currentQuestion?["isText"].flag ?? false
+        feedback = isText ? "✓ 正确！\(explanation)" : "✓ 正确！\(word)：\(explanation)"
         feedbackCorrect = true
-        model.speakWord(word, accent: .american)
+        if !isText { model.speakWord(word, accent: .american) }
     }
 
     private func checkSpelling() {
@@ -381,6 +454,7 @@ struct MorphemeGroupPracticeView: View {
             return
         }
         missedCurrent = true
+        recordMiss(current, answer: typed)
         spellingAttempts += 1
         feedbackCorrect = false
         if spellingAttempts >= 2 {
@@ -400,8 +474,11 @@ struct MorphemeGroupPracticeView: View {
             markCorrect(currentWord, explanation: current["explanation"].text)
         } else {
             missedCurrent = true
+            recordMiss(current, answer: pickedWord)
             wrongPicked.insert(pickedWord.lowercased())
-            feedback = "✗ \(pickedWord) 表示「\(picked["promptMeaning"].text)」，再看看其他词缀！"
+            feedback = picked["isText"].flag ? "✗ 「\(pickedWord)」不对，再看看其他选项。"
+                : picked["promptMeaning"].text.isEmpty ? "✗ \(pickedWord) 不对，再看看其他词。"
+                : "✗ \(pickedWord) 表示「\(picked["promptMeaning"].text)」，再看看其他词缀！"
             feedbackCorrect = false
         }
     }
@@ -420,6 +497,7 @@ struct MorphemeGroupPracticeView: View {
         feedback = ""
         spellingText = ""
         spellingAttempts = 0
+        recordedMiss = false
         if currentIndex >= questions.count { finished = true }
     }
 }

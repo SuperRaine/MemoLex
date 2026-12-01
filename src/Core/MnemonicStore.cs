@@ -84,7 +84,9 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         {
             var groups=GlossSenses.Group(rows.Select(row=>row.Meaning));
             // A handbook line (搬运、携带、港口) is matched to the sense of its first clause.
-            sense="sense:"+(GlossSenses.Match(meaning,groups)??meaning);
+            // One that fits none of the notes' senses (-ese 某地的人、语言…) covers the whole family.
+            if(GlossSenses.Match(meaning,groups) is not {} label)return UniqueWords(rows,excludeWord);
+            sense="sense:"+label;
         }
         return UniqueWords(rows.Where(row=>row.Sense==sense),excludeWord);
     }
@@ -152,12 +154,18 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         Func<string,string?> lookupMeaning,
         IReadOnlySet<string>? priorityWords=null,
         int maxCount=60,
-        Random? random=null)
+        Random? random=null,
+        IReadOnlyCollection<string>? extraWords=null)
     {
         var key=MnemonicParts.NormalizeFormKey(form);
         if(key.Length<2||maxCount<2)return [];
         var keySet=RootAffixGuide.GetSearchKeys(form,meaning).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var family=FamilyEntries(form,meaning);
+        var family=FamilyEntries(form,meaning).ToList();
+        // A handbook entry's own examples join the pool, so an entry whose notes break down few
+        // words (-ese: journalese only) can still be practised.
+        foreach(var word in extraWords??[])
+            if(!string.IsNullOrWhiteSpace(word)&&!family.Any(row=>row.Word.Equals(word,StringComparison.OrdinalIgnoreCase)))
+                family.Add((word.Trim(),meaning));
         if(family.Count<2)return [];
 
         // Draw a fresh sample of the whole family each round. Words the user has

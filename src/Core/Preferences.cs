@@ -25,6 +25,11 @@ public sealed class Preferences
     public Dictionary<string,List<string>> ConfirmedLearnedWords {get;set;}=[];
     public bool HoverLookupEnabled {get;set;}
     public int HoverDelayMs {get;set;}=750;
+    // Questions in one mistake-book test, per book; 0 means every listed mistake.
+    public int MistakeLimitSpelling {get;set;}=20;
+    public int MistakeLimitSentence {get;set;}=10;
+    public int MistakeLimitMorpheme {get;set;}=8;
+    public int MistakeLimitGroup {get;set;}=10;
     public int HoverModifiers {get;set;}
     public bool HoverNearest {get;set;}
     public bool HoverTranslucent {get;set;}

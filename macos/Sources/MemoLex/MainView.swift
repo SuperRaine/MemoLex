@@ -644,7 +644,7 @@ private struct WordPage: View {
                                 Text("不了解词根词缀？零基础也能轻松上手")
                                     .font(.system(size: 12.5, weight: .semibold))
                                     .foregroundStyle(Palette.ink)
-                                Text("内置 90+ 高频前缀、词根、后缀速查表与入门小测，查词时点词根积木即可串记同源词。")
+                                Text("内置 230+ 组前缀、词根、后缀速查表与入门小测，查词时点词根积木即可串记同源词。")
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(Palette.muted)
                                     .fixedSize(horizontal: false, vertical: true)

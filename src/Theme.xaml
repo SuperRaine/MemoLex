@@ -658,7 +658,8 @@
     <Style TargetType="ComboBox">
         <Setter Property="Background" Value="{DynamicResource ControlBgBrush}"/><Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="10,6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Padding" Value="11,6"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="MinHeight" Value="30"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
         <Setter Property="Template">
             <Setter.Value><ControlTemplate TargetType="ComboBox">
@@ -666,13 +667,29 @@
                     <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" ClickMode="Press" Cursor="Hand">
                         <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
                             <Border x:Name="Chrome" Background="{Binding Background,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderBrush="{Binding BorderBrush,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderThickness="1" CornerRadius="9">
-                                <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0"/>
+                                <Border x:Name="ArrowWell" HorizontalAlignment="Right" VerticalAlignment="Center" Width="20" Height="20" Margin="0,0,6,0" CornerRadius="6" Background="Transparent">
+                                    <TextBlock x:Name="Arrow" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9.5" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
                             </Border>
-                            <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#29B6F6"/></Trigger></ControlTemplate.Triggers>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="#5BBDF4"/>
+                                    <Setter TargetName="ArrowWell" Property="Background" Value="{DynamicResource HoverBgBrush}"/>
+                                    <Setter TargetName="Arrow" Property="Foreground" Value="{DynamicResource AccentDeepBrush}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                    <Setter TargetName="ArrowWell" Property="Background" Value="{DynamicResource SelectedBgBrush}"/>
+                                    <Setter TargetName="Arrow" Property="Foreground" Value="{DynamicResource AccentDeepBrush}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate></ToggleButton.Template>
                     </ToggleButton>
-                    <ContentPresenter x:Name="SelectionContent" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="11,0,29,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
-                    <TextBox x:Name="PART_EditableTextBox" Style="{x:Null}" Visibility="Collapsed" IsReadOnly="{TemplateBinding IsReadOnly}" Background="Transparent" BorderThickness="0" Padding="0" Margin="11,0,29,0" VerticalContentAlignment="Center" Foreground="{TemplateBinding Foreground}" SelectionBrush="#5BBDF4"/>
+                    <!-- Padding is the space around the text; the right side also leaves room for the arrow. -->
+                    <Grid Margin="{TemplateBinding Padding}" IsHitTestVisible="{Binding IsEditable, RelativeSource={RelativeSource TemplatedParent}}">
+                        <ContentPresenter x:Name="SelectionContent" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" Margin="1,0,24,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" IsHitTestVisible="False"/>
+                        <TextBox x:Name="PART_EditableTextBox" Style="{x:Null}" Visibility="Collapsed" IsReadOnly="{TemplateBinding IsReadOnly}" Background="Transparent" BorderThickness="0" Padding="0" Margin="1,0,24,0" VerticalContentAlignment="Center" Foreground="{TemplateBinding Foreground}" CaretBrush="{TemplateBinding Foreground}" SelectionBrush="#5BBDF4"/>
+                    </Grid>
                     <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
                         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" MinWidth="{Binding ActualWidth,RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320" Margin="0,4,0,0" Padding="5">
                             <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.16" Color="#081C2E"/></Border.Effect>

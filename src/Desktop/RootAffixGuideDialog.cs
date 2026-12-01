@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -16,7 +17,11 @@ internal static class RootAffixGuideDialog
         Action<string, string> openPractice,
         string? focusEntryId = null,
         RootAffixEntry? partEntry = null,
-        string? partPracticeMeaning = null)
+        string? partPracticeMeaning = null,
+        MistakeBookStore? mistakeBook = null,
+        RootAffixQuizProgressStore? quizProgress = null,
+        bool openMistakeQuiz = false,
+        int mistakeQuizCount = 8)
     {
         var dialog = InputDialog.Shell(owner, "词根词缀入门与速查", out _);
         dialog.Width = Math.Min(900, SystemParameters.WorkArea.Width - 40);
@@ -430,7 +435,7 @@ internal static class RootAffixGuideDialog
             // 内置词族 lists every sense of the form; 练这组 practises this entry's own sense.
             var practiceMeaning = entry == partEntry ? partPracticeMeaning ?? "" : entry.Meaning;
             var familyCount = mnemonics.CountMorphemeFamily(entry.PrimaryKey, "");
-            var practiceCount = mnemonics.CountMorphemeFamily(entry.PrimaryKey, practiceMeaning);
+            var practiceCount = MorphemeGroupPractice.PracticeCount(mnemonics, entry, practiceMeaning);
 
             var topBar = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
             var rightActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -655,10 +660,21 @@ internal static class RootAffixGuideDialog
         Grid.SetRow(quizBody, 1);
         quizPanel.Children.Add(quizBody);
 
+        IReadOnlyList<string> QuizMistakeIds() =>
+            mistakeBook == null ? [] : RootAffixGuide.MistakeEntryIds(mistakeBook.List(MistakeBookStore.CategoryMorpheme));
+
+        void SaveQuizProgress()
+        {
+            if (quizProgress == null) return;
+            if (quizFinished || quizQuestions.Count == 0) quizProgress.Clear();
+            else quizProgress.Save(new RootAffixQuizProgress(quizScope, quizQuestions, quizIndex, quizCorrect, quizAnswered ? quizSelectedIdx : -1));
+        }
+
         void RebuildQuizScopes()
         {
             quizScopeWrap.Children.Clear();
-            var scopes = new[]
+            var missed = QuizMistakeIds().Count;
+            var scopes = new List<(string, string)>
             {
                 ("starter", "零基础必学"),
                 ("prefix", "高频前缀"),
@@ -666,6 +682,7 @@ internal static class RootAffixGuideDialog
                 ("root", "核心词根"),
                 ("all", "综合测验")
             };
+            if (missed > 0 || quizScope == "mistakes") scopes.Add(("mistakes", $"错题重练 ({missed})"));
             foreach (var (key, label) in scopes)
             {
                 var captured = key;
@@ -691,14 +708,39 @@ internal static class RootAffixGuideDialog
 
         void StartQuiz()
         {
-            quizQuestions = RootAffixGuide.BuildStarterQuiz(quizScope, 8);
+            quizQuestions = quizScope == "mistakes"
+                ? (mistakeBook == null ? [] : RootAffixGuide.BuildMistakeQuiz(mistakeBook.List(MistakeBookStore.CategoryMorpheme), mistakeQuizCount))
+                : RootAffixGuide.BuildStarterQuiz(quizScope, 8);
+            if (quizQuestions.Count == 0 && quizScope == "mistakes")
+            {
+                // Nothing left to review: go back to the starter set.
+                quizScope = "starter";
+                quizQuestions = RootAffixGuide.BuildStarterQuiz(quizScope, 8);
+            }
             quizIndex = 0;
             quizCorrect = 0;
             quizAnswered = false;
             quizSelectedIdx = -1;
             quizFinished = false;
+            SaveQuizProgress();
             RebuildQuizScopes();
             RenderQuiz();
+        }
+
+        // Continue an unfinished round from the last visit.
+        bool ResumeQuiz()
+        {
+            if (quizProgress?.Load() is not { } saved) return false;
+            quizScope = saved.Scope;
+            quizQuestions = saved.Questions;
+            quizIndex = saved.Index;
+            quizCorrect = saved.Correct;
+            quizAnswered = saved.Selected >= 0;
+            quizSelectedIdx = saved.Selected;
+            quizFinished = false;
+            RebuildQuizScopes();
+            RenderQuiz();
+            return true;
         }
 
         void AnswerQuiz(int idx)
@@ -706,7 +748,27 @@ internal static class RootAffixGuideDialog
             if (quizFinished || quizAnswered || quizIndex >= quizQuestions.Count) return;
             quizAnswered = true;
             quizSelectedIdx = idx;
-            if (idx == quizQuestions[quizIndex].CorrectIndex) quizCorrect++;
+            var question = quizQuestions[quizIndex];
+            var entry = RootAffixGuide.FindById(question.EntryId);
+            if (idx == question.CorrectIndex)
+            {
+                quizCorrect++;
+                if (entry != null) mistakeBook?.RecordRight(RootAffixGuide.MistakeLabel(entry), MistakeBookStore.CategoryMorpheme);
+            }
+            else if (entry != null && mistakeBook != null)
+            {
+                try
+                {
+                    // Keep the options shown, so the review asks this question the same way.
+                    mistakeBook.RecordWrong(RootAffixGuide.MistakeLabel(entry), MistakeBookStore.CategoryMorpheme,
+                        question.Options[idx], question.Prompt, "正确答案：" + question.Options[question.CorrectIndex],
+                        MistakeBookStore.GuideItemPrefix + entry.Id,
+                        question.Options, question.Options[question.CorrectIndex], "text");
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
+            }
+            SaveQuizProgress();
+            if (idx != question.CorrectIndex) RebuildQuizScopes();
             RenderQuiz();
         }
 
@@ -722,6 +784,8 @@ internal static class RootAffixGuideDialog
             quizAnswered = false;
             quizSelectedIdx = -1;
             if (quizIndex >= quizQuestions.Count) quizFinished = true;
+            SaveQuizProgress();
+            if (quizFinished) RebuildQuizScopes();
             RenderQuiz();
         }
 
@@ -975,7 +1039,13 @@ internal static class RootAffixGuideDialog
             }
             else if (index == 3 && quizQuestions.Count == 0)
             {
-                StartQuiz();
+                if (openMistakeQuiz && QuizMistakeIds().Count > 0)
+                {
+                    openMistakeQuiz = false;
+                    quizScope = "mistakes";
+                    StartQuiz();
+                }
+                else if (!ResumeQuiz()) StartQuiz();
             }
         }
 
@@ -1034,7 +1104,11 @@ internal static class RootAffixGuideDialog
         };
 
         BuildIntroTab();
-        if (partEntry != null)
+        if (openMistakeQuiz)
+        {
+            SwitchTab(3);
+        }
+        else if (partEntry != null)
         {
             SwitchTab(partEntry.Category == "root" ? 2 : 1);
         }
