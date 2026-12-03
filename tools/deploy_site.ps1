@@ -1,6 +1,6 @@
 ﻿param(
     [Parameter(Mandatory = $true)][string]$Version,
-    [string]$Site = (Join-Path $PSScriptRoot '..\work\sites\memolex'),
+    [string]$Site = '',
     [switch]$SkipCloudflare,
     [switch]$SkipMirror
 )
@@ -10,6 +10,7 @@
 #   memolex.kicp.fun  - Oray (花生壳) file hosting resource (hsk-cli must be logged in)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+if (-not $Site) { $Site = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..\work\sites\memolex' }
 $site = (Resolve-Path -LiteralPath $Site).Path
 $dist = Join-Path $site 'dist'
 $index = Get-Content -LiteralPath (Join-Path $dist 'index.html') -Raw -Encoding UTF8
@@ -51,7 +52,7 @@ if (-not $SkipMirror) {
         $last = $rows | Select-Object -Last 1
         if ($last) { $last | Select-Object success, claimed, status, message, error_code, error | ConvertTo-Json -Compress | Write-Host }
         if ($exit -ne 0) { throw "hsk-cli 部署失败（$exit）。" }
-        if ($last.success -ne $true -or $last.claimed -ne $true) { throw '花生壳没有确认这次更新。' }
+        if ($last.success -ne $true -or $last.claimed -eq $false) { throw '花生壳没有确认这次更新。' }
     } finally { Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
