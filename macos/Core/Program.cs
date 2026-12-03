@@ -101,6 +101,7 @@ internal sealed class CoreService : IDisposable
     private readonly SpellingMistakeStore _spellingMistakes;
     private readonly MistakeBookStore _mistakeBook;
     private readonly RootAffixQuizProgressStore _quizProgress;
+    private readonly UserConfusionStore _myConfusions;
     private readonly TokenStore _tokens = new();
     private readonly MaiMemoClient _api;
     private readonly ExampleSentenceClient _examples = new();
@@ -124,9 +125,17 @@ internal sealed class CoreService : IDisposable
         _spellingMistakes = new(Path.Combine(profile, "spelling-mistakes.json"));
         _mistakeBook = new(Path.Combine(profile, "mistake-book.json"));
         _quizProgress = new(Path.Combine(profile, "root-affix-quiz.json"));
+        // 「我的形近词」: loading it pushes the pairs into WordConfusionBank before the first lookup.
+        _myConfusions = new(Path.Combine(profile, "confusion-pairs.json"));
         _api = new(_tokens);
         _onlineDictionary = new(_translation);
-        _ready = new(async () => { await _dictionary.LoadAsync(); await Task.WhenAll(_related.LoadAsync(), _chinese.LoadAsync(), _notes.LoadAsync()); });
+        _ready = new(async () =>
+        {
+            await _dictionary.LoadAsync();
+            await Task.WhenAll(_related.LoadAsync(), _chinese.LoadAsync(), _notes.LoadAsync());
+            // The handbook and 词族 menus then open without building the family index first.
+            _ = Task.Run(_notes.WarmUpFamilies);
+        });
     }
     internal async Task<object?> Handle(string method, JsonElement p, CancellationToken cancellation)
     {
@@ -198,15 +207,81 @@ internal sealed class CoreService : IDisposable
                 return new
                 {
                     lessons = RootAffixGuide.Lessons,
+                    text = RootAffixGuideText.ForClient(),
                     // familyCount covers every sense of the form; practice uses the entry's own sense.
                     entries = RootAffixGuide.Entries.Select(entry => new
                     {
                         entry,
+                        extended = RootAffixGuide.IsExtended(entry),
                         familyCount = _notes.CountMorphemeFamily(entry.PrimaryKey, ""),
                         practiceCount = MorphemeGroupPractice.PracticeCount(_notes, entry, entry.Meaning),
                         practiceMeaning = entry.Meaning
                     }).ToArray()
                 };
+            case "confusion.state":
+                return new
+                {
+                    text = UserConfusionText.ForClient(),
+                    source = WordConfusionBank.PairSource(T(p, "a"), T(p, "b")),
+                    added = _myConfusions.Contains(T(p, "a"), T(p, "b"))
+                };
+            case "confusion.text":
+                return UserConfusionText.ForClient();
+            case "confusion.list":
+                return new
+                {
+                    text = UserConfusionText.ForClient(),
+                    pairs = _myConfusions.All.OrderByDescending(pair => pair.Added).Select(pair => new
+                    {
+                        a = pair.A, b = pair.B,
+                        meaningA = _dictionary.Lookup(pair.A)?.DisplayMeaning ?? "",
+                        meaningB = _dictionary.Lookup(pair.B)?.DisplayMeaning ?? "",
+                        added = UserConfusionText.AddedOn(pair.Added)
+                    })
+                };
+            case "confusion.remove":
+                return new { removed = _myConfusions.Remove(T(p, "a"), T(p, "b")) };
+            case "confusion.clear":
+                return new { removed = _myConfusions.Clear() };
+            case "localData.export":
+            {
+                // The zip travels as base64, so the app writes it where the save panel says.
+                var bytes = LocalDataArchive.Export(LocalDataParts(), out var exported);
+                return new
+                {
+                    data = bytes == null ? "" : Convert.ToBase64String(bytes),
+                    fileName = LocalDataText.BackupFileName(DateTime.Now),
+                    message = LocalDataText.Exported(exported, "{file}")
+                };
+            }
+            case "localData.import":
+                try
+                {
+                    var result = LocalDataArchive.Import(Convert.FromBase64String(T(p, "data")), LocalDataParts());
+                    return new { ok = true, message = LocalDataText.Imported(result.Imported) };
+                }
+                catch (Exception error) when (error is LocalDataImportException or FormatException)
+                {
+                    return new { ok = false, message = error is LocalDataImportException ? error.Message : LocalDataText.ImportNotBackup };
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    return new { ok = false, message = LocalDataText.Failed(error.Message) };
+                }
+            case "confusion.toggle":
+                return new { added = _myConfusions.Toggle(T(p, "a"), T(p, "b")) };
+            case "mnemonic.guideWord":
+            {
+                // A word typed in the handbook search lists the blocks of its own breakdown first.
+                var guideWord = T(p, "word").Trim();
+                var match = _notes.HandbookEntriesForWord(guideWord);
+                return new
+                {
+                    word = guideWord,
+                    header = match is { } m ? RootAffixGuideText.WordMatch(guideWord, m.Formula, m.Entries.Count) : "",
+                    entryIds = match?.Entries.Select(e => e.Id).ToArray() ?? []
+                };
+            }
             case "mnemonic.guideFor":
             {
                 var guideEntry = _notes.HandbookEntryFor(T(p, "form"), T(p, "role"), T(p, "meaning"));
@@ -540,6 +615,11 @@ internal sealed class CoreService : IDisposable
                 var (contextQuizCount, contextQuizBytes) = ContextQuizProgressStore.MeasureAll(_profile);
                 return new
                 {
+                    text = LocalDataText.ForClient(),
+                    myConfusionCount = _myConfusions.Count,
+                    myConfusionBytes = _myConfusions.FileSizeBytes,
+                    guideQuizCount = _quizProgress.Exists ? 1 : 0,
+                    guideQuizBytes = _quizProgress.FileSizeBytes,
                     contextCount = _contextSentences.CountForAccount(_tokens.CredentialKey),
                     contextBytes = _contextSentences.FileSizeBytes,
                     spellingCount = _spellingMistakes.ActiveCount,
@@ -657,6 +737,16 @@ internal sealed class CoreService : IDisposable
             default: throw new ArgumentException("不支持的操作。");
         }
     }
+    /// <summary>The learning data 导出 / 导入 carries; the file names match the Windows app.</summary>
+    private LocalDataPart[] LocalDataParts() =>
+    [
+        new("mistake-book.json", _mistakeBook.FilePath, _mistakeBook.Reload),
+        new("confusion-pairs.json", _myConfusions.FilePath, _myConfusions.Reload),
+        new("spelling-mistakes.json", _spellingMistakes.FilePath, _spellingMistakes.Reload),
+        new("root-affix-quiz.json", _quizProgress.FilePath, () => { }),
+        new("context-sentences.json", _contextSentences.FilePath, _contextSentences.Reload)
+    ];
+
     private object DisplayNotes(string word, string? accountKey)
     {
         var primaryPos = MnemonicParts.ExtractPrimaryPos(_dictionary.Lookup(word)?.DisplayMeaning);

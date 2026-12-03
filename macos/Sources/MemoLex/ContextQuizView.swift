@@ -354,6 +354,12 @@ struct ContextQuizView: View {
                         .foregroundStyle(vColors.fg)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                // A wrong pick of a look-alike word can be kept as a pair in 「我的形近词」.
+                if !isRight, chosen["distractorKind"].text == "形近词",
+                   !chosen["baseWord"].text.isEmpty, !q["answerBaseWord"].text.isEmpty {
+                    MyConfusionButton(model: model, first: q["answerBaseWord"].text, second: chosen["baseWord"].text, quizStyle: true)
+                        .padding(.top, 3)
+                }
             }
             .padding(.horizontal, 13).padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)

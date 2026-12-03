@@ -238,6 +238,8 @@ internal static class MistakeBookDialog
         };
         Grid.SetRow(scroll, 2);
         root.Children.Add(scroll);
+        // A long book: cards are built a batch at a time as the list scrolls.
+        var cards = new IncrementalList<MistakeBookItem>(scroll, listPanel);
 
         // 3. Footer status
         var statusText = InputDialog.Text("", status: true);
@@ -418,7 +420,7 @@ internal static class MistakeBookDialog
                     : "点击单词可跳转查词；点击右上角「拼写抽测」集中默写巩固拼写错题。";
             }
 
-            listPanel.Children.Clear();
+            cards.Reset();
             if (!hasFiltered)
             {
                 var emptyBox = new Border
@@ -467,9 +469,10 @@ internal static class MistakeBookDialog
             }
 
             var isDark = ThemeManager.IsDark;
-            foreach (var item in currentFiltered)
+            cards.Show(currentFiltered, Card, $"{activeCategory}|{activeSubFilter}|{query}");
+
+            UIElement Card(MistakeBookItem captured)
             {
-                var captured = item;
                 var guideId = isMorpheme ? GuideId(captured) : null;
                 var group = isMorpheme ? GroupOf(captured) : null;
                 var entry = guideId == null ? lookupEntry(captured.Word) : null;
@@ -708,7 +711,7 @@ internal static class MistakeBookDialog
                 };
                 cardBorder.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
                 cardBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-                listPanel.Children.Add(cardBorder);
+                return cardBorder;
             }
         }
 
@@ -746,7 +749,9 @@ internal static class MistakeBookDialog
             var capturedKind = kind;
             btn.Click += (_, _) => { activeSubFilter = capturedKind; Render(); };
         }
-        searchBox.TextChanged += (_, _) => Render();
+        searchBox.TextChanged += (_, _) =>
+            searchOverlay.Visibility = searchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SearchDelay.Attach(searchBox, () => Render());
 
         practiceBtn.Click += async (_, _) =>
         {

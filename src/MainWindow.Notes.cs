@@ -282,7 +282,7 @@ public partial class MainWindow
             var button=new Button
             {
                 Content="词族 ▾",FontSize=11,FontWeight=FontWeights.SemiBold,Padding=new Thickness(9,2.5,9,2.5),Margin=new Thickness(0,0,5,4),
-                ToolTip="查看积木的同根词、同前缀词或同后缀词"
+                ToolTip="查看这个词根词缀的同根词、同前缀词或同后缀词"
             };
             if(pillStyle!=null)button.Style=pillStyle;
             var menu=new ContextMenu{PlacementTarget=button,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom,
@@ -324,12 +324,12 @@ public partial class MainWindow
                 menu.Items.Add(section);
                 if(scoped==all)
                 {
-                    menu.Items.Add(Row($"全部{part.FamilyLabel}（{all}）",$"只有一个义项：{part.Meaning}",()=>PopulateFamilyDrawer(target)));
+                    menu.Items.Add(Row($"全部{part.FamilyLabel}（{all}）",$"「{part.Meaning}」已包含全部单词",()=>PopulateFamilyDrawer(target)));
                     continue;
                 }
                 if(scoped>0)
                     menu.Items.Add(Row($"本词义的{part.FamilyLabel}（{scoped}）",$"与 {currentWord} 中的「{part.Meaning}」相同",()=>PopulateFamilyDrawer(target)));
-                menu.Items.Add(Row($"全部义项的{part.FamilyLabel}（{all}）","包含这个积木的所有用法",()=>PopulateQuickDrawer(target)));
+                menu.Items.Add(Row($"全部义项的{part.FamilyLabel}（{all}）","包含这个词根词缀的所有用法",()=>PopulateQuickDrawer(target)));
             }
             foreach(var item in menu.Items.OfType<Separator>().ToArray())
             {
@@ -337,10 +337,10 @@ public partial class MainWindow
                 var index=menu.Items.IndexOf(item);
                 if(index==0)continue;
                 var previous=parts[menu.Items.OfType<Separator>().ToList().IndexOf(item)-1].Part;
-                menu.Items.Insert(index,Row("在手册中查看",previous.GuideEntryId!=null?"打开这个积木的手册讲解":"手册暂无专门讲解，打开它的积木卡片",()=>OpenRootAffixGuide(previous)));
+                menu.Items.Insert(index,Row("在手册中查看",previous.GuideEntryId!=null?"打开这个词根词缀的手册讲解":"手册暂无专门讲解，打开它的内置词族卡片",()=>OpenRootAffixGuide(previous)));
             }
             var lastPart=parts[^1].Part;
-            menu.Items.Add(Row("在手册中查看",lastPart.GuideEntryId!=null?"打开这个积木的手册讲解":"手册暂无专门讲解，打开它的积木卡片",()=>OpenRootAffixGuide(lastPart)));
+            menu.Items.Add(Row("在手册中查看",lastPart.GuideEntryId!=null?"打开这个词根词缀的手册讲解":"手册暂无专门讲解，打开它的内置词族卡片",()=>OpenRootAffixGuide(lastPart)));
             button.Click+=(_,e)=>{e.Handled=true;menu.IsOpen=true;};
             cognatesRow.Children.Add(button);
         }
@@ -367,7 +367,7 @@ public partial class MainWindow
             if(allLit)
             {
                 detail.Text=breakdown.Explanation;
-                var hintTb=new TextBlock{Text="点积木看详解",FontSize=10.5,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,7,3)};
+                var hintTb=new TextBlock{Text="点词根词缀看详解",FontSize=10.5,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,7,3)};
                 hintTb.SetResourceReference(TextBlock.ForegroundProperty,"SubtleBrush");
                 cognatesRow.Children.Add(hintTb);
                 AddFamilyMenu(breakdown.Parts.OrderByDescending(part=>part==primaryRootCandidate.Part));
@@ -405,7 +405,7 @@ public partial class MainWindow
                 var examples=chosenParts.SelectMany(p=>p.Examples??[]).Distinct(StringComparer.OrdinalIgnoreCase).Take(6).ToArray();
                 if(examples.Length>0)
                 {
-                    var label=new TextBlock{Text=chosenParts.Length==1?$"本词义的{chosenParts[0].FamilyLabel}：":"所选积木的例词：",FontSize=11,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,4,4)};
+                    var label=new TextBlock{Text=chosenParts.Length==1?$"本词义的{chosenParts[0].FamilyLabel}：":"所选词根词缀的例词：",FontSize=11,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,4,4)};
                     label.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");
                     cognatesRow.Children.Add(label);
                     foreach(var exWord in examples)

@@ -16,6 +16,9 @@ public partial class MainWindow
     private readonly ContextSentenceStore _contextSentences = new();
     private readonly SpellingMistakeStore _spellingMistakes = new();
     private readonly MistakeBookStore _mistakeBook = new();
+    // 「我的形近词」: loading it pushes the pairs into WordConfusionBank before the first lookup.
+    private readonly UserConfusionStore _myConfusions = new(System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MemoLex", "confusion-pairs.json"));
     private readonly List<(Button Button, string Word, string Sentence)> _exampleSaveButtons = [];
     private PendingWordContext? _pendingContext;
 
@@ -755,6 +758,7 @@ public partial class MainWindow
                 _ = LoadWordAsync(w);
             },
             mistakeBook: _mistakeBook,
+            myConfusions: _myConfusions,
             savedProgress: savedProgress,
             persistProgress: persistProgress,
             onProgressChanged: snap => ContextQuizProgressStore.Save(profile, accountKey, snap),
@@ -795,67 +799,27 @@ public partial class MainWindow
             var memoryCount = _cloudCache.Count + _examples.CachedCount + _onlineDictionary.CachedCount + _translation.CachedCount + _pronunciation.CachedCount;
             var tempDiskBytes = CacheMaintenanceHost.MeasureDirectoryBytes(updatesDir) + CacheMaintenanceHost.MeasureDirectoryBytes(browserDir);
             var networkTotalBytes = _pronunciation.CachedBytes + tempDiskBytes;
-            var hasNetwork = memoryCount > 0 || tempDiskBytes > 0;
-            var networkSummary = !hasNetwork
-                ? "暂无缓存"
-                : memoryCount > 0 && networkTotalBytes > 0
-                    ? $"{memoryCount} 项缓存 · {CacheMaintenanceHost.FormatBytes(networkTotalBytes)}"
-                    : memoryCount > 0
-                        ? $"{memoryCount} 项缓存"
-                        : CacheMaintenanceHost.FormatBytes(networkTotalBytes);
+            // The handbook quiz round in progress counts as one more 自测进度.
+            if (RootAffixQuizProgress.Exists)
+            {
+                flashcardCount++;
+                flashcardBytes += RootAffixQuizProgress.FileSizeBytes;
+            }
+            if (spellingCount == 0) spellingBytes = 0;
 
-            return
-            [
-                new CacheCategoryItem(
-                    "history",
-                    "查词历史与次数",
-                    "本机查词记录及查词次数，清除后「最近查词」和重复次数标记会重置。",
-                    historyCount > 0 ? $"{historyCount} 条记录" : "暂无记录",
-                    historyCount > 0,
-                    "将清空本机的全部查词历史与次数统计，不影响云词本和账号登录。"),
-                new CacheCategoryItem(
-                    "contexts",
-                    "我的例句（本机缓存）",
-                    "本机保存与缓存的例句及自测次数，不影响墨墨云端例句。",
-                    contextCount > 0 ? $"{contextCount} 条例句 · {CacheMaintenanceHost.FormatBytes(contextBytes)}" : "暂无数据",
-                    contextCount > 0,
-                    "仅清空本机保存与缓存的例句，不影响已同步到墨墨云端的例句。"),
-                new CacheCategoryItem(
-                    "mistakes",
-                    "错题本记录",
-                    "在拼写默写与例句四选一自测中答错收录的待巩固错题。",
-                    mistakeCount > 0 ? $"{mistakeCount} 个错题 · {CacheMaintenanceHost.FormatBytes(mistakeBytes)}" : "暂无错题",
-                    mistakeCount > 0,
-                    "将清空本机错题本中的全部待巩固单词记录。"),
-                new CacheCategoryItem(
-                    "spelling",
-                    "拼写易错记录",
-                    "拼写默写中记住的易错位置与针对练习记录。",
-                    spellingCount > 0 ? $"{spellingCount} 个单词 · {CacheMaintenanceHost.FormatBytes(spellingBytes)}" : "暂无记录",
-                    spellingCount > 0,
-                    "将清空已记录的拼写易错点，后续拼写练习会重新记录。"),
-                new CacheCategoryItem(
-                    "flashcards",
-                    "自测进度",
-                    "顽固单词、云词本与例句自测的本机进度。",
-                    flashcardCount > 0 ? $"{flashcardCount} 份进度 · {CacheMaintenanceHost.FormatBytes(flashcardBytes)}" : "暂无进度",
-                    flashcardCount > 0,
-                    "将清除所有本地卡片自测与例句自测进度，下次打开将重新开始。"),
-                new CacheCategoryItem(
-                    "stubborn",
-                    "顽固单词缓存",
-                    "保存在本机的顽固单词列表，清除后联网会自动重新同步。",
-                    stubbornCount > 0 ? $"{stubbornCount} 份缓存 · {CacheMaintenanceHost.FormatBytes(stubbornBytes)}" : "暂无缓存",
-                    stubbornCount > 0,
-                    "将清除本机缓存的顽固单词列表，不会退出账号，联网后会自动重新同步。"),
-                new CacheCategoryItem(
-                    "network",
-                    "网络与临时缓存",
-                    "真题例句、在线释义、翻译、语音缓存及临时文件。",
-                    networkSummary,
-                    hasNetwork,
-                    "将清除在线查询、翻译与语音缓存及临时文件，下次使用时重新获取。")
-            ];
+            var items = new Dictionary<string, CacheCategoryItem>
+            {
+                ["history"] = CacheCategoryItem.Of("history", historyCount, 0),
+                ["contexts"] = CacheCategoryItem.Of("contexts", contextCount, contextCount > 0 ? contextBytes : 0),
+                ["mistakes"] = CacheCategoryItem.Of("mistakes", mistakeCount, mistakeCount > 0 ? mistakeBytes : 0),
+                ["myConfusions"] = CacheCategoryItem.Of("myConfusions", _myConfusions.Count,
+                    _myConfusions.Count > 0 ? _myConfusions.FileSizeBytes : 0, open: OpenMyConfusions),
+                ["spelling"] = CacheCategoryItem.Of("spelling", spellingCount, spellingBytes),
+                ["flashcards"] = CacheCategoryItem.Of("flashcards", flashcardCount, flashcardCount > 0 ? flashcardBytes : 0),
+                ["stubborn"] = CacheCategoryItem.Of("stubborn", stubbornCount, stubbornCount > 0 ? stubbornBytes : 0),
+                ["network"] = CacheCategoryItem.Of("network", memoryCount, networkTotalBytes)
+            };
+            return LocalDataText.Categories.Select(c => items[c.Id]).ToArray();
         }
 
         string ClearOne(string id)
@@ -868,31 +832,29 @@ public partial class MainWindow
                     UpdateHistory();
                     _ = UpdateSuggestionsAsync(SearchBox.Text);
                     UpdateRepeatedWordBanner();
-                    return "已清除查词历史与次数。";
+                    break;
                 case "contexts":
                     _contextSentences.Clear();
-                    UpdateContextReviewButtons();
-                    if (ValidWord(_word))
-                    {
-                        RenderSavedContexts(_word);
-                        RefreshExampleSaveButtons();
-                        UpdateContextCaptureBanner(_word);
-                    }
-                    return "已清除收藏的例句。";
+                    RefreshAfterContextChange();
+                    break;
                 case "mistakes":
                     _mistakeBook.Clear();
                     UpdateContextReviewButtons();
-                    return "已清空错题本记录。";
+                    break;
+                case "myConfusions":
+                    _myConfusions.Clear();
+                    break;
                 case "spelling":
                     _spellingMistakes.Clear();
-                    return "已清除拼写易错记录。";
+                    break;
                 case "flashcards":
                     FlashcardProgressStore.RemoveAll(profile);
-                    return "已清除所有卡片自测进度。";
+                    RootAffixQuizProgress.Clear();
+                    break;
                 case "stubborn":
                     StubbornWordCache.RemoveAll(profile);
                     ResetStubbornWords();
-                    return "已清除顽固单词缓存。";
+                    break;
                 case "network":
                     _cloudCache.Clear();
                     _examples.ClearCache();
@@ -901,20 +863,55 @@ public partial class MainWindow
                     _pronunciation.ClearCache();
                     CacheMaintenanceHost.ClearDirectoryBestEffort(updatesDir);
                     CacheMaintenanceHost.ClearDirectoryBestEffort(browserDir);
-                    return "已清除网络与临时缓存。";
+                    break;
                 default:
                     return "";
             }
+            return LocalDataText.For(id).Cleared;
         }
 
         string ClearAll()
         {
             var items = Load().Where(c => c.HasData).ToArray();
-            if (items.Length == 0) return "当前没有可清除的缓存。";
+            if (items.Length == 0) return LocalDataText.NothingToClear;
             foreach (var item in items) ClearOne(item.Id);
-            return $"已清除全部 {items.Length} 类本机缓存与记录。";
+            return LocalDataText.ClearedAll(items.Length);
         }
 
-        return new CacheMaintenanceHost(Load, ClearOne, ClearAll);
+        return new CacheMaintenanceHost(Load, ClearOne, ClearAll)
+        {
+            BackupParts = () =>
+            [
+                new LocalDataPart("mistake-book.json", _mistakeBook.FilePath, _mistakeBook.Reload),
+                new LocalDataPart("confusion-pairs.json", _myConfusions.FilePath, _myConfusions.Reload),
+                new LocalDataPart("spelling-mistakes.json", _spellingMistakes.FilePath, _spellingMistakes.Reload),
+                // The quiz store reads its file each time; nothing is kept in memory.
+                new LocalDataPart("root-affix-quiz.json", RootAffixQuizProgress.FilePath, () => { }),
+                new LocalDataPart("context-sentences.json", _contextSentences.FilePath, _contextSentences.Reload)
+            ],
+            AfterImport = RefreshAfterContextChange
+        };
+    }
+
+    /// <summary>The main window's sentence and mistake-book views after the saved sentences changed.</summary>
+    private void RefreshAfterContextChange()
+    {
+        UpdateContextReviewButtons();
+        if (!ValidWord(_word)) return;
+        RenderSavedContexts(_word);
+        RefreshExampleSaveButtons();
+        UpdateContextCaptureBanner(_word);
+    }
+
+    /// <summary>「我的形近词」: the pairs the user added, to look up, compare or remove.</summary>
+    private void OpenMyConfusions()
+    {
+        var dialog = MyConfusionsDialog.Build(
+            this,
+            _myConfusions,
+            meaningOf: w => _dictionary.Lookup(w)?.DisplayMeaning,
+            lookupWord: w => _ = LoadWordAsync(w),
+            compare: (a, b) => _ = OpenWordContrastAsync(a, "similar", b));
+        dialog.ShowDialog();
     }
 }

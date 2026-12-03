@@ -11,6 +11,8 @@ import WebKit
     private var identity = ""
     private var submittedLogin: RememberedLogin?
     private var passwordSubmitted = false
+    // The silent keychain read failed and the user then allowed it in the system prompt.
+    private var keychainReapproved = false
     private var deadline: Task<Void, Never>?
     private var isCurrent: Bool {
         guard model.loginTarget?.id == target?.id, model.automaticPasswordID == automaticID else { return false }
@@ -103,19 +105,12 @@ import WebKit
             if fields["kind"] == "memolex-manual" { requireInteraction(); return }
             let page = fields["page"] ?? ""
             if fields["kind"] == "memolex-ready", UUID(uuidString: page) != nil {
-                var saved: Any = NSNull()
-                if let id = target?.passwordID, let login = try? PasswordKeychain.read(id, silently: background) {
-                    saved = ["identity": login.identity, "password": login.password]
-                }
-                let automatic = background && !passwordSubmitted && !(saved is NSNull)
-                browser.callAsyncJavaScript("window.memoLexConfigureLogin?.(page, saved, automatic, suggested)", arguments: [
-                    "page": page, "saved": saved, "automatic": automatic,
-                    "suggested": target?.identity ?? ""
-                ], in: message.frameInfo, in: .page, completionHandler: nil)
-                if !automatic { requireInteraction() }
+                let frame = message.frameInfo
+                Task { await configureLogin(page: page, frame: frame) }
             } else if fields["kind"] == "memolex-password", let user = fields["identity"], user.count <= 200,
                       let password = fields["password"], password.count <= 1024 {
-                submittedLogin = background ? nil : RememberedLogin(identity: user, password: password)
+                // A login the keychain had to ask about is saved again, so this build can read it silently next time.
+                submittedLogin = background && !keychainReapproved ? nil : RememberedLogin(identity: user, password: password)
                 if !user.isEmpty { identity = Self.normalizedIdentity(user) }
                 if UUID(uuidString: page) != nil, let request = fields["request"], UUID(uuidString: request) != nil {
                     passwordSubmitted = true
@@ -134,6 +129,33 @@ import WebKit
         guard message.name == "MemoLexIdentity", origin.host == "accounts.maimemo.com",
               url.path.hasPrefix("/interaction/"), value.count < 200 else { return }
         identity = Self.normalizedIdentity(value)
+    }
+    /// Fills the official form with the remembered login and, for an automatic re-login, submits it.
+    /// The app is ad-hoc signed, so after an update the keychain item no longer trusts it and the silent
+    /// read fails. macOS is then asked once (its own 「允许」 prompt) instead of stopping at the form, and
+    /// the login carries on; finishLogin saves the password again under this build.
+    private func configureLogin(page: String, frame: WKFrameInfo) async {
+        var login: RememberedLogin?
+        if let id = target?.passwordID {
+            let silently = background
+            do {
+                login = try PasswordKeychain.read(id, silently: silently)
+            } catch {
+                if silently && automaticID != nil {
+                    login = try? await Task.detached { try PasswordKeychain.read(id) }.value
+                    keychainReapproved = login != nil
+                }
+            }
+        }
+        guard isCurrent else { return }
+        let saved: Any = login.map { ["identity": $0.identity, "password": $0.password] } ?? NSNull()
+        // An automatic re-login stays automatic after the window was shown (slow page, keychain prompt).
+        let automatic = automaticID != nil && !passwordSubmitted && login != nil
+        browser.callAsyncJavaScript("window.memoLexConfigureLogin?.(page, saved, automatic, suggested)", arguments: [
+            "page": page, "saved": saved, "automatic": automatic,
+            "suggested": target?.identity ?? ""
+        ], in: frame, in: .page, completionHandler: nil)
+        if !automatic { requireInteraction() }
     }
     private static func normalizedIdentity(_ value: String) -> String {
         let normalized = value.trimmed.lowercased()

@@ -15,10 +15,12 @@ internal static class WordContrastDialog
         WordContrastReport report,
         Action<string> lookupWord,
         Func<string, EnglishAccent, Task> speakWord,
-        string? focusWord = null)
+        string? focusWord = null,
+        UserConfusionStore? myConfusions = null,
+        Action? openMyConfusions = null)
     {
         var isSimilar = string.Equals(report.Mode, "similar", StringComparison.OrdinalIgnoreCase);
-        var modeTitle = isSimilar ? "形近区分" : "近义辨析";
+        var modeTitle = report.ModeTitle;
         var dialog = InputDialog.Shell(owner, $"{modeTitle} · {report.TargetWord}", out _);
         dialog.Width = 780;
         dialog.Height = Math.Min(700, Math.Max(540, SystemParameters.WorkArea.Height - 58));
@@ -60,6 +62,24 @@ internal static class WordContrastDialog
         };
         if (pillStyle != null) usBtn.Style = pillStyle;
         usBtn.Click += async (_, _) => await speakWord(report.TargetWord, EnglishAccent.American);
+        if (isSimilar && openMyConfusions != null)
+        {
+            var myListBtn = new Button
+            {
+                Content = UserConfusionText.ListTitle,
+                FontSize = 11,
+                Padding = new Thickness(9, 3, 9, 3),
+                Margin = new Thickness(0, 0, 10, 0),
+                ToolTip = UserConfusionText.ListOpenTooltip
+            };
+            if (pillStyle != null) myListBtn.Style = pillStyle;
+            myListBtn.Click += (_, _) =>
+            {
+                dialog.Close();
+                openMyConfusions();
+            };
+            speakGroup.Children.Add(myListBtn);
+        }
         speakGroup.Children.Add(ukBtn);
         speakGroup.Children.Add(usBtn);
         DockPanel.SetDock(speakGroup, Dock.Right);
@@ -204,7 +224,7 @@ internal static class WordContrastDialog
                     item.Word.Equals(focusWord.Trim(), StringComparison.OrdinalIgnoreCase);
                 var card = isSimilar
                     ? BuildSimilarCard(report, item, isDark, isFocused, pillStyle,
-                        w => { dialog.Close(); lookupWord(w); }, speakWord)
+                        w => { dialog.Close(); lookupWord(w); }, speakWord, myConfusions)
                     : BuildSynonymCard(report, item, isDark, isFocused, pillStyle,
                         w => { dialog.Close(); lookupWord(w); }, speakWord);
                 listPanel.Children.Add(card);
@@ -233,10 +253,12 @@ internal static class WordContrastDialog
         bool isFocused,
         Style? pillStyle,
         Action<string> onLookup,
-        Func<string, EnglishAccent, Task> speakWord)
+        Func<string, EnglishAccent, Task> speakWord,
+        UserConfusionStore? myConfusions)
     {
         var cardStack = new StackPanel();
-        cardStack.Children.Add(BuildCardHeader(item, isDark, isFocused, pillStyle, onLookup, speakWord));
+        cardStack.Children.Add(BuildCardHeader(item, isDark, isFocused, pillStyle, onLookup, speakWord,
+            BuildPairControl(report.TargetWord, item, pillStyle, myConfusions)));
 
         // Clean pairwise visual spelling comparison (strictly 1-on-1, no multi-word mismatch!)
         var diffGrid = new Grid();
@@ -341,10 +363,12 @@ internal static class WordContrastDialog
         bool isFocused,
         Style? pillStyle,
         Action<string> onLookup,
-        Func<string, EnglishAccent, Task> speakWord)
+        Func<string, EnglishAccent, Task> speakWord,
+        UIElement? pairControl = null)
     {
         var topDock = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         var rightStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        if (pairControl != null) rightStack.Children.Add(pairControl);
 
         if (!string.IsNullOrWhiteSpace(item.PosSummary))
         {
@@ -650,6 +674,47 @@ internal static class WordContrastDialog
         box.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
         box.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         return box;
+    }
+
+    /// <summary>
+    /// Every pair can be added to or removed from 「我的形近词」; a curated pair also shows its tag.
+    /// </summary>
+    private static UIElement? BuildPairControl(string targetWord, WordContrastEntry item, Style? pillStyle, UserConfusionStore? myConfusions)
+    {
+        Border? tag = null;
+        if (item.PairSource == "builtin")
+        {
+            tag = MakeSoftPill(UserConfusionText.Builtin, isAccent: false);
+            tag.Margin = new Thickness(0, 0, 4, 0);
+            tag.VerticalAlignment = VerticalAlignment.Center;
+            tag.ToolTip = UserConfusionText.BuiltinTooltip;
+        }
+        if (myConfusions == null) return tag;
+        var toggle = BuildPairToggle(targetWord, item, pillStyle, myConfusions);
+        if (tag == null) return toggle;
+        var both = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        both.Children.Add(tag);
+        both.Children.Add(toggle);
+        return both;
+    }
+
+    private static Button BuildPairToggle(string targetWord, WordContrastEntry item, Style? pillStyle, UserConfusionStore myConfusions)
+    {
+        var added = myConfusions.Contains(targetWord, item.Word);
+        var button = new Button { FontSize = 11, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 4, 0) };
+        if (pillStyle != null) button.Style = pillStyle;
+        void Refresh()
+        {
+            button.Content = added ? UserConfusionText.Added : UserConfusionText.Add;
+            button.ToolTip = added ? UserConfusionText.AddedTooltip : UserConfusionText.AddTooltip;
+        }
+        button.Click += (_, _) =>
+        {
+            added = myConfusions.Toggle(targetWord, item.Word);
+            Refresh();
+        };
+        Refresh();
+        return button;
     }
 
     private static Border MakeSoftPill(string text, bool isAccent)

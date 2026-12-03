@@ -23,6 +23,8 @@ struct MistakeBookSheet: View {
     @State private var activeTab: BookTab = .spelling
     @State private var activeSubFilter: SubFilter = .all
     @State private var filterText = ""
+    // The list filters with this copy, set once typing pauses.
+    @State private var appliedFilter = ""
     @State private var activePractice: ActivePractice? = nil
     @State private var buildingQuiz = false
     @State private var addingToCloud = false
@@ -102,7 +104,7 @@ struct MistakeBookSheet: View {
     }
 
     private var filteredItems: [J] {
-        let query = filterText.trimmed
+        let query = appliedFilter.trimmed
         return currentBookItems.filter { item in
             if activeSubFilter == .highWeight && item["weight"].integer < 6 { return false }
             guard !query.isEmpty else { return true }
@@ -114,7 +116,7 @@ struct MistakeBookSheet: View {
     }
 
     private var isFiltered: Bool {
-        activeSubFilter != .all || !filterText.trimmed.isEmpty
+        activeSubFilter != .all || !appliedFilter.trimmed.isEmpty
     }
 
     var body: some View {
@@ -267,6 +269,10 @@ struct MistakeBookSheet: View {
                 .padding(.horizontal, 10)
                 .frame(height: 33)
                 .controlSurface()
+                .task(id: filterText) {
+                    if !filterText.isEmpty { try? await Task.sleep(nanoseconds: 220_000_000) }
+                    if !Task.isCancelled { appliedFilter = filterText }
+                }
 
                 subFilterChip(.all, title: "全部 (\(currentBookItems.count))")
                 subFilterChip(.highWeight, title: "重点易错 (\(highWeightCount))")

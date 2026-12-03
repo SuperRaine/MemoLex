@@ -25,6 +25,7 @@
     <InternalsVisibleTo Include="MemoLex.LoginTests" />
     <InternalsVisibleTo Include="MemoLex.HoverTests" />
     <InternalsVisibleTo Include="MemoLex.BrowserTests" />
+    <InternalsVisibleTo Include="MemoLex.ContentTests" />
     <EmbeddedResource Include="Desktop/update.ps1" LogicalName="MemoLex.update.ps1" />
     <EmbeddedResource Include="Assets/official-password-form.js" LogicalName="MemoLex.official-password-form.js" />
     <EmbeddedResource Include="Assets/derivative-parts.tsv" LogicalName="MemoLex.DerivativeParts.tsv" />

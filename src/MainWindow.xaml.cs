@@ -205,6 +205,7 @@ public partial class MainWindow : Window
             await _related.LoadAsync();
             await _chinese.LoadAsync();
             _ready = true;
+            _ = Task.Run(_mnemonics.WarmUpFamilies);
             _ = RefreshStubbornWordsAsync();
             DictionaryCountText.Text=$"内置词库 · {_dictionary.Count:N0} 词";
             UpdateHistory();

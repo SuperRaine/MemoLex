@@ -534,24 +534,342 @@ public static class WordConfusionBank
         new("s 后面多一个 t：模拟过程与刺激变化", [
             new("simulate", "sim 开头，联想 simulator（模拟器）。simulate a flight 是模拟飞行。", "sim"),
             new("stimulate", "stim 开头，联想 stimulus（刺激）。stimulate growth 是促进增长。", "stim")
+        ]),
+        new("costume 与 consume · 中间是 st 还是 ns", [
+            new("costume", "cos（联想 cosplay 穿戏服）+ tume → 服装、戏装｜中间 st，cosplay 要穿 costume", "st"),
+            new("consume", "con-（全部）+ sume（拿取）→ 消耗、消费、吃喝光｜中间 ns，全都拿走用掉", "ns")
+        ]),
+        new("accept / except / expect · 只看开头两三个字母", [
+            new("accept", "ac-（朝向）+ cept（拿）→ 接受、认可｜ac 伸手接过来", "ac"),
+            new("except", "ex-（出去）+ cept（拿）→ 除……之外｜ex 把它拿出去排除", "exc"),
+            new("expect", "ex-（向外）+ spect（看）→ 期待、预料｜p 联想 peek 向外张望等着", "exp")
+        ]),
+        new("advice 与 advise · c 是名词，s 是动词", [
+            new("advice", "-ce 名词 → 建议、忠告（不可数：a piece of advice）｜c 联想 counsel 一条建议", "ce"),
+            new("advise", "-se 动词 → 建议、劝告（advise sb. to do）｜s 联想 say 开口去劝", "se")
+        ]),
+        new("breath / breathe / breadth · 多 e 是动词，多 d 是宽度", [
+            new("breath", "名词 → 呼吸、气息（读 /breθ/）｜没有 e，只是一口气", "th"),
+            new("breathe", "动词 → 呼吸（读 /briːð/）｜多一个 e 让嘴动起来", "the"),
+            new("breadth", "broad（宽）的名词 → 宽度、广度｜中间 d 来自 broad", "dth")
+        ]),
+        new("cloth / clothe / clothes · 布、穿衣与衣服", [
+            new("cloth", "不可数名词 → 布、布料｜最短，只是一块布", "th"),
+            new("clothe", "动词 → 给……穿衣（读 /kləʊð/）｜多 e 变动作", "the"),
+            new("clothes", "复数名词 → 衣服（没有单数）｜结尾 es，一堆衣服", "thes")
+        ]),
+        new("dose 与 doze · s 是剂量，z 是打盹", [
+            new("dose", "名词 → 一剂、剂量｜s 联想 syrup 糖浆，一次喝一剂", "s"),
+            new("doze", "动词 → 打盹、打瞌睡｜z 就像漫画里的 zzz", "z")
+        ]),
+        new("farther 与 further · 距离与程度", [
+            new("farther", "含 far（远）→ 更远的（实际距离）｜看得见 far 就是路程", "farther"),
+            new("further", "含 fur → 更进一步的、更多的（程度/抽象）；还可作动词「促进」｜further study 进一步研究", "fur")
+        ]),
+        new("cooperate 与 corporate · 合作 vs 公司", [
+            new("cooperate", "co-（共同）+ operate（操作）→ 合作、协作｜两个 o 中间断开：co + operate", "coop"),
+            new("corporate", "corpor（身体、团体）→ 公司的、法人的、团体的｜rpor 联想 corporation 公司", "corp"),
+            new("corporation", "corpor（团体）+ -ation → 公司、法人团体｜和 cooperation（合作）只差 rp 与 op", "rp"),
+            new("cooperation", "co-（共同）+ operation → 合作｜co-op 合作社", "op")
+        ]),
+        new("command / commend / comment · 命令、称赞与评论", [
+            new("command", "com- + mand（命令）→ 命令、指挥；掌握｜a 联想 army 军令", "and"),
+            new("commend", "com- + mend（托付）→ 称赞、推荐、托付｜e 联想 excellent 夸你优秀", "end"),
+            new("comment", "com- + ment（心思）→ 评论、意见｜ment 联想 mind，说出想法", "ent")
+        ]),
+        new("envelop 与 envelope · 动词包住 vs 名词信封", [
+            new("envelop", "动词 → 包住、笼罩（重音在 vel）｜没 e，动作还在进行", "p"),
+            new("envelope", "名词 → 信封（重音在 en）｜结尾 e 像封好的信封口", "pe")
+        ]),
+        new("flash / flush / flesh · a 闪，u 红，e 肉", [
+            new("flash", "闪光、闪现｜a 联想 a light 一道光", "a"),
+            new("flush", "脸红、冲洗（马桶）｜u 联想 up，血往上涌", "u"),
+            new("flesh", "肉、果肉｜e 联想 eat 吃的肉", "e")
+        ]),
+        new("hostel / hostile / hotel · 旅舍、敌意与酒店", [
+            new("hostel", "青年旅舍、招待所｜比 hotel 多 s：简易版 hotel", "st"),
+            new("hostile", "host（敌人词源 hostis）+ -ile → 敌对的、怀有敌意的｜-ile 形容词尾", "ile"),
+            new("hotel", "旅馆、酒店｜最短的一个", "ot")
+        ]),
+        new("human 与 humane · 多 e 多一份仁慈", [
+            new("human", "人的、人类｜human being 人类", "an"),
+            new("humane", "多一个 e（联想 empathy 同理心）→ 仁慈的、人道的", "ane")
+        ]),
+        new("idle / idol / ideal · 闲着、偶像与理想", [
+            new("idle", "闲置的、懒散的｜le 联想 lazy 懒洋洋", "le"),
+            new("idol", "偶像、崇拜对象｜ol 像 o 形舞台上的偶像", "ol"),
+            new("ideal", "idea（想法）+ l → 理想的、完美的｜里面藏着 idea", "ea")
+        ]),
+        new("lightning 与 lightening · 闪电没有 e", [
+            new("lightning", "闪电｜一闪而过，来不及写 e", "tni"),
+            new("lightening", "lighten（变亮/减轻）+ -ing → 变亮、减轻｜保留了 lighten 的 e", "teni")
+        ]),
+        new("loyal 与 royal · 忠诚与皇家", [
+            new("loyal", "忠诚的、忠实的｜l 联想 love，因爱而忠诚", "l"),
+            new("royal", "皇家的、王室的｜r 联想 ruler 统治者", "r")
+        ]),
+        new("pray 与 prey · a 祈祷，e 猎物", [
+            new("pray", "祈祷、祷告｜a 联想 amen 阿门", "a"),
+            new("prey", "猎物、捕食｜e 联想 eat 被吃掉", "e")
+        ]),
+        new("quality 与 quantity · 质量 vs 数量", [
+            new("quality", "qual（性质）→ 质量、品质、特性｜l 联想 level 水平高低", "l"),
+            new("quantity", "quant（多少）→ 数量、量｜n 联想 number 数目", "nt")
+        ]),
+        new("recent / resent / descent · c 是最近，s 是怨恨", [
+            new("recent", "最近的、近来的｜c 联想 current 当前", "c"),
+            new("resent", "re-（反）+ sent（感觉）→ 怨恨、不满｜s 联想 sentiment 情绪", "s")
+        ]),
+        new("sweat 与 sweet · 汗是 ea，甜是 ee", [
+            new("sweat", "汗、出汗（读 /swet/）｜ea 联想 heat 热出汗", "ea"),
+            new("sweet", "甜的、可爱的｜ee 两颗糖", "ee")
+        ]),
+        new("version 与 vision · 版本 vs 视力", [
+            new("version", "vers（转）→ 版本、译本、说法｜er 联想 revise 改写出的版本", "er"),
+            new("vision", "vis（看）→ 视力、视野、远见｜vis 联想 visible 看得见", "i")
+        ]),
+        new("evolve / involve / revolve · volve（卷、转）配前缀", [
+            new("evolve", "e-（向外）+ volve → 逐渐展开 → 进化、演变", "e"),
+            new("involve", "in-（向内）+ volve → 卷进来 → 涉及、牵涉", "in"),
+            new("revolve", "re-（回）+ volve → 一圈圈转回 → 旋转、围绕", "re")
+        ]),
+        new("spire（呼吸）家族 · 灵感、抱负与汗水", [
+            new("inspiration", "in-（吸进）+ spir → 吸入灵气 → 灵感、鼓舞", "in"),
+            new("aspiration", "a-（朝向）+ spir → 向着目标喘气 → 抱负、渴望", "as"),
+            new("perspiration", "per-（透过）+ spir → 透过皮肤呼气 → 汗、出汗", "per")
+        ]),
+        new("ceed / cede（走）· 超过、成功与让步", [
+            new("exceed", "ex-（出）+ ceed → 走出界限 → 超过、超出", "ex"),
+            new("succeed", "suc-（在下面）+ ceed → 接着走下去 → 成功；接替", "suc"),
+            new("concede", "con- + cede（让）→ 让步、承认", "con")
+        ]),
+        new("assent / ascent / accent · 同意、上升与口音", [
+            new("assent", "as- + sent（感觉）→ 感觉一致 → 同意、赞成", "ss"),
+            new("ascent", "a- + scend（爬）→ 上升、攀登（descent 的反义）｜sc 来自 ascend", "sc"),
+            new("accent", "ac- + cent（唱）→ 口音、重音｜cc 联想 country 不同地区口音", "cc")
+        ]),
+        new("bald 与 bold · 秃头 vs 大胆", [
+            new("bald", "秃头的、光秃的｜a 联想 hair all gone", "a"),
+            new("bold", "大胆的；粗体的｜o 像张大嘴喊，胆子大", "o")
+        ]),
+        new("beside 与 besides · 多 s 就是「另外」", [
+            new("beside", "在……旁边｜sit beside me 坐我旁边", "de"),
+            new("besides", "除……之外（还有）、而且｜多一个 s 多加一项", "des")
+        ]),
+        new("coarse 与 course · 粗糙 vs 课程", [
+            new("coarse", "粗糙的、粗俗的｜oa 联想 oak 橡树皮粗糙", "oa"),
+            new("course", "课程、过程、路线｜ou 联想 route 路线", "ou")
+        ]),
+        new("college / collage / colleague · 学院、拼贴画与同事", [
+            new("college", "学院、大学｜ege 读 /ɪdʒ/", "ege"),
+            new("collage", "拼贴画（法语借词）｜age 读 /ɑːʒ/，像 art 拼贴", "age"),
+            new("colleague", "col-（共同）+ league（联盟）→ 同事｜藏着 league", "eague")
+        ]),
+        new("allude 与 elude · 暗指 vs 躲避", [
+            new("allude", "al-（朝向）+ lude（玩）→ 拐弯提到 → 暗指、影射（allude to）", "al"),
+            new("elude", "e-（出）+ lude → 玩着溜走 → 躲避、使困惑", "e")
+        ]),
+        new("expensive / extensive / expansive · pen 花钱，ten 范围，pan 展开", [
+            new("expensive", "昂贵的｜pen 联想 spend 花钱", "pen"),
+            new("extensive", "广泛的、大量的｜ten 联想 extend 延伸", "ten"),
+            new("expansive", "广阔的、开朗的｜pan 联想 expand 扩张", "pan")
+        ]),
+        new("fiction 与 friction · 多一个 r 就摩擦", [
+            new("fiction", "fict（编造）→ 小说、虚构｜science fiction 科幻", "fic"),
+            new("friction", "fric（摩擦）→ 摩擦、冲突｜r 联想 rub 摩擦", "fric")
+        ]),
+        new("heroin 与 heroine · 多 e 是女英雄", [
+            new("heroin", "海洛因（毒品）｜远离它", "in"),
+            new("heroine", "女英雄、女主角｜e 联想 she", "ine")
+        ]),
+        new("incredible 与 incredulous · 难以置信的事 vs 不肯相信的人", [
+            new("incredible", "形容事物 → 难以置信的、惊人的｜-ible 能被……", "ible"),
+            new("incredulous", "形容人 → 不相信的、怀疑的｜-ulous 形容人的神情", "ulous")
+        ]),
+        new("inflict / afflict / conflict · flict（打击）配前缀", [
+            new("inflict", "in-（加到上面）+ flict → 施加（打击/痛苦）inflict A on B", "in"),
+            new("afflict", "af-（朝向）+ flict → 折磨、使痛苦（be afflicted with）", "af"),
+            new("conflict", "con-（相互）+ flict → 相互打 → 冲突、矛盾", "con")
+        ]),
+        new("morning 与 mourning · 多 u 是哀悼", [
+            new("morning", "早晨、上午", "or"),
+            new("mourning", "mourn（哀悼）+ -ing → 哀悼、服丧｜u 联想 unhappy", "our")
+        ]),
+        new("naval 与 navel · a 海军，e 肚脐", [
+            new("naval", "nav（船）→ 海军的｜a 联想 army 军队", "al"),
+            new("navel", "肚脐｜e 联想 egg 圆圆的", "el")
+        ]),
+        new("plain 与 plane · ai 平原，ne 飞机", [
+            new("plain", "平原；朴素的、明白的｜ai 联想 rain 落在平原", "ain"),
+            new("plane", "飞机；平面｜ne 联想 airplane 的结尾", "ane")
+        ]),
+        new("than 与 then · a 比较，e 时间", [
+            new("than", "比（用于比较级）｜a 联想 compare", "a"),
+            new("then", "然后、那时｜e 联想 time 的 e", "e")
+        ]),
+        new("through / thorough / though / thought / tough · 一字母之差", [
+            new("through", "thr + ough → 穿过、通过｜r 紧跟 th", "thr"),
+            new("thorough", "tho + rough → 彻底的、全面的｜多一个 o，彻彻底底", "thor"),
+            new("though", "虽然、尽管｜最基础形", "tho"),
+            new("thought", "think 的过去式；想法｜结尾多 t", "ght"),
+            new("tough", "艰难的、坚韧的｜没有 h，强硬不拐弯", "to")
+        ]),
+        new("vain 与 vein · ai 徒劳，ei 静脉", [
+            new("vain", "徒劳的、自负的（in vain）｜ai 联想 air 一场空", "ai"),
+            new("vein", "静脉、纹理｜ei 联想 eight 条蓝色血管", "ei")
+        ]),
+        new("waist 与 waste · 腰 vs 浪费", [
+            new("waist", "腰、腰部｜i 像站直的腰", "ai"),
+            new("waste", "浪费、废物｜e 联想 empty 空耗", "ste")
+        ]),
+        new("bear 与 bare · 熊/忍受 vs 赤裸", [
+            new("bear", "熊；忍受、承担｜ea 联想 eat 熊爱吃", "ea"),
+            new("bare", "赤裸的、光秃的｜re 联想 reveal 露出来", "re")
+        ]),
+        new("conservation 与 conversation · 保护 vs 对话", [
+            new("conservation", "conserve（保存）→ 保护、保存｜serv 联想 save", "serv"),
+            new("conversation", "converse（交谈）→ 对话、交谈｜vers 联想 verbal 说话", "vers")
+        ]),
+        new("emergence 与 emergency · e 出现，y 紧急", [
+            new("emergence", "emerge（出现）+ -ence → 出现、兴起", "ce"),
+            new("emergency", "emerge + -ency → 突然冒出的事 → 紧急情况｜y 联想 yell 大叫救命", "cy")
+        ]),
+        new("forth 与 fourth · 向前 vs 第四", [
+            new("forth", "向前、往外（back and forth 来回）｜联想 forward", "for"),
+            new("fourth", "four（四）+ th → 第四；四分之一", "four")
+        ]),
+        new("physics / physical / physician / physicist · 物理还是医生", [
+            new("physics", "-ics 学科 → 物理学", "ics"),
+            new("physical", "-al 形容词 → 身体的；物理的", "al"),
+            new("physician", "-ian 人 → （内科）医生｜联想 physic 旧义「药」", "ian"),
+            new("physicist", "-ist 学者 → 物理学家", "ist")
+        ]),
+        new("receipt 与 recipe · 收据 vs 食谱", [
+            new("receipt", "receive（收到）→ 收据、收到｜p 不发音", "eipt"),
+            new("recipe", "食谱、秘诀｜读 /ˈresəpi/，e 结尾", "ipe")
+        ]),
+        new("strip 与 stripe · 多 e 是条纹", [
+            new("strip", "剥去、脱去；狭长的一条", "p"),
+            new("stripe", "条纹、斑纹｜e 像一道纹", "pe")
+        ]),
+        new("suit 与 suite · 多 e 是套房", [
+            new("suit", "西装、诉讼；适合", "t"),
+            new("suite", "套房、一套（读 /swiːt/）｜多 e 读音变成 sweet", "te")
+        ]),
+        new("tired 与 tried · ir 累，ri 试", [
+            new("tired", "疲倦的｜i 在前：I am tired", "ir"),
+            new("tried", "try 的过去式 → 试过、尝试", "ri")
+        ]),
+        new("commerce 与 commence · 商业 vs 开始", [
+            new("commerce", "merc（买卖）→ 商业、贸易｜r 联想 retail 零售", "rce"),
+            new("commence", "开始、着手（正式）｜n 联想 new 新开始", "nce")
+        ]),
+        new("marry 与 merry · a 结婚，e 快乐", [
+            new("marry", "结婚、嫁娶｜a 联想 altar 婚礼圣坛", "a"),
+            new("merry", "愉快的（Merry Christmas）｜e 联想 enjoy", "e")
+        ]),
+        new("widow 与 window · 寡妇 vs 窗户", [
+            new("widow", "寡妇｜少一个 n，少了另一半", "wid"),
+            new("window", "窗户｜n 像窗框", "win")
+        ]),
+        new("career 与 carrier · 职业 vs 搬运者", [
+            new("career", "职业、生涯｜ee 联想 employee", "eer"),
+            new("carrier", "carry（搬运）+ -er → 承运人、载体、航母", "rrier")
+        ]),
+        new("crash / crush / clash · 撞毁、压碎与冲突", [
+            new("crash", "坠毁、撞车、崩溃｜a 联想 accident", "ra"),
+            new("crush", "压碎、碾碎；迷恋｜u 联想 under 压在下面", "ru"),
+            new("clash", "冲突、（颜色）不协调｜l 联想 loud 当啷撞击声", "la")
+        ]),
+        new("explore / exploit / explode · 探索、开发与爆炸", [
+            new("explore", "探索、探究｜re 联想 research", "ore"),
+            new("exploit", "开发、利用；剥削｜oit 联想 profit 获利", "oit"),
+            new("explode", "爆炸｜de 联想 destroy", "ode")
+        ]),
+        new("nature 与 mature · n 自然，m 成熟", [
+            new("nature", "自然、本性", "n"),
+            new("mature", "成熟的｜m 联想 man 长大成人", "m")
+        ]),
+        new("sauce 与 source · 酱汁 vs 来源", [
+            new("sauce", "调味汁、酱｜au 联想 sauté（炒）做菜加的酱", "au"),
+            new("source", "来源、源头｜our 联想 our origin", "our")
+        ]),
+        new("instance 与 instant · 例子 vs 瞬间", [
+            new("instance", "例子、实例（for instance）｜-ance 名词尾", "nce"),
+            new("instant", "立即的；瞬间｜instant noodles 速食面", "nt")
+        ]),
+        new("intelligent / intellectual / intelligible · 聪明、知识分子与能听懂", [
+            new("intelligent", "聪明的、智能的｜-ent 形容人", "gent"),
+            new("intellectual", "智力的；知识分子｜ctual 联想 actual 学问", "ctual"),
+            new("intelligible", "-ible（能被……）→ 可理解的、清楚的", "gible")
+        ]),
+        new("dominate 与 nominate · 支配 vs 提名", [
+            new("dominate", "domin（主人）→ 支配、统治、占优势", "d"),
+            new("nominate", "nomin（名字）→ 提名、任命", "n")
+        ]),
+        new("thrive 与 strive · 繁荣 vs 奋斗", [
+            new("thrive", "茁壮成长、繁荣｜th 联想 thick 茂密", "th"),
+            new("strive", "努力、奋斗（strive for）｜st 联想 struggle", "st")
+        ]),
+        new("route 与 root · 路线 vs 根", [
+            new("route", "路线、路径｜ou 联想 out 出去的路", "out"),
+            new("root", "根、根源｜oo 两个根须", "oo")
+        ]),
+        new("spit / split / spilt · 吐、劈开与洒出", [
+            new("spit", "吐（口水）", "spi"),
+            new("split", "劈开、分裂｜l 在 p 后", "pli"),
+            new("spilt", "spill（洒）的过去式 → 洒出", "ilt")
+        ]),
+        new("eliminate 与 illuminate · 清除 vs 照亮", [
+            new("eliminate", "e-（出）+ limin（门槛）→ 赶出门 → 消除、淘汰", "elim"),
+            new("illuminate", "il-（向上）+ lumin（光）→ 照亮、阐明", "illum")
+        ]),
+        new("deliberate 与 liberate · 故意的 vs 解放", [
+            new("deliberate", "de- + liber（称量）→ 仔细掂量 → 故意的、深思熟虑的", "de"),
+            new("liberate", "liber（自由）→ 解放、释放", "lib")
+        ]),
+        new("complain 与 complaint · 动词 vs 名词", [
+            new("complain", "动词 → 抱怨、投诉（complain about）", "n"),
+            new("complaint", "名词 → 抱怨、投诉｜多 t 变名词", "nt")
+        ]),
+        new("stake 与 steak · 赌注/木桩 vs 牛排", [
+            new("stake", "赌注、利害关系；木桩｜at stake 处于危险中", "ake"),
+            new("steak", "牛排（读 /steɪk/）｜ea 联想 eat", "eak")
+        ]),
+        new("quiet 与 quilt · 安静 vs 被子", [
+            new("quilt", "被子、棉被｜l 联想 lie 躺下盖", "l"),
+            new("quiet", "安静的｜e 联想 ease", "e")
         ])
     ];
 
-    private static readonly Dictionary<string, ConfusionGroup> ByWord = BuildIndex();
+    private static readonly Dictionary<string, ConfusionGroup[]> ByWord = BuildIndex();
 
-    private static Dictionary<string, ConfusionGroup> BuildIndex()
+    private static Dictionary<string, ConfusionGroup[]> BuildIndex()
     {
-        var map = new Dictionary<string, ConfusionGroup>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, List<ConfusionGroup>>(StringComparer.OrdinalIgnoreCase);
         foreach (var g in Groups)
         {
             foreach (var m in g.Members)
-                map.TryAdd(m.Word, g);
+            {
+                if (!map.TryGetValue(m.Word, out var list)) map[m.Word] = list = [];
+                if (!list.Contains(g)) list.Add(g);
+            }
         }
-        return map;
+        return map.ToDictionary(kv => kv.Key, kv => kv.Value.ToArray(), StringComparer.OrdinalIgnoreCase);
     }
 
-    public static ConfusionGroup? FindGroup(string word) =>
-        string.IsNullOrWhiteSpace(word) ? null : ByWord.GetValueOrDefault(word.Trim());
+    public static IReadOnlyList<ConfusionGroup> AllGroups => Groups;
+
+    /// <summary>All curated groups that contain the word (a word may sit in several groups).</summary>
+    public static IReadOnlyList<ConfusionGroup> FindGroups(string word) =>
+        string.IsNullOrWhiteSpace(word) ? [] : ByWord.GetValueOrDefault(word.Trim()) ?? [];
+
+    /// <summary>The word's primary (first-listed) curated group.</summary>
+    public static ConfusionGroup? FindGroup(string word) => FindGroups(word).FirstOrDefault();
+
+    /// <summary>The first curated group that contains both words, if any.</summary>
+    public static ConfusionGroup? FindSharedGroup(string a, string b) =>
+        FindGroups(a).FirstOrDefault(g => g.Members.Any(m => m.Word.Equals(b.Trim(), StringComparison.OrdinalIgnoreCase)));
 
     public static ConfusionWordHook? FindHook(string word)
     {
@@ -559,13 +877,40 @@ public static class WordConfusionBank
         return g?.Members.FirstOrDefault(m => m.Word.Equals(word.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
+    // 「我的形近词」 pairs from UserConfusionStore, replaced as a whole on every change.
+    private static Dictionary<string, string[]> UserPartners = new(StringComparer.OrdinalIgnoreCase);
+
+    public static void SetUserPairs(IEnumerable<(string A, string B)> pairs)
+    {
+        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (a, b) in pairs)
+        {
+            (map.TryGetValue(a, out var la) ? la : map[a] = []).Add(b);
+            (map.TryGetValue(b, out var lb) ? lb : map[b] = []).Add(a);
+        }
+        UserPartners = map.ToDictionary(kv => kv.Key, kv => kv.Value.Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Words the user paired with this one in 「我的形近词」, newest last.</summary>
+    public static IReadOnlyList<string> UserPartnersOf(string word) =>
+        string.IsNullOrWhiteSpace(word) ? [] : UserPartners.GetValueOrDefault(word.Trim()) ?? [];
+
+    /// <summary>"builtin" when a curated group holds both words, "mine" when the user paired them, otherwise "".</summary>
+    public static string PairSource(string a, string b) =>
+        FindSharedGroup(a, b) != null ? "builtin"
+        : UserPartnersOf(a).Contains(b.Trim(), StringComparer.OrdinalIgnoreCase) ? "mine" : "";
+
+    /// <summary>The user's own pairs first, then every curated group the word is in.</summary>
     public static IReadOnlyList<string> GetSiblings(string word)
     {
-        var g = FindGroup(word);
-        if (g == null) return [];
-        return g.Members
-            .Where(m => !m.Word.Equals(word.Trim(), StringComparison.OrdinalIgnoreCase))
-            .Select(m => m.Word)
-            .ToArray();
+        var w = word?.Trim() ?? "";
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { w };
+        var result = new List<string>();
+        foreach (var partner in UserPartnersOf(w))
+            if (seen.Add(partner)) result.Add(partner);
+        foreach (var g in FindGroups(w))
+            foreach (var m in g.Members)
+                if (seen.Add(m.Word)) result.Add(m.Word);
+        return result;
     }
 }

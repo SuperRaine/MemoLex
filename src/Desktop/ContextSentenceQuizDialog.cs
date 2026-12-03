@@ -22,7 +22,8 @@ internal static class ContextSentenceQuizDialog
         Action<ContextQuizProgressSnapshot>? onProgressChanged = null,
         Action? onClearProgress = null,
         Func<Task<IReadOnlyList<ContextQuizQuestion>>>? rebuildFreshAll = null,
-        string? title = null)
+        string? title = null,
+        UserConfusionStore? myConfusions = null)
     {
         var dialog = InputDialog.Shell(owner, string.IsNullOrWhiteSpace(title) ? "例句填空 · 四选一自测" : title, out _);
         dialog.Width = 780;
@@ -513,6 +514,34 @@ internal static class ContextSentenceQuizDialog
                     Foreground = vFg,
                     TextWrapping = TextWrapping.Wrap
                 });
+                // A wrong pick of a look-alike word can be kept as a pair in 「我的形近词」.
+                if (!isRight && myConfusions != null && selectedOption.DistractorKind == "形近词"
+                    && !string.IsNullOrWhiteSpace(selectedOption.BaseWord) && !string.IsNullOrWhiteSpace(q.AnswerBaseWord))
+                {
+                    var answerWord = q.AnswerBaseWord;
+                    var chosenWord = selectedOption.BaseWord;
+                    var added = myConfusions.Contains(answerWord, chosenWord);
+                    var pairButton = new Button
+                    {
+                        FontSize = 11.5,
+                        Padding = new Thickness(10, 4, 10, 4),
+                        Margin = new Thickness(0, 8, 0, 0),
+                        HorizontalAlignment = HorizontalAlignment.Left
+                    };
+                    if (pillStyle != null) pairButton.Style = pillStyle;
+                    void RefreshPair()
+                    {
+                        pairButton.Content = added ? UserConfusionText.QuizAdded(answerWord, chosenWord) : UserConfusionText.QuizAdd(answerWord, chosenWord);
+                        pairButton.ToolTip = added ? UserConfusionText.AddedTooltip : UserConfusionText.AddTooltip;
+                    }
+                    pairButton.Click += (_, _) =>
+                    {
+                        added = myConfusions.Toggle(answerWord, chosenWord);
+                        RefreshPair();
+                    };
+                    RefreshPair();
+                    verdictStack.Children.Add(pairButton);
+                }
                 expStack.Children.Add(new Border
                 {
                     Background = vBg,

@@ -8,6 +8,8 @@ struct ContextReviewSheet: View {
 
     @ObservedObject var model: AppModel
     @State private var filterText = ""
+    // The list filters with this copy, set once typing pauses.
+    @State private var appliedFilter = ""
     @State private var activeFilter: FilterKind = .all
     @State private var quizSession: (questions: [J], saved: J?, persists: Bool)? = nil
     @State private var savedQuizProgress: J? = nil
@@ -34,7 +36,7 @@ struct ContextReviewSheet: View {
     }
 
     private var filteredItems: [J] {
-        let query = filterText.trimmed
+        let query = appliedFilter.trimmed
         return allItems.filter { item in
             switch activeFilter {
             case .all: break
@@ -52,7 +54,7 @@ struct ContextReviewSheet: View {
     }
 
     private var isFiltered: Bool {
-        activeFilter != .all || !filterText.trimmed.isEmpty
+        activeFilter != .all || !appliedFilter.trimmed.isEmpty
     }
 
     var body: some View {
@@ -128,6 +130,10 @@ struct ContextReviewSheet: View {
                 .padding(.horizontal, 10)
                 .frame(height: 33)
                 .controlSurface()
+                .task(id: filterText) {
+                    if !filterText.isEmpty { try? await Task.sleep(nanoseconds: 220_000_000) }
+                    if !Task.isCancelled { appliedFilter = filterText }
+                }
 
                 HStack(spacing: 6) {
                     filterChip(.all, title: "全部 (\(allItems.count))")

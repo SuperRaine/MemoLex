@@ -25,7 +25,11 @@ public sealed record WordContrastEntry(
     string? CandidateMnemonic,
     string MemoryHook = "",
     string TargetUsageNote = "",
-    string CandidateUsageNote = "");
+    string CandidateUsageNote = "")
+{
+    /// <summary>形近区分 only: "builtin" (a curated group), "mine" (「我的形近词」) or "" (found by spelling).</summary>
+    public string PairSource { get; init; } = "";
+}
 
 public sealed record WordContrastReport(
     string Mode,
@@ -39,7 +43,11 @@ public sealed record WordContrastReport(
     IReadOnlyList<WordContrastEntry> Items,
     string GroupAnchor = "",
     string TargetMemoryHook = "",
-    LetterSpan[]? TargetOverviewSpans = null);
+    LetterSpan[]? TargetOverviewSpans = null)
+{
+    /// <summary>「形近区分」 or 「近义辨析」, the window title in both apps.</summary>
+    public string ModeTitle => string.Equals(Mode, "similar", StringComparison.OrdinalIgnoreCase) ? UserConfusionText.Compare : "近义辨析";
+}
 
 public static partial class WordContrast
 {
@@ -258,7 +266,10 @@ public static partial class WordContrast
                 candMnemonic,
                 memoryHook,
                 targetUsageNote,
-                candUsageNote));
+                candUsageNote)
+            {
+                PairSource = normalizedMode == "similar" ? WordConfusionBank.PairSource(targetWord, candWord) : ""
+            });
         }
 
         return new WordContrastReport(
@@ -276,12 +287,8 @@ public static partial class WordContrast
             null);
     }
 
-    private static ConfusionGroup? FindSharedConfusionGroup(string a, string b)
-    {
-        var group = WordConfusionBank.FindGroup(a);
-        if (group == null) return null;
-        return group.Members.Any(m => m.Word.Equals(b, StringComparison.OrdinalIgnoreCase)) ? group : null;
-    }
+    private static ConfusionGroup? FindSharedConfusionGroup(string a, string b) =>
+        WordConfusionBank.FindSharedGroup(a, b);
 
     private static string BuildMemoryHook(
         string word,

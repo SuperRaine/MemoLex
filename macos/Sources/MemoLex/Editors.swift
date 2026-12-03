@@ -257,7 +257,7 @@ struct MnemonicView: View {
                         Button("＋") { text += "＋" }.buttonStyle(PillButtonStyle())
                         Button("（）") { text += "（）" }.buttonStyle(PillButtonStyle())
                         Button("→") { text += "→" }.buttonStyle(PillButtonStyle())
-                        Text("写成「部件（意思）＋部件（意思）→整词理解」即可自动生成词根积木")
+                        Text("写成「部件（意思）＋部件（意思）→整词理解」即可自动生成词根拆解")
                             .font(.system(size: 11)).foregroundStyle(Palette.muted)
                     }
                 }
@@ -294,7 +294,7 @@ struct MnemonicView: View {
                                 Text(first["explanation"].text).font(.system(size: 11.5)).foregroundStyle(Palette.ink)
                             }
                         } else {
-                            Text("拆解预览：写成「re-（再次）＋view（看）→回头再看」即可实时预览彩色词根积木")
+                            Text("拆解预览：写成「re-（再次）＋view（看）→回头再看」即可实时预览彩色词根拆解")
                                 .font(.system(size: 11)).foregroundStyle(Palette.muted)
                         }
                     }

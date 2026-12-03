@@ -4,10 +4,11 @@ import SwiftUI
 struct WordContrastSheet: View {
     @ObservedObject var model: AppModel
     @State private var selectedWord: String? = nil
+    @State private var confusionText: J = .null
 
     private var report: J { model.contrastReport ?? .null }
     private var isSimilar: Bool { report["mode"].text == "similar" }
-    private var modeTitle: String { isSimilar ? "形近区分" : "近义辨析" }
+    private var modeTitle: String { report["modeTitle"].text }
     private var targetWord: String { report["targetWord"].text }
     private var items: [J] { report["items"].list }
 
@@ -61,6 +62,9 @@ struct WordContrastSheet: View {
         .foregroundStyle(Palette.ink)
         .font(.system(size: 13))
         .noFocusRing()
+        .task {
+            if isSimilar { confusionText = (try? await model.core.request("confusion.text")) ?? .null }
+        }
     }
 
     private var headerArea: some View {
@@ -83,6 +87,12 @@ struct WordContrastSheet: View {
                         .lineLimit(1)
                 }
                 Spacer()
+                if isSimilar && confusionText != .null {
+                    Button(confusionText["listTitle"].text) { model.sheet = .myConfusions }
+                        .buttonStyle(PillButtonStyle())
+                        .help(confusionText["listOpenTooltip"].text)
+                        .padding(.trailing, 6)
+                }
                 Button("英音") { model.speakWord(targetWord, accent: .british) }
                     .buttonStyle(PillButtonStyle())
                 Button("美音") { model.speakWord(targetWord, accent: .american) }
@@ -149,6 +159,9 @@ struct WordContrastSheet: View {
                     border: posDiff ? Color(red: 0.96, green: 0.62, blue: 0.04).opacity(0.42) : Palette.accent.opacity(0.32),
                     fg: posDiff ? Color(red: 0.70, green: 0.38, blue: 0.03) : Palette.deep
                 )
+            }
+            if isSimilar {
+                MyConfusionButton(model: model, first: targetWord, second: word)
             }
             Button("朗读") { model.speakWord(word, accent: .british) }
                 .buttonStyle(PillButtonStyle())
@@ -416,5 +429,60 @@ struct WordContrastSheet: View {
             .padding(.horizontal, 7).padding(.vertical, 2)
             .background(bg, in: Capsule())
             .overlay(Capsule().strokeBorder(border, lineWidth: 0.8))
+    }
+}
+
+/// Adds a pair to 「我的形近词」 or removes it; a pair the curated groups already hold shows a tag
+/// (形近区分) next to the button. The wording comes from the core (UserConfusionText).
+struct MyConfusionButton: View {
+    @ObservedObject var model: AppModel
+    let first: String
+    let second: String
+    var quizStyle = false
+    @State private var state: J = .null
+    @State private var added = false
+
+    var body: some View {
+        Group {
+            if state == .null {
+                EmptyView()
+            } else {
+                // Every pair can join 「我的形近词」; a curated pair also shows its tag.
+                HStack(spacing: 6) {
+                    if state["source"].text == "builtin" && !quizStyle {
+                        Text(state["text"]["builtin"].text)
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Palette.paper, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Palette.border, lineWidth: 0.8))
+                            .help(state["text"]["builtinTooltip"].text)
+                    }
+                    Button(label) { Task { await toggle() } }
+                        .buttonStyle(PillButtonStyle())
+                        .help(state["text"][added ? "addedTooltip" : "addTooltip"].text)
+                }
+            }
+        }
+        .task(id: first + "|" + second) { await load() }
+    }
+
+    private var label: String {
+        let text = state["text"]
+        guard quizStyle else { return text[added ? "added" : "add"].text }
+        return text[added ? "quizAdded" : "quizAdd"].text
+            .replacingOccurrences(of: "{answer}", with: first)
+            .replacingOccurrences(of: "{chosen}", with: second)
+    }
+
+    private func load() async {
+        state = (try? await model.core.request("confusion.state", ["a": .string(first), "b": .string(second)])) ?? .null
+        added = state["added"].flag
+    }
+
+    private func toggle() async {
+        if let result = try? await model.core.request("confusion.toggle", ["a": .string(first), "b": .string(second)]) {
+            added = result["added"].flag
+        }
     }
 }

@@ -3,8 +3,9 @@ import AVFoundation
 import Combine
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
-enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast, rootAffixGuide; var id: String { rawValue } }
+enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast, rootAffixGuide, myConfusions; var id: String { rawValue } }
 struct PendingWordContext: Equatable {
     let word: String
     let matchedForm: String
@@ -773,6 +774,22 @@ enum EnglishAccent: String, CaseIterable {
         let summary: String
         let hasData: Bool
         let confirmMessage: String
+        /// 「查看」 opens the data itself (「我的形近词」).
+        var canView: Bool { id == "myConfusions" }
+    }
+
+    /// The 「数据与缓存」 wording from the core (LocalDataText), kept from the last cache.stats.
+    @Published var localDataText: J = .null
+
+    private func categoryText(_ id: String) -> J {
+        localDataText["categories"].list.first { $0["id"].text == id } ?? .null
+    }
+
+    /// 「12 个错题 · 3.2 KB」, as the Windows app writes it.
+    private func cacheSummary(_ category: J, count: Int, bytes: Int64) -> String {
+        if count > 0 && bytes > 0 { return "\(count) \(category["unit"].text) · \(formatCacheBytes(bytes))" }
+        if count > 0 { return "\(count) \(category["unit"].text)" }
+        return bytes > 0 ? formatCacheBytes(bytes) : category["empty"].text
     }
 
     private func formatCacheBytes(_ bytes: Int64) -> String {
@@ -826,110 +843,66 @@ enum EnglishAccent: String, CaseIterable {
         let contextQuizBytes = Int64(stats?["contextQuizBytes"].doubleValue ?? 0)
         let memoryCount = stats?["memoryCount"].integer ?? 0
         let memoryBytes = Int64(stats?["memoryBytes"].doubleValue ?? 0)
+        let myConfusionCount = stats?["myConfusionCount"].integer ?? 0
+        let myConfusionBytes = Int64(stats?["myConfusionBytes"].doubleValue ?? 0)
+        // The handbook quiz round in progress counts as one more 自测进度.
+        let guideQuizCount = stats?["guideQuizCount"].integer ?? 0
+        let guideQuizBytes = Int64(stats?["guideQuizBytes"].doubleValue ?? 0)
+        if let text = stats?["text"], text != .null { localDataText = text }
 
         let historyCount = history.count
         let flashcardFiles = matchingProfileFiles(prefix: "flashcards-")
-        let flashcardCount = flashcardFiles.count + contextQuizCount
-        let flashcardBytes = measureFilesBytes(flashcardFiles) + contextQuizBytes
+        let flashcardCount = flashcardFiles.count + contextQuizCount + guideQuizCount
+        let flashcardBytes = measureFilesBytes(flashcardFiles) + contextQuizBytes + guideQuizBytes
         let stubbornFiles = matchingProfileFiles(prefix: "stubborn-")
         let stubbornBytes = measureFilesBytes(stubbornFiles)
         let updatesBytes = measureDirectoryBytes(AppPaths.profile.appendingPathComponent("updates", isDirectory: true))
         let networkBytes = memoryBytes + updatesBytes
-        let hasNetwork = memoryCount > 0 || updatesBytes > 0
-        let networkSummary: String
-        if !hasNetwork {
-            networkSummary = "暂无缓存"
-        } else if memoryCount > 0 && networkBytes > 0 {
-            networkSummary = "\(memoryCount) 项缓存 · \(formatCacheBytes(networkBytes))"
-        } else if memoryCount > 0 {
-            networkSummary = "\(memoryCount) 项缓存"
-        } else {
-            networkSummary = formatCacheBytes(networkBytes)
-        }
-
-        return [
-            CacheCategoryInfo(
-                id: "history",
-                title: "查词历史与次数",
-                description: "本机查词记录及查词次数，清除后「最近查词」和重复次数标记会重置。",
-                summary: historyCount > 0 ? "\(historyCount) 条记录" : "暂无记录",
-                hasData: historyCount > 0,
-                confirmMessage: "将清空本机的全部查词历史与次数统计，不影响云词本和账号登录。"
-            ),
-            CacheCategoryInfo(
-                id: "contexts",
-                title: "我的例句（本机缓存）",
-                description: "本机保存与缓存的例句及自测次数，不影响墨墨云端例句。",
-                summary: contextCount > 0 ? "\(contextCount) 条例句 · \(formatCacheBytes(contextBytes))" : "暂无数据",
-                hasData: contextCount > 0,
-                confirmMessage: "仅清空本机保存与缓存的例句，不影响已同步到墨墨云端的例句。"
-            ),
-            CacheCategoryInfo(
-                id: "spelling",
-                title: "拼写易错记录",
-                description: "拼写默写中记住的易错位置与针对练习记录。",
-                summary: spellingCount > 0 ? "\(spellingCount) 个单词 · \(formatCacheBytes(spellingBytes))" : "暂无记录",
-                hasData: spellingCount > 0,
-                confirmMessage: "将清空已记录的拼写易错点，后续拼写练习会重新记录。"
-            ),
-            CacheCategoryInfo(
-                id: "mistakes",
-                title: "错题本记录",
-                description: "拼写默写与例句四选一自测累计的待巩固错题。",
-                summary: mistakeCount > 0 ? "\(mistakeCount) 个错词 · \(formatCacheBytes(mistakeBytes))" : "暂无错词",
-                hasData: mistakeCount > 0,
-                confirmMessage: "将清空错题本中的全部待巩固错词记录，不会影响云词本和账号数据。"
-            ),
-            CacheCategoryInfo(
-                id: "flashcards",
-                title: "自测进度",
-                description: "顽固单词、云词本与例句自测的本机进度。",
-                summary: flashcardCount > 0 ? "\(flashcardCount) 份进度 · \(formatCacheBytes(flashcardBytes))" : "暂无进度",
-                hasData: flashcardCount > 0,
-                confirmMessage: "将清除所有本地卡片自测与例句自测进度，下次打开将重新开始。"
-            ),
-            CacheCategoryInfo(
-                id: "stubborn",
-                title: "顽固单词缓存",
-                description: "保存在本机的顽固单词列表，清除后联网会自动重新同步。",
-                summary: !stubbornFiles.isEmpty ? "\(stubbornFiles.count) 份缓存 · \(formatCacheBytes(stubbornBytes))" : "暂无缓存",
-                hasData: !stubbornFiles.isEmpty,
-                confirmMessage: "将清除本机缓存的顽固单词列表，不会退出账号，联网后会自动重新同步。"
-            ),
-            CacheCategoryInfo(
-                id: "network",
-                title: "网络与临时缓存",
-                description: "真题例句、在线释义、翻译、语音缓存及临时文件。",
-                summary: networkSummary,
-                hasData: hasNetwork,
-                confirmMessage: "将清除在线查询、翻译与语音缓存及临时文件，下次使用时重新获取。"
-            )
+        let measured: [String: (count: Int, bytes: Int64)] = [
+            "history": (historyCount, 0),
+            "contexts": (contextCount, contextCount > 0 ? contextBytes : 0),
+            "mistakes": (mistakeCount, mistakeCount > 0 ? mistakeBytes : 0),
+            "myConfusions": (myConfusionCount, myConfusionCount > 0 ? myConfusionBytes : 0),
+            "spelling": (spellingCount, spellingCount > 0 ? spellingBytes : 0),
+            "flashcards": (flashcardCount, flashcardCount > 0 ? flashcardBytes : 0),
+            "stubborn": (stubbornFiles.count, stubbornFiles.isEmpty ? 0 : stubbornBytes),
+            "network": (memoryCount, networkBytes)
         ]
+        return localDataText["categories"].list.compactMap { category in
+            let id = category["id"].text
+            guard let size = measured[id] else { return nil }
+            return CacheCategoryInfo(
+                id: id,
+                title: category["title"].text,
+                description: category["description"].text,
+                summary: cacheSummary(category, count: size.count, bytes: size.bytes),
+                hasData: size.count > 0 || size.bytes > 0,
+                confirmMessage: category["confirm"].text
+            )
+        }
     }
 
     func clearCacheCategory(_ id: String) async -> String {
         switch id {
         case "history":
             clearHistory()
-            return "已清除查词历史与次数。"
         case "contexts":
             _ = try? await core.request("contextSentences.clear")
             await refreshContextSentences()
-            return "已清除收藏的例句。"
         case "spelling":
             _ = try? await core.request("spelling.clear")
             await refreshActiveSpellingMistakes()
-            return "已清除拼写易错记录。"
         case "mistakes":
             _ = try? await core.request("mistakes.clear")
             await refreshMistakeBook()
-            return "已清除错题本记录。"
+        case "myConfusions":
+            _ = try? await core.request("confusion.clear")
         case "flashcards":
             for url in matchingProfileFiles(prefix: "flashcards-") {
                 try? FileManager.default.removeItem(at: url)
             }
             await clearContextQuizProgress(all: true)
-            return "已清除所有自测进度。"
+            _ = try? await core.request("guideQuiz.clearProgress")
         case "stubborn":
             for url in matchingProfileFiles(prefix: "stubborn-") {
                 try? FileManager.default.removeItem(at: url)
@@ -941,7 +914,6 @@ enum EnglishAccent: String, CaseIterable {
             stubbornTotal = 0
             stubbornHint = ""
             lastStubbornFetch = nil
-            return "已清除顽固单词缓存。"
         case "network":
             _ = try? await core.request("cache.clear")
             let updatesDir = AppPaths.profile.appendingPathComponent("updates", isDirectory: true)
@@ -950,19 +922,60 @@ enum EnglishAccent: String, CaseIterable {
                     try? FileManager.default.removeItem(at: item)
                 }
             }
-            return "已清除网络与临时缓存。"
         default:
             return ""
         }
+        return categoryText(id)["cleared"].text
     }
 
     func clearAllCaches() async -> String {
         let active = await loadCacheCategories().filter(\.hasData)
-        guard !active.isEmpty else { return "当前没有可清除的缓存。" }
+        guard !active.isEmpty else { return localDataText["nothingToClear"].text }
         for item in active {
             _ = await clearCacheCategory(item.id)
         }
-        return "已清除全部 \(active.count) 类本机缓存与记录。"
+        return localDataText["clearedAll"].text.replacingOccurrences(of: "{count}", with: "\(active.count)")
+    }
+
+    /// 导出学习数据: the core packs the files, the save panel picks where the zip goes.
+    func exportLocalData() async -> String {
+        let text = localDataText
+        guard let result = try? await core.request("localData.export") else { return "" }
+        guard let data = Data(base64Encoded: result["data"].text), !data.isEmpty else { return text["exportEmpty"].text }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.zip]
+        panel.nameFieldStringValue = result["fileName"].text
+        panel.title = text["export"].text
+        guard panel.runModal() == .OK, let url = panel.url else { return "" }
+        do {
+            try data.write(to: url, options: .atomic)
+            return result["message"].text.replacingOccurrences(of: "{file}", with: url.lastPathComponent)
+        } catch {
+            return "操作失败：\(error.localizedDescription)"
+        }
+    }
+
+    /// The zip to import, or nil when the panel was cancelled.
+    func chooseLocalDataBackup() -> URL? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.zip]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.title = localDataText["import"].text
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    /// 导入学习数据: the core checks every file before replacing any; the views then read the stores again.
+    func importLocalData(from url: URL) async -> String {
+        let data: Data
+        do { data = try Data(contentsOf: url) } catch { return "操作失败：\(error.localizedDescription)" }
+        guard let result = try? await core.request("localData.import", ["data": .string(data.base64EncodedString())]) else { return "" }
+        if result["ok"].flag {
+            await refreshMistakeBook()
+            await refreshContextSentences()
+            await refreshActiveSpellingMistakes()
+        }
+        return result["message"].text
     }
 
     func openRootAffixMistakeQuiz() {

@@ -23,7 +23,7 @@ internal static class RootAffixGuideDialog
         bool openMistakeQuiz = false,
         int mistakeQuizCount = 8)
     {
-        var dialog = InputDialog.Shell(owner, "词根词缀入门与速查", out _);
+        var dialog = InputDialog.Shell(owner, RootAffixGuideText.Title, out _);
         dialog.Width = Math.Min(900, SystemParameters.WorkArea.Width - 40);
         dialog.Height = Math.Min(720, SystemParameters.WorkArea.Height - 44);
         dialog.MinWidth = 680;
@@ -44,7 +44,6 @@ internal static class RootAffixGuideDialog
         // Header banner
         var headerStack = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
         var titleRow = new DockPanel();
-        var starterCount = RootAffixGuide.Entries.Count(e => e.IsStarter);
         var countBadge = new Border
         {
             CornerRadius = new CornerRadius(10),
@@ -53,7 +52,7 @@ internal static class RootAffixGuideDialog
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
-                Text = $"收录 {RootAffixGuide.Entries.Count} 组 · 零基础必学 {starterCount} 组",
+                Text = RootAffixGuideText.Badge,
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = ThemeManager.Res("AccentDeepBrush", "#0A7FB3", "#67D2FF")
@@ -66,7 +65,7 @@ internal static class RootAffixGuideDialog
 
         var titleText = new TextBlock
         {
-            Text = "词根词缀入门与速查",
+            Text = RootAffixGuideText.Title,
             FontSize = 20,
             FontWeight = FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Center
@@ -75,7 +74,7 @@ internal static class RootAffixGuideDialog
         titleRow.Children.Add(titleText);
         headerStack.Children.Add(titleRow);
 
-        var subtitle = InputDialog.Text("零基础 3 分钟看懂前缀、词根、后缀；支持按词形、中文含义或例词搜索，点击任意例词立即查词。");
+        var subtitle = InputDialog.Text(RootAffixGuideText.Subtitle);
         subtitle.FontSize = 12;
         subtitle.Margin = new Thickness(0, 3, 0, 0);
         headerStack.Children.Add(subtitle);
@@ -128,7 +127,7 @@ internal static class RootAffixGuideDialog
         var searchRow = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         var starterCheck = new CheckBox
         {
-            Content = "只看零基础必学",
+            Content = RootAffixGuideText.StarterOnly,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(12, 0, 0, 0),
             FontSize = 12
@@ -141,9 +140,9 @@ internal static class RootAffixGuideDialog
             Height = 34,
             Padding = new Thickness(10, 5, 10, 5),
             FontSize = 13,
-            ToolTip = "搜索词根/词缀（如 port、un-、-able）、中文意思（如 看、否定、名词）或例词"
+            ToolTip = RootAffixGuideText.SearchTooltip
         };
-        var searchHintLabel = InputDialog.Text("搜索词根/词缀、中文含义或例词（如 port / 看 / 否定 / 名词）", status: true);
+        var searchHintLabel = InputDialog.Text(RootAffixGuideText.SearchHint, status: true);
         searchHintLabel.FontSize = 11;
         searchHintLabel.Margin = new Thickness(2, 0, 0, 4);
         searchRow.Children.Add(searchBox);
@@ -165,6 +164,24 @@ internal static class RootAffixGuideDialog
         };
         Grid.SetRow(catalogScroll, 1);
         catalogPanel.Children.Add(catalogScroll);
+
+        // The handbook has 500+ entries: cards are built a batch at a time as the list scrolls,
+        // and each entry's family counts are computed once per dialog.
+        const int CardBatch = 24;
+        var pendingCards = new List<RootAffixEntry>();
+        var countCache = new Dictionary<string, (int Family, int Practice)>(StringComparer.OrdinalIgnoreCase);
+        void AppendCardBatch()
+        {
+            var take = Math.Min(CardBatch, pendingCards.Count);
+            for (var i = 0; i < take; i++)
+                catalogListStack.Children.Add(BuildEntryCard(pendingCards[i], autoExpandFamily: false, highlighted: false));
+            pendingCards.RemoveRange(0, take);
+        }
+        catalogScroll.ScrollChanged += (_, _) =>
+        {
+            if (pendingCards.Count > 0 && catalogScroll.VerticalOffset + catalogScroll.ViewportHeight >= catalogScroll.ExtentHeight - 900)
+                AppendCardBatch();
+        };
 
         var catalogGroupFilter = "ALL";
         var catalogMode = "affix"; // "affix" or "root"
@@ -317,14 +334,14 @@ internal static class RootAffixGuideDialog
 
             // Quick launch CTA bar at bottom of intro tab
             var ctaRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 2, 0, 6) };
-            var goAffix = new Button { Content = "浏览零基础必学词缀 →", Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 8, 0), FontSize = 12 };
+            var goAffix = new Button { Content = RootAffixGuideText.BrowseStarter, Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 8, 0), FontSize = 12 };
             if (pillStyle != null) goAffix.Style = pillStyle;
             goAffix.Click += (_, _) =>
             {
                 starterCheck.IsChecked = true;
                 SwitchTab(1);
             };
-            var goQuiz = new Button { Content = "开始 1 分钟入门小测 →", Padding = new Thickness(15, 7, 15, 7), FontSize = 12 };
+            var goQuiz = new Button { Content = RootAffixGuideText.StartQuiz, Padding = new Thickness(15, 7, 15, 7), FontSize = 12 };
             if (accentStyle != null) goQuiz.Style = accentStyle;
             goQuiz.Click += (_, _) => SwitchTab(3);
             ctaRow.Children.Add(goAffix);
@@ -334,29 +351,12 @@ internal static class RootAffixGuideDialog
             introPanel.Content = stack;
         }
 
-        // ==================== TAB 1 & 2: 入门词缀 / 核心词根 ====================
+        // ==================== TAB 1 & 2: 前后缀 / 词根 ====================
         void RebuildSubFilters()
         {
             subFilterWrap.Children.Clear();
-            var options = catalogMode == "affix"
-                ? new[]
-                {
-                    ("ALL", "全部词缀"),
-                    ("prefix", "全部前缀"),
-                    ("suffix", "全部后缀"),
-                    ("否定与反向", "否定前缀"),
-                    ("方向与时间", "方向/时间"),
-                    ("名词后缀", "名词后缀"),
-                    ("形容词后缀", "形容词后缀"),
-                    ("动词后缀", "动词后缀"),
-                    ("副词后缀", "副词后缀")
-                }
-                : new[]
-                {
-                    ("ALL", "全部核心词根"),
-                    ("STARTER", "零基础必学"),
-                    ("ADVANCED", "进阶高频")
-                };
+            var options = (catalogMode == "affix" ? RootAffixGuideText.AffixFilters : RootAffixGuideText.RootFilters)
+                .Select(option => (option.Key, option.Label));
 
             foreach (var (key, label) in options)
             {
@@ -394,11 +394,14 @@ internal static class RootAffixGuideDialog
                     {
                         if (entry.Category != "root") return false;
                         if (catalogGroupFilter == "STARTER") return entry.IsStarter;
-                        if (catalogGroupFilter == "ADVANCED") return !entry.IsStarter;
+                        if (catalogGroupFilter == "ADVANCED") return !entry.IsStarter && !RootAffixGuide.IsExtended(entry);
+                        if (catalogGroupFilter == "EXTENDED") return RootAffixGuide.IsExtended(entry);
                         return true;
                     }
                     if (entry.Category == "root") return false;
                     if (catalogGroupFilter == "ALL") return true;
+                    if (catalogGroupFilter == "CORE") return !RootAffixGuide.IsExtended(entry);
+                    if (catalogGroupFilter == "EXTENDED") return RootAffixGuide.IsExtended(entry);
                     if (catalogGroupFilter is "prefix" or "suffix") return entry.Category == catalogGroupFilter;
                     return entry.Group == catalogGroupFilter;
                 })
@@ -406,9 +409,21 @@ internal static class RootAffixGuideDialog
             if (partEntry != null && currentFocusId == partEntry.Id && (partEntry.Category == "root") == (catalogMode == "root"))
                 entries = entries.Prepend(partEntry).ToArray();
 
+            // A word in the search box lists the blocks of its own breakdown first, from either tab.
+            if (mnemonics.HandbookEntriesForWord(query) is { } wordMatch)
+            {
+                var wordIds = wordMatch.Entries.Select(e => e.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                entries = wordMatch.Entries.Concat(entries.Where(e => !wordIds.Contains(e.Id))).ToArray();
+                var wordMatchLine = InputDialog.Text(RootAffixGuideText.WordMatch(query, wordMatch.Formula, wordMatch.Entries.Count));
+                wordMatchLine.FontSize = 12.5;
+                wordMatchLine.FontWeight = FontWeights.SemiBold;
+                wordMatchLine.Margin = new Thickness(2, 0, 0, 8);
+                catalogListStack.Children.Add(wordMatchLine);
+            }
+
             if (entries.Length == 0)
             {
-                var empty = InputDialog.Text("未找到匹配的词根或词缀，试试换个关键词（如 port、un-、看、否定）或取消筛选。");
+                var empty = InputDialog.Text(RootAffixGuideText.EmptyResult);
                 empty.Margin = new Thickness(6, 18, 6, 6);
                 catalogListStack.Children.Add(empty);
                 return;
@@ -422,11 +437,14 @@ internal static class RootAffixGuideDialog
                     .ToArray();
             }
 
-            foreach (var entry in entries)
+            pendingCards.Clear();
+            catalogScroll.ScrollToVerticalOffset(0);
+            foreach (var entry in entries.Take(CardBatch))
             {
                 var isFocused = !string.IsNullOrEmpty(currentFocusId) && entry.Id.Equals(currentFocusId, StringComparison.OrdinalIgnoreCase);
                 catalogListStack.Children.Add(BuildEntryCard(entry, autoExpandFamily: isFocused, highlighted: isFocused));
             }
+            pendingCards.AddRange(entries.Skip(CardBatch));
         }
 
         UIElement BuildEntryCard(RootAffixEntry entry, bool autoExpandFamily, bool highlighted)
@@ -434,8 +452,10 @@ internal static class RootAffixGuideDialog
             var cardStack = new StackPanel();
             // 内置词族 lists every sense of the form; 练这组 practises this entry's own sense.
             var practiceMeaning = entry == partEntry ? partPracticeMeaning ?? "" : entry.Meaning;
-            var familyCount = mnemonics.CountMorphemeFamily(entry.PrimaryKey, "");
-            var practiceCount = MorphemeGroupPractice.PracticeCount(mnemonics, entry, practiceMeaning);
+            var countKey = entry.Id + "|" + practiceMeaning;
+            if (!countCache.TryGetValue(countKey, out var counts))
+                countCache[countKey] = counts = (mnemonics.CountMorphemeFamily(entry.PrimaryKey, ""), MorphemeGroupPractice.PracticeCount(mnemonics, entry, practiceMeaning));
+            var (familyCount, practiceCount) = counts;
 
             var topBar = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
             var rightActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -494,7 +514,7 @@ internal static class RootAffixGuideDialog
                     FontSize = 11,
                     Padding = new Thickness(9, 3, 9, 3),
                     Margin = new Thickness(0, 0, 6, 0),
-                    ToolTip = "展开内置助记中用到这个词根/词缀的全部单词（包括所有义项）"
+                    ToolTip = RootAffixGuideText.FamilyTooltip
                 };
                 if (pillStyle != null) famBtn.Style = pillStyle;
                 famBtn.Click += (_, _) => ToggleFamily();
@@ -505,7 +525,7 @@ internal static class RootAffixGuideDialog
             {
                 var practiceBtn = new Button
                 {
-                    Content = "练这组",
+                    Content = RootAffixGuideText.PracticeButton,
                     FontSize = 11,
                     FontWeight = FontWeights.SemiBold,
                     Padding = new Thickness(10, 3, 10, 3),
@@ -542,7 +562,7 @@ internal static class RootAffixGuideDialog
                     BorderBrush = ThemeManager.Hex(ThemeManager.IsDark ? "#1E6F50" : "#86EFAC"),
                     Child = new TextBlock
                     {
-                        Text = "零基础必学",
+                        Text = RootAffixGuideText.StarterTag,
                         FontSize = 9.5,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = ThemeManager.Hex(ThemeManager.IsDark ? "#34D399" : "#0E7C55")
@@ -550,12 +570,29 @@ internal static class RootAffixGuideDialog
                 };
                 leftHead.Children.Add(starterTag);
             }
+            else if (RootAffixGuide.IsExtended(entry))
+            {
+                var extendedTag = new Border
+                {
+                    CornerRadius = new CornerRadius(5),
+                    BorderThickness = new Thickness(0.8),
+                    Padding = new Thickness(6, 1, 6, 1),
+                    Margin = new Thickness(6, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = RootAffixGuideText.ExtendedTooltip,
+                    Child = new TextBlock { Text = RootAffixGuideText.ExtendedTag, FontSize = 9.5, FontWeight = FontWeights.SemiBold }
+                };
+                extendedTag.SetResourceReference(Border.BackgroundProperty, "PillBgBrush");
+                extendedTag.SetResourceReference(Border.BorderBrushProperty, "PillBorderBrush");
+                ((TextBlock)extendedTag.Child).SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+                leftHead.Children.Add(extendedTag);
+            }
             topBar.Children.Add(leftHead);
             cardStack.Children.Add(topBar);
 
             var meaningTb = new TextBlock
             {
-                Text = $"核心意思：{entry.Meaning}",
+                Text = RootAffixGuideText.MeaningLabel + entry.Meaning,
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap,
@@ -566,7 +603,7 @@ internal static class RootAffixGuideDialog
 
             var tipTb = new TextBlock
             {
-                Text = "入门记忆：" + entry.BeginnerTip,
+                Text = RootAffixGuideText.TipLabel + entry.BeginnerTip,
                 FontSize = 12,
                 LineHeight = 18.5,
                 TextWrapping = TextWrapping.Wrap,
@@ -648,7 +685,7 @@ internal static class RootAffixGuideDialog
 
         var quizTopBar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var quizScopeWrap = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        var quizRestartBtn = new Button { Content = "换一批题目", FontSize = 11.5, Padding = new Thickness(10, 4, 10, 4) };
+        var quizRestartBtn = new Button { Content = RootAffixGuideText.NewRound, FontSize = 11.5, Padding = new Thickness(10, 4, 10, 4) };
         if (pillStyle != null) quizRestartBtn.Style = pillStyle;
         DockPanel.SetDock(quizRestartBtn, Dock.Right);
         quizTopBar.Children.Add(quizRestartBtn);
@@ -674,15 +711,8 @@ internal static class RootAffixGuideDialog
         {
             quizScopeWrap.Children.Clear();
             var missed = QuizMistakeIds().Count;
-            var scopes = new List<(string, string)>
-            {
-                ("starter", "零基础必学"),
-                ("prefix", "高频前缀"),
-                ("suffix", "高频后缀"),
-                ("root", "核心词根"),
-                ("all", "综合测验")
-            };
-            if (missed > 0 || quizScope == "mistakes") scopes.Add(("mistakes", $"错题重练 ({missed})"));
+            var scopes = RootAffixGuideText.QuizScopes.Select(option => (option.Key, option.Label)).ToList();
+            if (missed > 0 || quizScope == "mistakes") scopes.Add(("mistakes", $"{RootAffixGuideText.MistakeScope} ({missed})"));
             foreach (var (key, label) in scopes)
             {
                 var captured = key;
@@ -695,6 +725,7 @@ internal static class RootAffixGuideDialog
                     Margin = new Thickness(0, 0, 6, 4),
                     FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal
                 };
+                if (captured == "mistakes") btn.ToolTip = RootAffixGuideText.MistakeScopeTooltip;
                 if (active && accentStyle != null) btn.Style = accentStyle;
                 else if (pillStyle != null) btn.Style = pillStyle;
                 btn.Click += (_, _) =>
@@ -710,12 +741,12 @@ internal static class RootAffixGuideDialog
         {
             quizQuestions = quizScope == "mistakes"
                 ? (mistakeBook == null ? [] : RootAffixGuide.BuildMistakeQuiz(mistakeBook.List(MistakeBookStore.CategoryMorpheme), mistakeQuizCount))
-                : RootAffixGuide.BuildStarterQuiz(quizScope, 8);
+                : RootAffixGuide.BuildStarterQuiz(quizScope, 8, onlyEntryIds: QuizMistakeIds());
             if (quizQuestions.Count == 0 && quizScope == "mistakes")
             {
                 // Nothing left to review: go back to the starter set.
                 quizScope = "starter";
-                quizQuestions = RootAffixGuide.BuildStarterQuiz(quizScope, 8);
+                quizQuestions = RootAffixGuide.BuildStarterQuiz(quizScope, 8, onlyEntryIds: QuizMistakeIds());
             }
             quizIndex = 0;
             quizCorrect = 0;
@@ -797,20 +828,16 @@ internal static class RootAffixGuideDialog
                 var doneCard = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
                 var title = new TextBlock
                 {
-                    Text = quizCorrect == quizQuestions.Count
-                        ? $"满分通关！{quizCorrect} / {quizQuestions.Count} 题全部答对"
-                        : $"本轮完成：答对 {quizCorrect} / {quizQuestions.Count} 题",
+                    Text = RootAffixGuideText.QuizResult(quizCorrect, quizQuestions.Count),
                     FontSize = 20,
                     FontWeight = FontWeights.Bold,
                     Margin = new Thickness(0, 0, 0, 8)
                 };
                 title.SetResourceReference(TextBlock.ForegroundProperty, "InkStrongBrush");
-                var tip = InputDialog.Text(quizCorrect >= quizQuestions.Count - 1
-                    ? "你已经掌握了这批高频词根词缀！可以切换其他分类继续挑战，或在查词时点击词根积木串记同根词。"
-                    : "建议再刷一轮或切回「入门词缀 / 核心词根」翻看例词，几分钟就能形成语感。");
+                var tip = InputDialog.Text(RootAffixGuideText.QuizAdvice(quizCorrect >= quizQuestions.Count - 1));
                 tip.FontSize = 13;
                 tip.Margin = new Thickness(0, 0, 0, 14);
-                var retryBtn = new Button { Content = "再来一轮 →", Padding = new Thickness(18, 8, 18, 8), HorizontalAlignment = HorizontalAlignment.Left };
+                var retryBtn = new Button { Content = RootAffixGuideText.AnotherRound, Padding = new Thickness(18, 8, 18, 8), HorizontalAlignment = HorizontalAlignment.Left };
                 if (accentStyle != null) retryBtn.Style = accentStyle;
                 retryBtn.Click += (_, _) => StartQuiz();
                 doneCard.Children.Add(title);
@@ -851,7 +878,7 @@ internal static class RootAffixGuideDialog
             metaRow.Children.Add(scoreTb);
             var stepTb = new TextBlock
             {
-                Text = $"第 {quizIndex + 1} / {quizQuestions.Count} 题 · 快捷键 1–4 作答，回车下一题",
+                Text = RootAffixGuideText.QuizProgress(quizIndex + 1, quizQuestions.Count),
                 FontSize = 11.5
             };
             stepTb.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
@@ -953,7 +980,7 @@ internal static class RootAffixGuideDialog
                 var expStack = new StackPanel();
                 expStack.Children.Add(new TextBlock
                 {
-                    Text = (isRight ? "✓ 回答正确！" : "✗ 没关系，记住这条就赚到：") + " " + q.Explanation,
+                    Text = (isRight ? RootAffixGuideText.RightPrefix : RootAffixGuideText.WrongPrefix) + " " + q.Explanation,
                     FontSize = 12.5,
                     LineHeight = 20,
                     FontWeight = FontWeights.SemiBold,
@@ -965,7 +992,7 @@ internal static class RootAffixGuideDialog
                 if (q.RelatedWords.Count > 0)
                 {
                     var relWrap = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-                    var relLbl = InputDialog.Text("点击例词查词：", status: true);
+                    var relLbl = InputDialog.Text(RootAffixGuideText.ExampleWordsLabel, status: true);
                     relLbl.VerticalAlignment = VerticalAlignment.Center;
                     relLbl.Margin = new Thickness(0, 0, 6, 4);
                     relWrap.Children.Add(relLbl);
@@ -994,7 +1021,7 @@ internal static class RootAffixGuideDialog
 
                 var nextBtn = new Button
                 {
-                    Content = quizIndex + 1 < quizQuestions.Count ? "下一题 →" : "查看本轮成绩",
+                    Content = quizIndex + 1 < quizQuestions.Count ? RootAffixGuideText.NextQuestion : RootAffixGuideText.ShowResult,
                     Padding = new Thickness(18, 8, 18, 8),
                     HorizontalAlignment = HorizontalAlignment.Right
                 };
@@ -1049,8 +1076,8 @@ internal static class RootAffixGuideDialog
             }
         }
 
-        var tabLabels = new[] { "零基础入门", "高频前后缀", "核心词根", "入门小测" };
-        for (var i = 0; i < tabLabels.Length; i++)
+        var tabLabels = RootAffixGuideText.Tabs;
+        for (var i = 0; i < tabLabels.Count; i++)
         {
             var idx = i;
             var btn = new Button
@@ -1069,9 +1096,17 @@ internal static class RootAffixGuideDialog
             tabBarInner.Children.Add(btn);
         }
 
+        // Typing refreshes the list once the user pauses, not on every keystroke.
+        var searchDelay = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
+        searchDelay.Tick += (_, _) =>
+        {
+            searchDelay.Stop();
+            if (activeTab is 1 or 2) RenderCatalogList();
+        };
         searchBox.TextChanged += (_, _) =>
         {
-            if (activeTab is 1 or 2) RenderCatalogList();
+            searchDelay.Stop();
+            searchDelay.Start();
         };
         starterCheck.Checked += (_, _) => { if (activeTab is 1 or 2) RenderCatalogList(); };
         starterCheck.Unchecked += (_, _) => { if (activeTab is 1 or 2) RenderCatalogList(); };

@@ -78,6 +78,7 @@ struct MainView: View {
             case .mistakeBook: MistakeBookSheet(model: model)
             case .wordContrast: WordContrastSheet(model: model)
             case .rootAffixGuide: RootAffixGuideView(model: model)
+            case .myConfusions: MyConfusionsSheet(model: model)
             case .morphemePractice:
                 if let group = model.morphemePracticeGroup {
                     MorphemeGroupPracticeView(model: model, group: group)
@@ -630,7 +631,7 @@ private struct WordPage: View {
                         HStack(spacing: 6) {
                             Button("词根入门") { model.openRootAffixGuide() }
                                 .buttonStyle(PillButtonStyle())
-                                .help("零基础词根词缀入门、高频前后缀/词根速查与 1 分钟小测")
+                                .help("零基础词根词缀入门、前后缀/词根速查与 1 分钟小测")
                                 .tourTarget(.roots)
                                 .id(TourTarget.roots)
                             Button("编辑助记") { model.sheet = .mnemonic }
@@ -644,7 +645,7 @@ private struct WordPage: View {
                                 Text("不了解词根词缀？零基础也能轻松上手")
                                     .font(.system(size: 12.5, weight: .semibold))
                                     .foregroundStyle(Palette.ink)
-                                Text("内置 230+ 组前缀、词根、后缀速查表与入门小测，查词时点词根积木即可串记同源词。")
+                                Text("内置 500+ 组前缀、词根、后缀速查表与入门小测，查词时点词根词根词缀即可串记同源词。")
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(Palette.muted)
                                     .fixedSize(horizontal: false, vertical: true)

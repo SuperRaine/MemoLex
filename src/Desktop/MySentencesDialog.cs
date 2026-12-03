@@ -147,6 +147,8 @@ internal static class MySentencesDialog
         };
         Grid.SetRow(scroll, 2);
         root.Children.Add(scroll);
+        // Hundreds of sentences: cards are built a batch at a time as the list scrolls.
+        var cards = new IncrementalList<ContextSentenceItem>(scroll, listPanel);
 
         // 3. Footer status
         var footerHint = InputDialog.Text("点击单词可跳转查词；点击右上角「开始自测」可进行四选一语境填空练习（含近义词、形近词、派生词混淆与详细解析）。", status: true);
@@ -255,7 +257,7 @@ internal static class MySentencesDialog
                         ? $"继续自测 ({savedQuiz.CurrentIndex}/{savedQuiz.Questions.Length})"
                         : $"开始自测 ({currentFiltered.Count})";
 
-            listPanel.Children.Clear();
+            cards.Reset();
             if (currentFiltered.Count == 0)
             {
                 var emptyBox = new Border
@@ -293,10 +295,10 @@ internal static class MySentencesDialog
                 return;
             }
 
-            foreach (var item in currentFiltered)
-            {
-                var captured = item;
+            cards.Show(currentFiltered, Card, $"{activeFilter}|{query}");
 
+            UIElement Card(ContextSentenceItem captured)
+            {
                 var cardStack = new StackPanel();
                 var head = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
 
@@ -479,7 +481,7 @@ internal static class MySentencesDialog
                 cardBorder.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
                 cardBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
 
-                listPanel.Children.Add(cardBorder);
+                return cardBorder;
             }
         }
 
@@ -493,7 +495,9 @@ internal static class MySentencesDialog
             };
         }
 
-        searchBox.TextChanged += (_, _) => Render();
+        searchBox.TextChanged += (_, _) =>
+            searchOverlay.Visibility = searchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SearchDelay.Attach(searchBox, Render);
 
         addBtn.Click += (_, _) =>
         {

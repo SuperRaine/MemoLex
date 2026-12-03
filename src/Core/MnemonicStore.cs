@@ -58,8 +58,35 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
             }
         }
         if(entries.Count>1)return rows;
-        var groups=GlossSenses.Group(rows.Select(row=>row.Meaning));
+        var groups=SenseGroups(key,entries,rows);
         return rows.Select(row=>(row.Word,row.Meaning,"sense:"+groups.GetValueOrDefault(row.Meaning,row.Meaning))).ToArray();
+    }
+
+    // A single handbook entry that lists several senses (con-: 共同、一起；加强、完全) anchors the
+    // grouping of the notes' glosses, see GlossSenses.Group.
+    private static Dictionary<string,string> SenseGroups(string key,IReadOnlyList<RootAffixEntry> entries,IEnumerable<(string Word,string Meaning,string Sense)> rows)
+    {
+        var list=rows as IReadOnlyCollection<(string Word,string Meaning,string Sense)>??rows.ToArray();
+        var glosses=list.Select(row=>row.Meaning).ToArray();
+        if(entries.Count!=1)return GlossSenses.Group(glosses);
+        // Senses that share a character (触碰；接触) are one sense written two ways.
+        var anchors=new List<string>();
+        foreach(var sense in (RootAffixGuide.QuickSenses(key).FirstOrDefault()?.Meaning??"").Split('；',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
+        {
+            var same=anchors.FindIndex(a=>GlossSenses.Similar(a,sense));
+            if(same>=0)anchors[same]+="、"+sense;else anchors.Add(sense);
+        }
+        // Only senses the notes actually use (3 words or more) split the family; otherwise
+        // the glosses group by themselves as before.
+        while(anchors.Count>1)
+        {
+            var groups=GlossSenses.Group(glosses,anchors);
+            var used=anchors.Where(a=>list.Where(row=>groups.GetValueOrDefault(row.Meaning)==a)
+                .Select(row=>row.Word).Distinct(StringComparer.OrdinalIgnoreCase).Count()>=3).ToList();
+            if(used.Count==anchors.Count)return groups;
+            anchors=used;
+        }
+        return GlossSenses.Group(glosses);
     }
 
     private static string SenseKey(IReadOnlyList<RootAffixEntry> entries,RootAffixEntry? guide,string meaning) =>
@@ -82,7 +109,7 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         if(entries.Count>1)sense=SenseKey(entries,RootAffixGuide.FindByForm(key,meaning),meaning);
         else
         {
-            var groups=GlossSenses.Group(rows.Select(row=>row.Meaning));
+            var groups=SenseGroups(key,entries,rows);
             // A handbook line (搬运、携带、港口) is matched to the sense of its first clause.
             // One that fits none of the notes' senses (-ese 某地的人、语言…) covers the whole family.
             if(GlossSenses.Match(meaning,groups) is not {} label)return UniqueWords(rows,excludeWord);
@@ -103,11 +130,47 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         var key=MnemonicParts.NormalizeFormKey(form);
         var meanings=QuickLookup(form,contextMeaning).Meanings;
         var category=key.EndsWith('-')?"prefix":key.StartsWith('-')?"suffix":"root";
-        return new RootAffixEntry(PartEntryPrefix+key,category,"内置积木",form.Trim(),key,[key],
+        return new RootAffixEntry(PartEntryPrefix+key,category,"内置词族",form.Trim(),key,[key],
             string.IsNullOrWhiteSpace(role)?"词根":role,
             meanings.Count>0?string.Join("；",meanings):contextMeaning,
             $"手册暂无「{form.Trim()}」的专门讲解。点「内置词族」可查看内置助记中用到它的全部单词。",
             false,[]);
+    }
+
+    /// <summary>
+    /// The handbook entries for the building blocks of a word's own breakdown, in word order, with the
+    /// breakdown as written (con-（加强）＋ sume（拿取）). Blocks the handbook has no entry for are left out
+    /// of the entries but stay in the formula.
+    /// </summary>
+    public (string Formula,IReadOnlyList<RootAffixEntry> Entries)? HandbookEntriesForWord(string word)
+    {
+        var clean=(word??"").Trim();
+        if(clean.Length<3||!clean.All(char.IsAsciiLetter))return null;
+        foreach(var key in new[]{clean,clean.ToLowerInvariant()}.Distinct())
+        {
+            foreach(var note in Get(key))
+            {
+                var parts=MnemonicParts.Parse(key,note.NoteType,note.Text).FirstOrDefault()?.Parts;
+                if(parts is not {Count:>0})continue;
+                var entries=parts
+                    .Select(part=>RootAffixGuide.FindById(part.GuideEntryId)??RootAffixGuide.FindByForm(part.Form,part.Meaning,part.Role))
+                    .OfType<RootAffixEntry>()
+                    .DistinctBy(entry=>entry.Id)
+                    .ToArray();
+                var formula=string.Join(" ＋ ",parts.Select(part=>string.IsNullOrWhiteSpace(part.Meaning)?part.Form:$"{part.Form}（{part.Meaning}）"));
+                return (formula,entries);
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Builds the word-family index ahead of time, off the UI thread: otherwise the first handbook open
+    /// or 词族 menu pays for it (about 0.2 s).
+    /// </summary>
+    public void WarmUpFamilies()
+    {
+        lock(_gate){_morphemeIndex??=BuildMorphemeIndex(_bundled);}
     }
 
     public MorphemeQuickLookup QuickLookup(string form,string contextMeaning,Func<string,string?>? lookupMeaning=null)

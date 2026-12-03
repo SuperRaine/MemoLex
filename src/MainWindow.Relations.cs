@@ -129,7 +129,9 @@ public partial class MainWindow
             report,
             lookupWord: w => _ = LoadWordAsync(w),
             speakWord: (w, accent) => PlaySpeechAsync(w, accent),
-            focusWord: focusWord);
+            focusWord: focusWord,
+            myConfusions: _myConfusions,
+            openMyConfusions: OpenMyConfusions);
         dialog.ShowDialog();
     }
     private void RelationsExpansion_Changed(object sender,RoutedEventArgs e)=>RememberCurrentView();

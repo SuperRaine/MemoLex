@@ -219,6 +219,18 @@ public sealed class SpellingMistakeStore
         }
     }
 
+    public string FilePath => _path;
+
+    /// <summary>Drops what is in memory so the file is read again (after an import replaced it).</summary>
+    public void Reload()
+    {
+        lock (_gate)
+        {
+            _records = new Dictionary<string, SpellingMistakeRecord>(StringComparer.OrdinalIgnoreCase);
+            _loaded = false;
+        }
+    }
+
     public int Clear()
     {
         lock (_gate)

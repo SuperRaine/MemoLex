@@ -35,22 +35,54 @@ internal static class GlossSenses
         gloss.Split(ClauseBreaks, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? gloss;
 
     /// <summary>Maps every gloss to a sense label: the most used gloss of its group.</summary>
-    public static Dictionary<string, string> Group(IEnumerable<string> glosses)
+    public static Dictionary<string, string> Group(IEnumerable<string> glosses) => Group(glosses, []);
+
+    /// <summary>
+    /// Maps every gloss to a sense label. When the handbook lists the block's senses
+    /// (con-: 共同、一起；加强、完全), those senses anchor the groups: a gloss joins the sense its
+    /// first clause names (共同、加强 → 共同、一起), so a gloss listing two senses cannot fuse them.
+    /// Glosses that name no handbook sense group among themselves as before.
+    /// </summary>
+    public static Dictionary<string, string> Group(IEnumerable<string> glosses, IReadOnlyList<string> anchors)
     {
+        anchors = anchors.Where(a => Core(a).Count > 0).Distinct().ToArray();
         var counts = glosses.Where(g => g.Length > 0).GroupBy(g => g).ToDictionary(g => g.Key, g => g.Count());
-        var items = counts.Keys.OrderByDescending(g => counts[g]).ThenBy(g => g.Length).ThenBy(g => g, StringComparer.Ordinal).ToArray();
+        var notes = counts.Keys.Where(g => !anchors.Contains(g)).OrderByDescending(g => counts[g]).ThenBy(g => g.Length).ThenBy(g => g, StringComparer.Ordinal);
+        // Anchors come first, so they are the roots (and labels) of their groups.
+        var items = anchors.Concat(notes).ToArray();
+        var k = anchors.Count;
         var first = items.Select(g => Core(FirstClause(g))).ToArray();
         var all = items.Select(Core).ToArray();
         var parent = Enumerable.Range(0, items.Length).ToArray();
         int Find(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
         void Union(int a, int b) { a = Find(a); b = Find(b); if (a != b) parent[Math.Max(a, b)] = Math.Min(a, b); }
+        int AnchorOf(HashSet<char> chars)
+        {
+            var best = -1; var bestHits = 0;
+            for (var a = 0; a < k; a++)
+            {
+                var hits = all[a].Count(chars.Contains);
+                if (hits > bestHits) { best = a; bestHits = hits; }
+            }
+            return best;
+        }
 
-        for (var i = 0; i < items.Length; i++)
-            for (var j = i + 1; j < items.Length; j++)
-                if (first[i].Overlaps(all[j]) || first[j].Overlaps(all[i])) Union(i, j);
+        var free = new List<int>();
+        for (var i = k; i < items.Length; i++)
+        {
+            var a = AnchorOf(first[i]);
+            if (a >= 0) Union(i, a); else free.Add(i);
+        }
+        foreach (var i in free)
+            foreach (var j in free)
+                if (i < j && (first[i].Overlaps(all[j]) || first[j].Overlaps(all[i]))) Union(i, j);
+        // A gloss group that names no sense in its first clauses may still mention one later
+        // (托、搬运): it joins that sense.
+        foreach (var i in free)
+            if (Find(i) >= k && AnchorOf(all[i]) is var a and >= 0) Union(i, a);
         // Glosses with no core character (……的) carry no sense of their own: they join the
         // most used group.
-        var main = Array.FindIndex(all, set => set.Count > 0);
+        var main = k > 0 ? 0 : Array.FindIndex(all, set => set.Count > 0);
         if (main >= 0)
             for (var i = 0; i < items.Length; i++)
                 if (all[i].Count == 0) Union(i, main);

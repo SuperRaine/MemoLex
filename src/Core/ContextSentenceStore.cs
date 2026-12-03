@@ -232,6 +232,18 @@ public sealed class ContextSentenceStore
         }
     }
 
+    public string FilePath => _path;
+
+    /// <summary>Drops what is in memory so the file is read again (after an import replaced it).</summary>
+    public void Reload()
+    {
+        lock (_gate)
+        {
+            _items = [];
+            _loaded = false;
+        }
+    }
+
     public int Clear()
     {
         lock (_gate)

@@ -6,7 +6,8 @@
     [string]$OutputDirectory,
     [string]$SigningThumbprint,
     [string]$SignToolCommand='signtool.exe',
-    [string]$DeepLKeyFile
+    [string]$DeepLKeyFile,
+    [switch]$SkipContentTests
 )
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
@@ -24,6 +25,13 @@ if($DeepLKeyFile) {
     $keyPath=(Resolve-Path -LiteralPath $DeepLKeyFile).Path
     if(-not (Test-Path -LiteralPath $keyPath -PathType Leaf)){throw 'The DeepL key file is missing.'}
     $translationArguments+="-p:MemoLexDeepLKeyFile=$keyPath"
+}
+$contentTests=Join-Path $repo 'tests/MemoLex.ContentTests/MemoLex.ContentTests.csproj'
+# The tests stay on the development machine (tests/ is not in the repository), so CI builds skip them.
+if(-not $SkipContentTests -and (Test-Path -LiteralPath $contentTests -PathType Leaf)){
+    # Handbook, look-alike groups and shared wording: see tests/MemoLex.ContentTests.
+    & $DotnetCommand run --project $contentTests -c Release -- $data
+    if($LASTEXITCODE -ne 0){throw '内容检查未通过'}
 }
 & $DotnetCommand publish (Join-Path $repo 'src/MemoLex.csproj') -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=8.0.34 -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $runtime @translationArguments
 if($LASTEXITCODE -ne 0){throw 'Application build failed'}

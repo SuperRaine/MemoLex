@@ -1,4 +1,5 @@
 using System.IO;
+using MemoLex.Core;
 
 namespace MemoLex.Desktop;
 
@@ -8,7 +9,18 @@ internal sealed record CacheCategoryItem(
     string Description,
     string Summary,
     bool HasData,
-    string ConfirmMessage);
+    string ConfirmMessage)
+{
+    /// <summary>Opens the data itself (「查看」), for the categories that have a list of their own.</summary>
+    public Action? Open { get; init; }
+
+    public static CacheCategoryItem Of(string id, int count, long bytes, Action? open = null)
+    {
+        var text = LocalDataText.For(id);
+        return new CacheCategoryItem(id, text.Title, text.Description, LocalDataText.Summary(id, count, bytes),
+            count > 0 || bytes > 0, text.Confirm) { Open = open };
+    }
+}
 
 internal sealed class CacheMaintenanceHost(
     Func<IReadOnlyList<CacheCategoryItem>> loadCategories,
@@ -19,13 +31,12 @@ internal sealed class CacheMaintenanceHost(
     public string ClearCategory(string id) => clearCategory(id);
     public string ClearAll() => clearAll();
 
-    public static string FormatBytes(long bytes)
-    {
-        if (bytes <= 0) return "0 B";
-        if (bytes < 1024) return $"{bytes} B";
-        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0.#} KB";
-        return $"{bytes / (1024.0 * 1024.0):0.##} MB";
-    }
+    /// <summary>The learning-data files 导出 / 导入 carries; null hides the two buttons.</summary>
+    public Func<IReadOnlyList<LocalDataPart>>? BackupParts { get; init; }
+    /// <summary>Refreshes the windows that show the imported data.</summary>
+    public Action? AfterImport { get; init; }
+
+    public static string FormatBytes(long bytes) => LocalDataText.FormatBytes(bytes);
 
     public static long MeasureDirectoryBytes(string path)
     {

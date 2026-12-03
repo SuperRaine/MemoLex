@@ -231,7 +231,7 @@ internal static class SettingsDialog
         var ownedUpdates=updates==null;updates??=new UpdateManager(preferences,()=>{});updatePage.Children.Add(updates.BuildPanel(dialog));
         if(ownedUpdates)dialog.Closed+=(_,_)=>updates.Dispose();
         dialog.RegisterName("SettingsUpdatePage",PageView("软件更新"));
-        var cachePage=Page("数据与缓存","按类别查看并清理本机缓存与学习记录；不会退出账号，也不会删除本地助记或云端词本。");
+        var cachePage=Page("数据与缓存",LocalDataText.PageDescription);
         var cacheSummaryBar=new DockPanel{Margin=new Thickness(0,0,0,12)};
         var clearAllCacheButton=new Button{Content="一键清除全部",Padding=new Thickness(13,6,13,6),FontSize=12};
         DockPanel.SetDock(clearAllCacheButton,Dock.Right);
@@ -248,10 +248,67 @@ internal static class SettingsDialog
         var cacheSafetyNote=new Border{CornerRadius=new CornerRadius(9),BorderThickness=new Thickness(1),Padding=new Thickness(12,9,12,9),Margin=new Thickness(0,4,0,6)};
         cacheSafetyNote.SetResourceReference(Border.BackgroundProperty,"CardSoftBrush");
         cacheSafetyNote.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");
-        var cacheSafetyText=new TextBlock{Text="安全说明：以上清理仅影响本机缓存与记录，不会退出墨墨账号，也不会删除本地助记和云词本。",FontSize=11.5,TextWrapping=TextWrapping.Wrap,LineHeight=19};
+        var cacheSafetyText=new TextBlock{Text=LocalDataText.SafetyNote,FontSize=11.5,TextWrapping=TextWrapping.Wrap,LineHeight=19};
         cacheSafetyText.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");
         cacheSafetyNote.Child=cacheSafetyText;
         cachePage.Children.Add(cacheSafetyNote);
+        // 导出 / 导入: the learning data as one file, for another computer or the Mac app.
+        if(cacheMaintenance?.BackupParts is {} backupParts)
+        {
+            var backupCard=new Border{CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1),Padding=new Thickness(13,11,13,11),Margin=new Thickness(0,8,0,6)};
+            backupCard.SetResourceReference(Border.BackgroundProperty,"CardSoftBrush");
+            backupCard.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");
+            var backupRow=new DockPanel();
+            var backupButtons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            var exportButton=new Button{Content=LocalDataText.Export,Padding=new Thickness(12,5,12,5),FontSize=12,Margin=new Thickness(0,0,8,0)};
+            var importButton=new Button{Content=LocalDataText.Import,Padding=new Thickness(12,5,12,5),FontSize=12};
+            backupButtons.Children.Add(exportButton);backupButtons.Children.Add(importButton);
+            DockPanel.SetDock(backupButtons,Dock.Right);backupRow.Children.Add(backupButtons);
+            var backupInfo=new StackPanel{Margin=new Thickness(0,0,14,0),VerticalAlignment=VerticalAlignment.Center};
+            var backupTitle=new TextBlock{Text=LocalDataText.BackupTitle,FontSize=13.5,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,4)};
+            backupTitle.SetResourceReference(TextBlock.ForegroundProperty,"InkStrongBrush");
+            var backupDesc=new TextBlock{Text=LocalDataText.BackupDescription,FontSize=11.5,TextWrapping=TextWrapping.Wrap,LineHeight=18};
+            backupDesc.SetResourceReference(TextBlock.ForegroundProperty,"MutedBrush");
+            backupInfo.Children.Add(backupTitle);backupInfo.Children.Add(backupDesc);
+            backupRow.Children.Add(backupInfo);
+            backupCard.Child=backupRow;
+            cachePage.Children.Insert(cachePage.Children.IndexOf(cacheSafetyNote),backupCard);
+            var fileFilter=$"{LocalDataText.FileKind} (*.zip)|*.zip";
+            exportButton.Click+=(_,_)=>
+            {
+                try
+                {
+                    var bytes=LocalDataArchive.Export(backupParts(),out var exported);
+                    if(bytes==null){SetStatus(LocalDataText.ExportEmpty);return;}
+                    var save=new Microsoft.Win32.SaveFileDialog{Filter=fileFilter,FileName=LocalDataText.BackupFileName(DateTime.Now),AddExtension=true,DefaultExt=".zip"};
+                    if(save.ShowDialog(dialog)!=true)return;
+                    System.IO.File.WriteAllBytes(save.FileName,bytes);
+                    SetStatus(LocalDataText.Exported(exported,System.IO.Path.GetFileName(save.FileName)));
+                }
+                catch(Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    SetStatus(LocalDataText.Failed(error.Message));
+                }
+            };
+            importButton.Click+=(_,_)=>
+            {
+                var open=new Microsoft.Win32.OpenFileDialog{Filter=fileFilter,CheckFileExists=true};
+                if(open.ShowDialog(dialog)!=true)return;
+                if(!InputDialog.Confirm(dialog,LocalDataText.ImportConfirmTitle,LocalDataText.ImportConfirm,"导入"))return;
+                try
+                {
+                    var result=LocalDataArchive.Import(System.IO.File.ReadAllBytes(open.FileName),backupParts());
+                    cacheMaintenance.AfterImport?.Invoke();
+                    SetStatus(LocalDataText.Imported(result.Imported));
+                }
+                catch(LocalDataImportException error){SetStatus(error.Message);}
+                catch(Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    SetStatus(LocalDataText.Failed(error.Message));
+                }
+                RenderCacheCategories();
+            };
+        }
         void RenderCacheCategories()
         {
             cacheListPanel.Children.Clear();
@@ -259,7 +316,7 @@ internal static class SettingsDialog
             var activeCount=items.Count(item=>item.HasData);
             cacheOverviewText.Text=items.Count==0
                 ?"当前无法读取缓存信息。"
-                :activeCount>0?$"当前有 {activeCount} 类数据可清理":"当前没有可清理的缓存。";
+                :LocalDataText.Overview(activeCount);
             clearAllCacheButton.IsEnabled=cacheMaintenance!=null&&activeCount>0;
             foreach(var item in items)
             {
@@ -292,7 +349,19 @@ internal static class SettingsDialog
                     SetStatus(cacheMaintenance.ClearCategory(captured.Id));
                     RenderCacheCategories();
                 };
-                Grid.SetColumn(clearBtn,1);row.Children.Add(clearBtn);
+                if(captured.Open is {} open)
+                {
+                    // 「查看」 closes the settings so the list (and what it opens) is not stacked behind them.
+                    var viewBtn=new Button{Content=LocalDataText.View,Style=pillStyle,Padding=new Thickness(11,4,11,4),FontSize=12,Margin=new Thickness(0,0,8,0),IsEnabled=captured.HasData};
+                    viewBtn.Click+=(_,_)=>{dialog.Close();dialog.Dispatcher.BeginInvoke(open);};
+                    var buttons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+                    buttons.Children.Add(viewBtn);buttons.Children.Add(clearBtn);
+                    Grid.SetColumn(buttons,1);row.Children.Add(buttons);
+                }
+                else
+                {
+                    Grid.SetColumn(clearBtn,1);row.Children.Add(clearBtn);
+                }
                 var card=new Border{Child=row,CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,9)};
                 card.SetResourceReference(Border.BackgroundProperty,"CardSoftBrush");
                 card.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");
@@ -305,8 +374,7 @@ internal static class SettingsDialog
             if(cacheMaintenance==null)return;
             var active=cacheMaintenance.LoadCategories().Where(item=>item.HasData).ToArray();
             if(active.Length==0)return;
-            var names=string.Join("、",active.Select(item=>item.Title));
-            if(!InputDialog.Confirm(dialog,"清除全部缓存",$"将一并清除以下 {active.Length} 类本机缓存与记录：\n{names}\n\n不会退出墨墨账号，也不会删除本地助记或云端词本。","全部清除"))return;
+            if(!InputDialog.Confirm(dialog,"清除全部缓存",LocalDataText.ClearAllConfirm(active.Select(item=>item.Title)),"全部清除"))return;
             SetStatus(cacheMaintenance.ClearAll());
             RenderCacheCategories();
         };

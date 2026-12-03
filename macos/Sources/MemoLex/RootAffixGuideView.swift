@@ -25,24 +25,30 @@ struct RootAffixGuideView: View {
     @State private var quizFinished = false
     @State private var quizMistakeCount = 0
 
-    private let tabTitles = ["零基础入门", "高频前后缀", "核心词根", "入门小测"]
+    // Handbook wording comes from the core (RootAffixGuideText), shared with Windows.
+    @State private var ui: J = .null
+    // The breakdown of a word typed in the search box: its header line and handbook entry ids.
+    @State private var wordMatch: J = .null
+
+    private var tabTitles: [String] { ui["tabs"].list.map(\.text) }
+    private func t(_ key: String) -> String { ui[key].text }
+    private func options(_ key: String) -> [(String, String)] { ui[key].list.map { ($0["key"].text, $0["label"].text) } }
 
     var body: some View {
         VStack(spacing: 0) {
-            DialogHeader(title: "词根词缀入门与速查") { model.sheet = nil }
+            DialogHeader(title: t("title")) { model.sheet = nil }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("词根词缀入门与速查")
+                        Text(t("title"))
                             .font(.system(size: 19, weight: .bold))
-                        Text("零基础 3 分钟看懂前缀、词根、后缀；支持按词形、中文含义或例词搜索，点击任意例词立即查词。")
+                        Text(t("subtitle"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Palette.muted)
                     }
                     Spacer()
-                    let starterCount = entries.filter { $0["entry"]["isStarter"].flag }.count
                     if !entries.isEmpty {
-                        Text("收录 \(entries.count) 组 · 零基础必学 \(starterCount) 组")
+                        Text(t("badge"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(Palette.deep)
                             .padding(.horizontal, 10).padding(.vertical, 4)
@@ -77,7 +83,7 @@ struct RootAffixGuideView: View {
                 if loading {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
-                        Text("正在加载词根词缀入门资料…").foregroundStyle(Palette.muted)
+                        Text("正在加载…").foregroundStyle(Palette.muted)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -106,6 +112,7 @@ struct RootAffixGuideView: View {
         if let result = try? await model.core.request("mnemonic.guide") {
             lessons = result["lessons"].list
             entries = result["entries"].list
+            ui = result["text"]
         }
         loading = false
         if model.rootAffixOpenMistakeQuiz {
@@ -208,12 +215,12 @@ struct RootAffixGuideView: View {
 
                 HStack(spacing: 10) {
                     Spacer()
-                    Button("浏览零基础必学词缀 →") {
+                    Button(t("browseStarter")) {
                         starterOnly = true
                         switchTab(1)
                     }
                     .buttonStyle(PillButtonStyle(compact: false))
-                    Button("开始 1 分钟入门小测 →") {
+                    Button(t("startQuiz")) {
                         switchTab(3)
                     }
                     .buttonStyle(MemoButtonStyle(accent: true))
@@ -224,22 +231,22 @@ struct RootAffixGuideView: View {
         }
     }
 
-    // MARK: - Tab 1 & 2: 高频前后缀 / 核心词根
+    // MARK: - Tab 1 & 2: 前后缀 / 词根
     private func catalogTab(mode: String) -> some View {
         let filtered = filteredEntries(mode: mode)
-        let subFilters: [(String, String)] = mode == "affix"
-            ? [("ALL", "全部词缀"), ("prefix", "全部前缀"), ("suffix", "全部后缀"), ("否定与反向", "否定前缀"), ("方向与时间", "方向/时间"), ("名词后缀", "名词后缀"), ("形容词后缀", "形容词后缀"), ("动词后缀", "动词后缀"), ("副词后缀", "副词后缀")]
-            : [("ALL", "全部核心词根"), ("STARTER", "零基础必学"), ("ADVANCED", "进阶高频")]
+        let subFilters = options(mode == "affix" ? "affixFilters" : "rootFilters")
+        let matchHeader = currentWordMatch ? wordMatch["header"].text : ""
 
         return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 10) {
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(Palette.muted)
-                    TextField("搜索词根/词缀、中文含义或例词（如 port / 看 / 否定 / 名词）", text: $searchQuery)
+                    TextField(t("searchHint"), text: $searchQuery)
                         .textFieldStyle(.plain)
                 }
+                .help(t("searchTooltip"))
                 .padding(.horizontal, 10).frame(height: 33).controlSurface()
-                Toggle("只看零基础必学", isOn: $starterOnly).toggleStyle(.checkbox)
+                Toggle(t("starterOnly"), isOn: $starterOnly).toggleStyle(.checkbox)
             }
 
             MorphemeFlowLayout(spacing: 6, lineSpacing: 5, expandLast: false) {
@@ -251,8 +258,14 @@ struct RootAffixGuideView: View {
             }
 
             ScrollView {
+                if !matchHeader.isEmpty {
+                    Text(matchHeader)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 4)
+                }
                 if filtered.isEmpty {
-                    Text("未找到匹配的词根或词缀，试试换个关键词（如 port、un-、看、否定）或取消筛选。")
+                    Text(t("emptyResult"))
                         .foregroundStyle(Palette.muted)
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -266,21 +279,44 @@ struct RootAffixGuideView: View {
                 }
             }
         }
+        .task(id: searchQuery) { await refreshWordMatch() }
+    }
+
+    /// Whether the breakdown in wordMatch belongs to what is in the search box now.
+    private var currentWordMatch: Bool {
+        !wordMatch["word"].text.isEmpty && wordMatch["word"].text.caseInsensitiveCompare(searchQuery.trimmed) == .orderedSame
+    }
+
+    /// Looks up the breakdown of a word typed in the search box once typing pauses.
+    private func refreshWordMatch() async {
+        let query = searchQuery.trimmed
+        guard query.count >= 3, query.allSatisfy({ $0.isASCII && $0.isLetter }) else {
+            wordMatch = .null
+            return
+        }
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        if Task.isCancelled { return }
+        wordMatch = (try? await model.core.request("mnemonic.guideWord", ["word": .string(query)])) ?? .null
     }
 
     private func filteredEntries(mode: String) -> [J] {
         let q = searchQuery.trimmed.lowercased()
-        let list = entries.filter { row in
+        var list = entries.filter { row in
             let entry = row["entry"]
             let cat = entry["category"].text
             if starterOnly && !entry["isStarter"].flag { return false }
             if mode == "root" {
                 if cat != "root" { return false }
                 if groupFilter == "STARTER" && !entry["isStarter"].flag { return false }
-                if groupFilter == "ADVANCED" && entry["isStarter"].flag { return false }
+                if groupFilter == "ADVANCED" && (entry["isStarter"].flag || row["extended"].flag) { return false }
+                if groupFilter == "EXTENDED" && !row["extended"].flag { return false }
             } else {
                 if cat == "root" { return false }
-                if groupFilter == "prefix" || groupFilter == "suffix" {
+                if groupFilter == "CORE" {
+                    if row["extended"].flag { return false }
+                } else if groupFilter == "EXTENDED" {
+                    if !row["extended"].flag { return false }
+                } else if groupFilter == "prefix" || groupFilter == "suffix" {
                     if cat != groupFilter { return false }
                 } else if groupFilter != "ALL" && entry["group"].text != groupFilter {
                     return false
@@ -298,6 +334,12 @@ struct RootAffixGuideView: View {
             return entry["examples"].list.contains(where: {
                 $0["word"].text.lowercased().contains(q) || $0["meaning"].text.lowercased().contains(q)
             })
+        }
+        // A word's own blocks come first, from either tab.
+        let matchIDs = currentWordMatch ? wordMatch["entryIds"].list.map(\.text) : []
+        if !matchIDs.isEmpty {
+            let matched = matchIDs.compactMap { id in entries.first { $0["entry"]["id"].text == id } }
+            list = matched + list.filter { !matchIDs.contains($0["entry"]["id"].text) }
         }
         if let part = partRow, part["entry"]["id"].text == focusEntryID,
            (part["entry"]["category"].text == "root") == (mode == "root") {
@@ -342,13 +384,22 @@ struct RootAffixGuideView: View {
                     .background(rc.bg, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(rc.border, lineWidth: 0.7))
                 if isStarter {
-                    Text("零基础必学")
+                    Text(t("starterTag"))
                         .fixedSize()
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(Color(red: 0.05, green: 0.49, blue: 0.33))
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.14), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.35), lineWidth: 0.7))
+                } else if row["extended"].flag {
+                    Text(t("extendedTag"))
+                        .fixedSize()
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(Palette.muted)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Palette.wash, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.7))
+                        .help(t("extendedTooltip"))
                 }
                 if familyCount > 0 {
                     Button(loadingFamilies.contains(id) ? "加载中…" : (expandedMembers != nil ? "收起词族" : "内置词族 (\(familyCount))")) {
@@ -356,9 +407,10 @@ struct RootAffixGuideView: View {
                     }
                     .buttonStyle(PillButtonStyle())
                     .disabled(loadingFamilies.contains(id))
+                    .help(t("familyTooltip"))
                 }
                 if practiceCount >= 2 {
-                    Button("练这组") {
+                    Button(t("practiceButton")) {
                         model.sheet = nil
                         model.openMorphemePractice(form: primaryKey, meaning: practiceMeaning, currentWord: model.word)
                     }
@@ -366,10 +418,10 @@ struct RootAffixGuideView: View {
                 }
             }
 
-            Text("核心意思：\(meaning)")
+            Text(t("meaningLabel") + meaning)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Palette.ink)
-            Text("入门记忆：\(tip)")
+            Text(t("tipLabel") + tip)
                 .font(.system(size: 12))
                 .foregroundStyle(Palette.muted)
                 .lineSpacing(2)
@@ -448,37 +500,36 @@ struct RootAffixGuideView: View {
 
     // MARK: - Tab 3: 入门小测
     private var quizTab: some View {
-        var scopes = [("starter", "零基础必学"), ("prefix", "高频前缀"), ("suffix", "高频后缀"), ("root", "核心词根"), ("all", "综合测验")]
-        if quizMistakeCount > 0 || quizScope == "mistakes" { scopes.append(("mistakes", "错题重练 (\(quizMistakeCount))")) }
+        var scopes = options("quizScopes")
+        if quizMistakeCount > 0 || quizScope == "mistakes" { scopes.append(("mistakes", "\(t("mistakeScope")) (\(quizMistakeCount))")) }
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                HStack(spacing: 6) {
+            HStack(alignment: .top) {
+                MorphemeFlowLayout(spacing: 6, lineSpacing: 5, expandLast: false) {
                     ForEach(scopes, id: \.0) { key, label in
                         Button(label) {
                             quizScope = key
                             Task { await startQuiz() }
                         }
                         .buttonStyle(MemoButtonStyle(accent: quizScope == key, compact: true))
+                        .help(key == "mistakes" ? t("mistakeScopeTooltip") : "")
                     }
                 }
-                Spacer()
-                Button("换一批题目") { Task { await startQuiz() } }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button(t("newRound")) { Task { await startQuiz() } }
                     .buttonStyle(PillButtonStyle())
             }
 
             ScrollView {
                 if quizFinished {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(quizCorrect == quizQuestions.count
-                             ? "满分通关！\(quizCorrect) / \(quizQuestions.count) 题全部答对"
-                             : "本轮完成：答对 \(quizCorrect) / \(quizQuestions.count) 题")
+                        Text(t(quizCorrect == quizQuestions.count ? "quizPerfect" : "quizDone")
+                             .replacingOccurrences(of: "{correct}", with: "\(quizCorrect)")
+                             .replacingOccurrences(of: "{total}", with: "\(quizQuestions.count)"))
                             .font(.system(size: 19, weight: .bold))
-                        Text(quizCorrect >= max(1, quizQuestions.count - 1)
-                             ? "你已经掌握了这批高频词根词缀！可以切换其他分类继续挑战，或在查词时点击词根积木串记同根词。"
-                             : "建议再刷一轮或切回「高频前后缀 / 核心词根」翻看例词，几分钟就能形成语感。")
+                        Text(t(quizCorrect >= max(1, quizQuestions.count - 1) ? "perfectAdvice" : "retryAdvice"))
                             .font(.system(size: 13))
                             .foregroundStyle(Palette.muted)
-                        Button("再来一轮 →") { Task { await startQuiz() } }
+                        Button(t("anotherRound")) { Task { await startQuiz() } }
                             .buttonStyle(MemoButtonStyle(accent: true))
                             .keyboardShortcut(.return, modifiers: [])
                     }
@@ -493,7 +544,9 @@ struct RootAffixGuideView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("第 \(quizIndex + 1) / \(quizQuestions.count) 题 · 快捷键 1–4 作答，回车下一题")
+                                Text(t("quizProgress")
+                                    .replacingOccurrences(of: "{index}", with: "\(quizIndex + 1)")
+                                    .replacingOccurrences(of: "{total}", with: "\(quizQuestions.count)"))
                                     .font(.system(size: 11.5)).foregroundStyle(Palette.muted)
                                 Spacer()
                                 Text("已答对 \(quizCorrect) / \(quizIndex + (quizAnswered ? 1 : 0))")
@@ -553,14 +606,14 @@ struct RootAffixGuideView: View {
                         if quizAnswered {
                             let right = quizSelected == correctIdx
                             VStack(alignment: .leading, spacing: 8) {
-                                Text((right ? "✓ 回答正确！" : "✗ 没关系，记住这条就赚到：") + " " + q["explanation"].text)
+                                Text(t(right ? "rightPrefix" : "wrongPrefix") + " " + q["explanation"].text)
                                     .font(.system(size: 12.5, weight: .semibold))
                                     .foregroundStyle(right ? Color(red: 0.06, green: 0.54, blue: 0.36) : Color(red: 0.78, green: 0.16, blue: 0.26))
                                     .fixedSize(horizontal: false, vertical: true)
                                 let words = q["relatedWords"].list.map(\.text)
                                 if !words.isEmpty {
                                     MorphemeFlowLayout(spacing: 6, lineSpacing: 5, expandLast: false) {
-                                        Text("点击例词查词：").font(.system(size: 11)).foregroundStyle(Palette.muted)
+                                        Text(t("exampleWordsLabel")).font(.system(size: 11)).foregroundStyle(Palette.muted)
                                         ForEach(words.prefix(4), id: \.self) { w in
                                             Button(w) {
                                                 model.sheet = nil
@@ -578,7 +631,7 @@ struct RootAffixGuideView: View {
 
                             HStack {
                                 Spacer()
-                                Button(quizIndex + 1 < quizQuestions.count ? "下一题 →" : "查看本轮成绩") {
+                                Button(t(quizIndex + 1 < quizQuestions.count ? "nextQuestion" : "showResult")) {
                                     advanceQuiz()
                                 }
                                 .buttonStyle(MemoButtonStyle(accent: true))

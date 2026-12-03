@@ -72,7 +72,7 @@ internal static class MnemonicEditor
         helperRow.Children.Add(HelperBtn("＋","插入拆解加号",()=>InsertSnippet("＋")));
         helperRow.Children.Add(HelperBtn("（）","插入中文注释括号",()=>InsertSnippet("（）",1)));
         helperRow.Children.Add(HelperBtn("→","插入推导箭头",()=>InsertSnippet("→")));
-        var helperTip=InputDialog.Text("按「部件（意思）＋部件（意思）→整词意思」书写，将自动渲染为可点击的词根积木",status:true);
+        var helperTip=InputDialog.Text("按「部件（意思）＋部件（意思）→整词意思」书写，将自动渲染为可点击的词根拆解",status:true);
         helperTip.FontSize=11;helperTip.VerticalAlignment=VerticalAlignment.Center;helperTip.Margin=new Thickness(2,0,0,4);
         helperRow.Children.Add(helperTip);
         Grid.SetRow(helperRow,1);body.Children.Add(helperRow);
@@ -106,7 +106,7 @@ internal static class MnemonicEditor
             var analysis=MnemonicParts.Analyze(word,selectedType,text.Text??"",wordPrimaryPos:primaryPos);
             if(analysis.Breakdowns.Count==0)
             {
-                var emptyPreview=InputDialog.Text("拆解预览：写成「re-（再次）＋view（看）→回头再看」即可实时预览彩色词根积木",status:true);
+                var emptyPreview=InputDialog.Text("拆解预览：写成「re-（再次）＋view（看）→回头再看」即可实时预览彩色词根拆解",status:true);
                 emptyPreview.FontSize=11;
                 previewWrap.Children.Add(emptyPreview);
                 previewCard.Visibility=Visibility.Visible;

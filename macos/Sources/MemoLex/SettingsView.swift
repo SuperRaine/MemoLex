@@ -77,7 +77,7 @@ struct SettingsView: View {
         case "鼠标取词": return "鼠标停在英文单词上时显示释义，移开后自动收起。"
         case "系统权限": return "按需要授权取词、截图和全局快捷键。"
         case "快捷键": return "点击输入框，按下想用的组合键。"
-        case "数据与缓存": return "按类别查看并清理本机缓存与学习记录；不会退出账号，也不会删除本地助记或云端词本。"
+        case "数据与缓存": return model.localDataText["pageDescription"].text
         case "软件更新": return "检查新版本，设置自动更新。"
         case "反馈": return "遇到问题或有改进建议，欢迎联系我们。"
         default: return "墨墨搜词 MemoLex · \(AppPaths.version)"
@@ -201,6 +201,7 @@ private struct CacheSettings: View {
     @State private var busy = false
 
     private var activeItems: [AppModel.CacheCategoryInfo] { items.filter(\.hasData) }
+    private var text: J { model.localDataText }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -222,8 +223,10 @@ private struct CacheSettings: View {
                 Button("一键清除全部") {
                     let active = activeItems
                     guard !active.isEmpty else { return }
-                    let names = active.map(\.title).joined(separator: "、")
-                    guard confirm("清除全部缓存", "将一并清除以下 \(active.count) 类本机缓存与记录：\n\(names)\n\n不会退出墨墨账号，也不会删除本地助记或云端词本。", action: "全部清除") else { return }
+                    let message = text["clearAllConfirm"].text
+                        .replacingOccurrences(of: "{count}", with: "\(active.count)")
+                        .replacingOccurrences(of: "{titles}", with: active.map(\.title).joined(separator: "、"))
+                    guard confirm("清除全部缓存", message, action: "全部清除") else { return }
                     Task {
                         busy = true
                         status = await model.clearAllCaches()
@@ -254,6 +257,12 @@ private struct CacheSettings: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
+                    if item.canView {
+                        // 「查看」 swaps the settings for the list.
+                        Button(text["view"].text) { model.sheet = .myConfusions }
+                            .buttonStyle(PillButtonStyle())
+                            .disabled(!item.hasData)
+                    }
                     Button("清除") {
                         guard confirm("清除\(item.title)", item.confirmMessage, action: "清除") else { return }
                         Task {
@@ -272,7 +281,48 @@ private struct CacheSettings: View {
                 .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.75))
             }
 
-            Text("安全说明：以上清理仅影响本机缓存与记录，不会退出墨墨账号，也不会删除本地助记和云词本。")
+            // 导出 / 导入: the learning data as one file, for another Mac or the Windows app.
+            HStack(alignment: .center, spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(text["backupTitle"].text)
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Text(text["backupDescription"].text)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button(text["export"].text) {
+                    Task {
+                        busy = true
+                        let message = await model.exportLocalData()
+                        if !message.isEmpty { status = message }
+                        busy = false
+                    }
+                }
+                .buttonStyle(MemoButtonStyle(compact: true))
+                .disabled(busy)
+                Button(text["import"].text) {
+                    guard let url = model.chooseLocalDataBackup(),
+                          confirm(text["importConfirmTitle"].text, text["importConfirm"].text, action: "导入") else { return }
+                    Task {
+                        busy = true
+                        let message = await model.importLocalData(from: url)
+                        if !message.isEmpty { status = message }
+                        await reload()
+                        busy = false
+                    }
+                }
+                .buttonStyle(MemoButtonStyle(compact: true))
+                .disabled(busy)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.75))
+            .opacity(text == .null ? 0 : 1)
+
+            Text(text["safetyNote"].text)
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.muted)
                 .padding(12)

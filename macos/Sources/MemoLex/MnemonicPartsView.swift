@@ -194,7 +194,7 @@ private struct MnemonicBreakdownView: View {
                         let primaryCount = breakdown["primaryFamilyCount"].integer
                         let familyLabel = breakdown["primaryFamilyLabel"].text
                         MorphemeFlowLayout(spacing: 6, lineSpacing: 5, expandLast: false) {
-                            Text("点积木看详解")
+                            Text("点词根词缀看详解")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(Palette.muted.opacity(0.85))
                             familyMenu(parts.sorted { a, _ in a["form"].text == primaryForm })
@@ -241,7 +241,7 @@ private struct MnemonicBreakdownView: View {
                             || chosenParts.contains { $0["familyTotal"].integer > 0 }) {
                         MorphemeFlowLayout(spacing: 5, lineSpacing: 5, expandLast: false) {
                             if !cognateExamples.isEmpty {
-                                Text(chosenParts.count == 1 ? "本词义的\(chosenParts[0]["familyLabel"].text)：" : "所选积木的例词：")
+                                Text(chosenParts.count == 1 ? "本词义的\(chosenParts[0]["familyLabel"].text)：" : "所选词根词缀的例词：")
                                     .font(.system(size: 11))
                                     .foregroundStyle(Palette.muted)
                                 ForEach(cognateExamples, id: \.self) { ex in
@@ -343,7 +343,7 @@ private struct MnemonicBreakdownView: View {
                     let total = part["familyTotal"].integer
                     Section("\(part["form"].text)（\(part["role"].text)）") {
                         if scoped == total {
-                            Button("全部\(label)（\(total)）· 只有一个义项") { showScoped(part, word: word) }
+                            Button("全部\(label)（\(total)）· 本词义已包含全部") { showScoped(part, word: word) }
                         } else {
                             if scoped > 0 {
                                 Button("本词义的\(label)（\(scoped)）· \(part["meaning"].text)") { showScoped(part, word: word) }
@@ -361,7 +361,7 @@ private struct MnemonicBreakdownView: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .disabled(loadingFamily)
-            .help("查看积木的同根词、同前缀词或同后缀词")
+            .help("查看这个词根词缀的同根词、同前缀词或同后缀词")
         }
     }
 

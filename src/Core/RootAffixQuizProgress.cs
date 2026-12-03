@@ -20,6 +20,17 @@ public sealed class RootAffixQuizProgressStore(string path)
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly object _gate = new();
 
+    public string FilePath => path;
+    public bool Exists => File.Exists(path);
+    public long FileSizeBytes
+    {
+        get
+        {
+            try { return File.Exists(path) ? new FileInfo(path).Length : 0; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return 0; }
+        }
+    }
+
     public RootAffixQuizProgress? Load()
     {
         lock (_gate)
