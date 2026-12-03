@@ -22,7 +22,7 @@ GitHub Releases 只上传软件包。Windows 提供 `.msi` 和 `-Windows-x64.zip
 
 从 2.0.0 开始，每次正式发布都产出三个软件包，版本只增加最后一位，如 2.0.1、2.0.2。未正式发布前的多轮改动直接合并到工作区，等到真正发布时再统一递增一次版本号并打包，不拆分成多个未发布版本；每次本地改完代码后可执行 `powershell -File tools/sync_local_portable.ps1`，直接将当前代码构建为**未压缩、可直接运行的便携版**（`MemoLex.exe`、`MemoLex.dll`、`Uninstall.exe` 与 `app/`）部署到本机 `F:\墨墨搜词` 随时体验（不生成 `.zip`、不递增版本号，并自动清理仓库临时构建缓存）。创建指向发布提交的 GitHub 草稿。可用 GitHub Actions 的「Build Windows release」和「Build macOS」从同一份已校验的离线数据构建三个附件并添加到草稿。
 
-确认三个附件已上传，再打开软件主页的 Sites 源码目录。使用发布电脑上已授权的夸克网盘官方工具：
+确认三个附件已上传，再打开软件主页的源码目录（`work/sites/memolex`）。使用发布电脑上已授权的夸克网盘官方工具：
 
 ```powershell
 python tools/publish_release.py v2.0.0 --quark-cli <quark-drive.cjs路径> --site work/sites/memolex --packages dist
@@ -30,7 +30,13 @@ python tools/publish_release.py v2.0.0 --quark-cli <quark-drive.cjs路径> --sit
 
 脚本会核对 GitHub 附件的 SHA-256，把文件同步到夸克「墨墨搜词 / 最新版 / 版本号」，再检查公开分享页里的三个包。脚本用同一版本和分享链接生成主页的下载入口，公开 GitHub 发布后，将旧版本移入「历史版本」，自动把已校验的最新 Windows 便携包**直接解压同步**为未压缩便携版到本机 `F:\墨墨搜词`（自动清理旧 `.zip` 与旧目录，可通过 `--portable-export-dir` 调整或 `--no-portable-export` 跳过；也可单独运行 `python tools/publish_release.py v2.6.7 --export-portable-only` 补同步），随后自动清理本机 `dist/`、`work/release-*`、`work/packages-*` 及旧主页归档（保留 `work/sites/memolex`），不再留存本地版本备份；如仅需手动清理可运行 `python tools/publish_release.py --clean-only`，如需临时保留可加 `--keep-local-packages`。省略 `--packages` 时，脚本会下载到系统临时目录并在发布结束后自动删除。
 
-将生成的主页部署到现有的墨墨搜词 Sites。打开线上主页，确认版本号、三个 GitHub 下载入口和 `quark.html` 都指向这次发布，发布才算完成。
+把生成的主页部署到两个站点：主站 memolex.de5.net（Cloudflare Pages 项目 `memolex`，需已登录 wrangler）和备用站 memolex.kicp.fun（花生壳文件托管，需已登录 hsk-cli）：
+
+```powershell
+powershell -File tools/deploy_site.ps1 -Version 2.0.0
+```
+
+打开两个线上主页，确认版本号、三个 GitHub 下载入口和 `quark.html` 都指向这次发布，发布才算完成。
 
 Windows 如使用可信的代码签名证书，在构建应用文件和 MSI 时传入同一个 `-SigningThumbprint`。若 Windows SDK 的 SignTool 未加入 PATH，另传 `-SignToolCommand` 指定其路径。脚本会添加时间戳并核验签名。
 

@@ -539,9 +539,8 @@ def publish(args):
     if not VERSION_TAG.fullmatch(tag):
         raise RuntimeError("请输入形如 v2.0.0 的版本号。")
     site = args.site.resolve(strict=True)
-    hosting = json.loads((site / ".openai" / "hosting.json").read_text(encoding="utf-8"))
-    if not hosting.get("project_id") or hosting.get("static", {}).get("directory") != "dist" or not (site / "build.mjs").is_file():
-        raise RuntimeError("请指定墨墨搜词的 Sites 源码目录。")
+    if not (site / "wrangler.jsonc").is_file() or not (site / "build.mjs").is_file():
+        raise RuntimeError("请指定墨墨搜词的网站源码目录。")
     check_release_sequence(args.gh, tag, minor_release=args.minor_release)
     version = tag[1:]
     prefix = f"MemoLex-{version}"
@@ -618,7 +617,7 @@ def publish(args):
         removed, freed_bytes = cleanup_local_release_artifacts(repo_root, args.packages)
         if removed:
             print(f"已自动清理 {removed} 项本地发布残留，释放 {freed_bytes / (1024 * 1024):.1f} MB。", flush=True)
-    print(f"软件主页已生成 {version} 的下载入口，请将该版本部署到 Sites。")
+    print(f"软件主页已生成 {version} 的下载入口，请把 dist 部署到 Cloudflare Pages（memolex.de5.net）和花生壳（memolex.kicp.fun）。")
     print(f"https://github.com/{REPOSITORY}/releases/tag/{tag}")
 
 
