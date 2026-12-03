@@ -132,10 +132,8 @@ public static class UserConfusionText
 {
     public const string Add = "＋ 加入我的形近词";
     public const string Added = "✓ 我的形近词";
-    public const string AddTooltip = "加入「我的形近词」：以后查这两个词时，对方会排在形近词最前面，例句自测也会拿它出干扰项";
+    public const string AddTooltip = "加入「我的形近词」：以后查这两个词时，对方会排在形近词最前面，例句自测也会把它放进选项里";
     public const string AddedTooltip = "已在「我的形近词」中，点击移除";
-    public const string Builtin = "内置形近组";
-    public const string BuiltinTooltip = "这两个词已在内置的形近词区分记法里；也可以加入「我的形近词」集中复习";
 
     /// <summary>The button under a wrong pick of a look-alike word in the sentence quiz.</summary>
     public static string QuizAdd(string answer, string chosen) => $"＋ 把 {answer} / {chosen} 加入我的形近词";
@@ -144,7 +142,7 @@ public static class UserConfusionText
     // The 「我的形近词」 list, opened from the 形近区分 window and from 「设置 → 数据与缓存」.
     public const string ListTitle = "我的形近词";
     public const string ListOpenTooltip = "查看、移除自己加入的形近词对";
-    public const string ListIntro = "自己加入的形近词对，最新加入的在前。查其中任一个词时，另一个会排在形近词最前面，例句自测也会拿它出干扰项。";
+    public const string ListIntro = "自己加入的形近词对，最新加入的在前。查其中任一个词时，另一个会排在形近词最前面，例句自测也会把它放进选项里。";
     public const string ListEmpty = "还没有加入形近词。在「形近区分」里，或例句自测选错了形近词时，点「＋ 加入我的形近词」即可收录。";
     public const string ListSearch = "筛选单词";
     public const string ListNoMatch = "没有包含这个拼写的词对。";
@@ -157,7 +155,6 @@ public static class UserConfusionText
     public static object ForClient() => new
     {
         add = Add, added = Added, addTooltip = AddTooltip, addedTooltip = AddedTooltip,
-        builtin = Builtin, builtinTooltip = BuiltinTooltip,
         quizAdd = QuizAdd("{answer}", "{chosen}"), quizAdded = QuizAdded("{answer}", "{chosen}"),
         listTitle = ListTitle, listOpenTooltip = ListOpenTooltip, listIntro = ListIntro,
         listEmpty = ListEmpty, listSearch = ListSearch, listNoMatch = ListNoMatch, compare = Compare, remove = Remove,

@@ -130,10 +130,10 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
         var key=MnemonicParts.NormalizeFormKey(form);
         var meanings=QuickLookup(form,contextMeaning).Meanings;
         var category=key.EndsWith('-')?"prefix":key.StartsWith('-')?"suffix":"root";
-        return new RootAffixEntry(PartEntryPrefix+key,category,"内置词族",form.Trim(),key,[key],
+        return new RootAffixEntry(PartEntryPrefix+key,category,"词族",form.Trim(),key,[key],
             string.IsNullOrWhiteSpace(role)?"词根":role,
             meanings.Count>0?string.Join("；",meanings):contextMeaning,
-            $"手册暂无「{form.Trim()}」的专门讲解。点「内置词族」可查看内置助记中用到它的全部单词。",
+            $"手册暂无「{form.Trim()}」的专门讲解。点「词族」可查看用到它的全部单词。",
             false,[]);
     }
 

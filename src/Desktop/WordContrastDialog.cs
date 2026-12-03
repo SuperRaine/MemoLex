@@ -426,8 +426,6 @@ internal static class WordContrastDialog
             leftWrap.Children.Add(ipa);
         }
 
-        if (isFocused)
-            leftWrap.Children.Add(MakeSoftPill("已定位", isAccent: true));
 
         topDock.Children.Add(leftWrap);
         return topDock;
@@ -676,27 +674,9 @@ internal static class WordContrastDialog
         return box;
     }
 
-    /// <summary>
-    /// Every pair can be added to or removed from 「我的形近词」; a curated pair also shows its tag.
-    /// </summary>
-    private static UIElement? BuildPairControl(string targetWord, WordContrastEntry item, Style? pillStyle, UserConfusionStore? myConfusions)
-    {
-        Border? tag = null;
-        if (item.PairSource == "builtin")
-        {
-            tag = MakeSoftPill(UserConfusionText.Builtin, isAccent: false);
-            tag.Margin = new Thickness(0, 0, 4, 0);
-            tag.VerticalAlignment = VerticalAlignment.Center;
-            tag.ToolTip = UserConfusionText.BuiltinTooltip;
-        }
-        if (myConfusions == null) return tag;
-        var toggle = BuildPairToggle(targetWord, item, pillStyle, myConfusions);
-        if (tag == null) return toggle;
-        var both = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        both.Children.Add(tag);
-        both.Children.Add(toggle);
-        return both;
-    }
+    /// <summary>Every pair can be added to or removed from 「我的形近词」.</summary>
+    private static UIElement? BuildPairControl(string targetWord, WordContrastEntry item, Style? pillStyle, UserConfusionStore? myConfusions) =>
+        myConfusions == null ? null : BuildPairToggle(targetWord, item, pillStyle, myConfusions);
 
     private static Button BuildPairToggle(string targetWord, WordContrastEntry item, Style? pillStyle, UserConfusionStore myConfusions)
     {

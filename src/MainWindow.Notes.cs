@@ -337,10 +337,10 @@ public partial class MainWindow
                 var index=menu.Items.IndexOf(item);
                 if(index==0)continue;
                 var previous=parts[menu.Items.OfType<Separator>().ToList().IndexOf(item)-1].Part;
-                menu.Items.Insert(index,Row("在手册中查看",previous.GuideEntryId!=null?"打开这个词根词缀的手册讲解":"手册暂无专门讲解，打开它的内置词族卡片",()=>OpenRootAffixGuide(previous)));
+                menu.Items.Insert(index,Row("在手册中查看",previous.GuideEntryId!=null?"打开这个词根词缀的手册讲解":"手册暂无专门讲解，打开它的词族卡片",()=>OpenRootAffixGuide(previous)));
             }
             var lastPart=parts[^1].Part;
-            menu.Items.Add(Row("在手册中查看",lastPart.GuideEntryId!=null?"打开这个词根词缀的手册讲解":"手册暂无专门讲解，打开它的内置词族卡片",()=>OpenRootAffixGuide(lastPart)));
+            menu.Items.Add(Row("在手册中查看",lastPart.GuideEntryId!=null?"打开这个词根词缀的手册讲解":"手册暂无专门讲解，打开它的词族卡片",()=>OpenRootAffixGuide(lastPart)));
             button.Click+=(_,e)=>{e.Handled=true;menu.IsOpen=true;};
             cognatesRow.Children.Add(button);
         }

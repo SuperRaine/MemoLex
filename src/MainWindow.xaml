@@ -349,7 +349,7 @@
                                                 <Button DockPanel.Dock="Right" Content="3 分钟入门 →" Style="{StaticResource AccentButton}" Click="RootAffixGuideButton_Click" FontSize="11" Padding="11,5" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="不了解词根词缀？零基础也能轻松上手" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource InkStrongBrush}"/>
-                                                    <TextBlock Text="内置 500+ 组前缀、词根、后缀速查表与入门小测，查词时点词根词根词缀即可串记同源词。" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                                    <TextBlock Text="500 多组前缀、词根、后缀的速查与入门小测，查词时点开词根词缀即可串记同源词。" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                                 </StackPanel>
                                             </DockPanel>
                                         </Border>

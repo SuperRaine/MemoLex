@@ -362,7 +362,7 @@ struct RootAffixGuideView: View {
         let meaning = entry["meaning"].text
         let tip = entry["beginnerTip"].text
         let isStarter = entry["isStarter"].flag
-        // 内置词族 lists every sense of the form; 练这组 practises the entry's own sense.
+        // 词族 lists every sense of the form; 练这组 practises the entry's own sense.
         let familyCount = row["familyCount"].integer
         let practiceCount = row["practiceCount"].integer
         let practiceMeaning = row["practiceMeaning"].text.isEmpty ? meaning : row["practiceMeaning"].text
@@ -402,7 +402,7 @@ struct RootAffixGuideView: View {
                         .help(t("extendedTooltip"))
                 }
                 if familyCount > 0 {
-                    Button(loadingFamilies.contains(id) ? "加载中…" : (expandedMembers != nil ? "收起词族" : "内置词族 (\(familyCount))")) {
+                    Button(loadingFamilies.contains(id) ? "加载中…" : (expandedMembers != nil ? "收起词族" : "词族 (\(familyCount))")) {
                         Task { await toggleFamily(for: entry, forceExpand: false) }
                     }
                     .buttonStyle(PillButtonStyle())

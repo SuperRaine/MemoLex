@@ -450,7 +450,7 @@ internal static class RootAffixGuideDialog
         UIElement BuildEntryCard(RootAffixEntry entry, bool autoExpandFamily, bool highlighted)
         {
             var cardStack = new StackPanel();
-            // 内置词族 lists every sense of the form; 练这组 practises this entry's own sense.
+            // 词族 lists every sense of the form; 练这组 practises this entry's own sense.
             var practiceMeaning = entry == partEntry ? partPracticeMeaning ?? "" : entry.Meaning;
             var countKey = entry.Id + "|" + practiceMeaning;
             if (!countCache.TryGetValue(countKey, out var counts))
@@ -510,7 +510,7 @@ internal static class RootAffixGuideDialog
             {
                 var famBtn = new Button
                 {
-                    Content = $"内置词族 ({familyCount})",
+                    Content = $"词族 ({familyCount})",
                     FontSize = 11,
                     Padding = new Thickness(9, 3, 9, 3),
                     Margin = new Thickness(0, 0, 6, 0),

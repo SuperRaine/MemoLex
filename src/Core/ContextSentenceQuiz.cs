@@ -394,7 +394,7 @@ public static partial class ContextSentenceQuiz
             answerSurface,
             baseWord,
             answerPhonetic,
-            answerMeaningCompact.Length > 0 ? answerMeaningCompact : "暂无内置释义",
+            answerMeaningCompact.Length > 0 ? answerMeaningCompact : "暂无释义",
             mnemonicHint,
             summary,
             labeledOptions);

@@ -1016,7 +1016,7 @@ enum EnglishAccent: String, CaseIterable {
                 morphemePracticeGroup = result
                 sheet = .morphemePractice
             } else {
-                status = "「\(word)」的内置词族和例词不足 2 个，暂时无法练这组。"
+                status = "「\(word)」的词族单词不足 2 个，暂时无法练这组。"
             }
         }
     }

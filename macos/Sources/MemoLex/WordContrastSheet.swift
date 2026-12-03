@@ -148,9 +148,6 @@ struct WordContrastSheet: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
             }
-            if isFocused {
-                softPill("已定位", accent: true)
-            }
             Spacer()
             if !posSummary.isEmpty {
                 statusPill(
@@ -432,8 +429,7 @@ struct WordContrastSheet: View {
     }
 }
 
-/// Adds a pair to 「我的形近词」 or removes it; a pair the curated groups already hold shows a tag
-/// (形近区分) next to the button. The wording comes from the core (UserConfusionText).
+/// Adds a pair to 「我的形近词」 or removes it, for any pair. The wording comes from the core (UserConfusionText).
 struct MyConfusionButton: View {
     @ObservedObject var model: AppModel
     let first: String
@@ -447,21 +443,9 @@ struct MyConfusionButton: View {
             if state == .null {
                 EmptyView()
             } else {
-                // Every pair can join 「我的形近词」; a curated pair also shows its tag.
-                HStack(spacing: 6) {
-                    if state["source"].text == "builtin" && !quizStyle {
-                        Text(state["text"]["builtin"].text)
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Palette.muted)
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(Palette.paper, in: Capsule())
-                            .overlay(Capsule().strokeBorder(Palette.border, lineWidth: 0.8))
-                            .help(state["text"]["builtinTooltip"].text)
-                    }
-                    Button(label) { Task { await toggle() } }
-                        .buttonStyle(PillButtonStyle())
-                        .help(state["text"][added ? "addedTooltip" : "addTooltip"].text)
-                }
+                Button(label) { Task { await toggle() } }
+                    .buttonStyle(PillButtonStyle())
+                    .help(state["text"][added ? "addedTooltip" : "addTooltip"].text)
             }
         }
         .task(id: first + "|" + second) { await load() }

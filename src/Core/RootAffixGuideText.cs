@@ -38,8 +38,8 @@ public static class RootAffixGuideText
 
     public const string StarterTag = "零基础必学";
     public const string ExtendedTag = "扩展";
-    public const string ExtendedTooltip = "扩展条目：收录内置助记拆分中用到的词根词缀，供查词时对照";
-    public const string FamilyTooltip = "展开内置助记中用到这个词根/词缀的全部单词（包括所有义项）";
+    public const string ExtendedTooltip = "扩展条目：较少见的词根词缀，查词拆分时会用到";
+    public const string FamilyTooltip = "展开用到这个词根/词缀的全部单词（包括所有义项）";
     public const string PracticeButton = "练这组";
     public const string MeaningLabel = "核心意思：";
     public const string TipLabel = "入门记忆：";
@@ -47,7 +47,7 @@ public static class RootAffixGuideText
     /// <summary>The line above the cards when the search box holds a word with a breakdown.</summary>
     public static string WordMatch(string word, string formula, int entryCount) => entryCount > 0
         ? $"{word} ＝ {formula}。下面先列出拆分用到的 {entryCount} 组词根词缀："
-        : $"{word} ＝ {formula}。手册暂未收录这些部件，可在查词时点开它们查看内置词族。";
+        : $"{word} ＝ {formula}。手册暂未收录这些部件，可在查词时点开它们查看词族。";
 
     public static IReadOnlyList<RootAffixGuideOption> QuizScopes { get; } =
     [

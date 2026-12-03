@@ -389,7 +389,7 @@ internal static class MistakeBookDialog
             {
                 practiceBtn.IsEnabled = hasFiltered && startGroupQuiz != null;
                 practiceBtn.Content = hasFiltered ? $"随机错题抽测 ({LimitedCount(currentFiltered.Count)})" : "随机错题抽测";
-                practiceBtn.ToolTip = "按错题权重抽取最多 10 个单词，每题从它所在的词族中抽取选项";
+                practiceBtn.ToolTip = "优先抽错得多的单词，最多 10 个，每题从它所在的词族中出选项";
             }
             else if (isSentence)
             {
@@ -527,7 +527,7 @@ internal static class MistakeBookDialog
                     if (accentStyle != null) entryBtn.Style = accentStyle;
                     entryBtn.Click += (_, _) =>
                     {
-                        if (!practiceGuideEntry(guideId)) Render($"「{captured.Word}」的内置词族和例词不足 2 个，暂时无法练这组。");
+                        if (!practiceGuideEntry(guideId)) Render($"「{captured.Word}」的词族单词不足 2 个，暂时无法练这组。");
                         else Render();
                     };
                     actions.Children.Add(entryBtn);
