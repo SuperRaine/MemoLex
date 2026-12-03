@@ -11,8 +11,6 @@ import WebKit
     private var identity = ""
     private var submittedLogin: RememberedLogin?
     private var passwordSubmitted = false
-    // The silent keychain read failed and the user then allowed it in the system prompt.
-    private var keychainReapproved = false
     private var deadline: Task<Void, Never>?
     private var isCurrent: Bool {
         guard model.loginTarget?.id == target?.id, model.automaticPasswordID == automaticID else { return false }
@@ -109,8 +107,7 @@ import WebKit
                 Task { await configureLogin(page: page, frame: frame) }
             } else if fields["kind"] == "memolex-password", let user = fields["identity"], user.count <= 200,
                       let password = fields["password"], password.count <= 1024 {
-                // A login the keychain had to ask about is saved again, so this build can read it silently next time.
-                submittedLogin = background && !keychainReapproved ? nil : RememberedLogin(identity: user, password: password)
+                submittedLogin = background ? nil : RememberedLogin(identity: user, password: password)
                 if !user.isEmpty { identity = Self.normalizedIdentity(user) }
                 if UUID(uuidString: page) != nil, let request = fields["request"], UUID(uuidString: request) != nil {
                     passwordSubmitted = true
@@ -131,25 +128,13 @@ import WebKit
         identity = Self.normalizedIdentity(value)
     }
     /// Fills the official form with the remembered login and, for an automatic re-login, submits it.
-    /// The app is ad-hoc signed, so after an update the keychain item no longer trusts it and the silent
-    /// read fails. macOS is then asked once (its own 「允许」 prompt) instead of stopping at the form, and
-    /// the login carries on; finishLogin saves the password again under this build.
+    /// A login remembered only in the keychain by an older version reads as none: the form then waits
+    /// for the user, and ticking 「记住账密」 again saves it in the local file.
     private func configureLogin(page: String, frame: WKFrameInfo) async {
-        var login: RememberedLogin?
-        if let id = target?.passwordID {
-            let silently = background
-            do {
-                login = try PasswordKeychain.read(id, silently: silently)
-            } catch {
-                if silently && automaticID != nil {
-                    login = try? await Task.detached { try PasswordKeychain.read(id) }.value
-                    keychainReapproved = login != nil
-                }
-            }
-        }
+        let login = target?.passwordID.flatMap { try? PasswordStore.read($0) }
         guard isCurrent else { return }
         let saved: Any = login.map { ["identity": $0.identity, "password": $0.password] } ?? NSNull()
-        // An automatic re-login stays automatic after the window was shown (slow page, keychain prompt).
+        // An automatic re-login stays automatic after the window was shown (for a slow page).
         let automatic = automaticID != nil && !passwordSubmitted && login != nil
         browser.callAsyncJavaScript("window.memoLexConfigureLogin?.(page, saved, automatic, suggested)", arguments: [
             "page": page, "saved": saved, "automatic": automatic,

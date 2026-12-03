@@ -379,7 +379,7 @@ private struct AccountSettings: View {
                     Button("移除账号") { model.notice = .init(title: "移除账号？", message: "只移除本机登录信息，助记与查词历史会保留。", confirm: "移除", destructive: true, action: { Task { await model.removeAccount(selected); selected = "" } }) }.disabled(selected.isEmpty)
                 }.buttonStyle(MemoButtonStyle(compact: true))
                 HStack { TextField("账号名称", text: $name).inputFrame(); Button("保存账号名称") { model.renameAccount(selected, name) }.buttonStyle(MemoButtonStyle()).disabled(selected.isEmpty) }
-                Text("使用密码登录时，可勾选在这台 Mac 的钥匙串记住账密。登录过期后会自动重登。").font(.system(size: 12)).foregroundStyle(Palette.muted)
+                Text("使用密码登录时，可勾选在这台 Mac 上记住账密（保存在本机资料目录，只有当前用户可读）。登录过期后会自动重登。").font(.system(size: 12)).foregroundStyle(Palette.muted)
             }
             SettingsCard(title: "手动导入授权") {
                 DisclosureGroup("导入已有的 API 授权") {

@@ -1370,7 +1370,7 @@ enum EnglishAccent: String, CaseIterable {
         if let submittedLogin {
             do {
                 if submittedLogin.password.isEmpty { account.passwordID = nil }
-                else { account.passwordID = try PasswordKeychain.add(submittedLogin) }
+                else { account.passwordID = try PasswordStore.add(submittedLogin) }
             }
             catch { try? await CredentialVault.shared.remove(credentialID); throw error }
         }
@@ -1379,12 +1379,12 @@ enum EnglishAccent: String, CaseIterable {
         else { updatedAccounts.append(account) }
         do { try writeProfile(updatedAccounts, "accounts.json") }
         catch {
-            if let added = account.passwordID, added != existing?.passwordID { try? PasswordKeychain.remove(added) }
+            if let added = account.passwordID, added != existing?.passwordID { try? PasswordStore.remove(added) }
             try? await CredentialVault.shared.remove(credentialID)
             throw CredentialStoreError.save
         }
         accounts = updatedAccounts
-        if let old = existing?.passwordID, old != account.passwordID { try? PasswordKeychain.remove(old) }
+        if let old = existing?.passwordID, old != account.passwordID { try? PasswordStore.remove(old) }
         endAutomaticLogin()
         loginTarget = nil
         showLogin = false
@@ -1480,7 +1480,7 @@ enum EnglishAccent: String, CaseIterable {
     }
     func forgetPassword(_ id: String) throws {
         guard let index = accounts.firstIndex(where: { $0.id == id }), let passwordID = accounts[index].passwordID else { return }
-        try PasswordKeychain.remove(passwordID)
+        try PasswordStore.remove(passwordID)
         var updated = accounts
         updated[index].passwordID = nil
         try writeProfile(updated, "accounts.json")
