@@ -73,5 +73,7 @@ mkdir "$WORK/dmg"
 ditto "$APP" "$WORK/dmg/MemoLex.app"
 ln -s /Applications "$WORK/dmg/Applications"
 cp "$ROOT/macos/使用说明.md" "$WORK/dmg/使用说明.md"
-hdiutil create -volname "墨墨搜词 $VERSION" -srcfolder "$WORK/dmg" -format ULMO "$OUTPUT/MemoLex-$VERSION-macOS-universal.dmg"
+# LZMA (ULMO) keeps the download small. hdiutil under-estimates the volume for a large app, so size it explicitly with headroom.
+DMG_MB=$(( $(du -sm "$WORK/dmg" | cut -f1) * 12 / 10 + 64 ))
+hdiutil create -volname "墨墨搜词 $VERSION" -srcfolder "$WORK/dmg" -size "${DMG_MB}m" -format ULMO "$OUTPUT/MemoLex-$VERSION-macOS-universal.dmg"
 echo "Built MemoLex $VERSION for Apple Silicon and Intel."
