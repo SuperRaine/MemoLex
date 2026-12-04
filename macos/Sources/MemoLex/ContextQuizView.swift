@@ -134,7 +134,7 @@ struct ContextQuizView: View {
                     HStack {
                         let note = activePersist ? "（进度自动保存，可随时重置）" : "（当前为专项自测，不覆盖全部进度）"
                         Text(selectedLabel == nil
-                             ? "快捷键：按 1–4 或 A–D 选择答案 \(note)"
+                             ? "快捷键：按 1–4 或 A–D 作答 \(note)"
                              : "按回车 / 空格进入下一题，点击解析中的单词可直接查词 \(note)")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Palette.muted)
@@ -456,7 +456,7 @@ struct ContextQuizView: View {
 
                 HStack(spacing: 8) {
                     if !wrongRecords.isEmpty {
-                        Button(rebuilding ? "正在出题…" : "重练错题 (\(wrongRecords.count))") {
+                        Button(rebuilding ? "正在重新出题…" : "重练错题 (\(wrongRecords.count))") {
                             Task {
                                 rebuilding = true
                                 let ids = wrongRecords.map { $0.question["itemId"].text }
@@ -468,7 +468,7 @@ struct ContextQuizView: View {
                         .buttonStyle(MemoButtonStyle(accent: true))
                         .disabled(rebuilding)
                     }
-                    Button(rebuilding ? "正在出题…" : "再来一轮") {
+                    Button(rebuilding ? "正在重新出题…" : "再来一轮") {
                         Task {
                             rebuilding = true
                             let next: [J]
@@ -556,7 +556,7 @@ struct ContextQuizView: View {
                     if let res = await model.recordMistakeRight(word: answerWord, category: "sentence"),
                        res["wasInBook"].flag, targetIndex == currentIndex {
                         mistakeFeedback = res["removed"].flag
-                            ? "已熟练掌握，自动移出例句错题 ✓"
+                            ? "🎉 已熟练掌握，自动移出例句错题！"
                             : "例句错题已巩固一次，继续加油！"
                     }
                 }

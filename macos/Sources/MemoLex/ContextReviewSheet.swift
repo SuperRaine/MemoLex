@@ -298,6 +298,7 @@ struct ContextReviewSheet: View {
                 .buttonStyle(.plain)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Palette.deep)
+                .help("编辑例句内容或同步到墨墨云端")
 
                 Button("删除") {
                     Task { _ = try? await model.deleteContextSentence(item, rethrowOnError: false) }
@@ -305,6 +306,7 @@ struct ContextReviewSheet: View {
                 .buttonStyle(.plain)
                 .font(.system(size: 11))
                 .foregroundStyle(Palette.muted)
+                .help(cloud ? "删除这条云端例句（同步移除云端与本机）" : "删除这条本地例句")
             }
 
             LinkedText(text: sentence, highlights: [word, matchedForm].filter { !$0.isEmpty }, size: 14, color: Palette.ink)

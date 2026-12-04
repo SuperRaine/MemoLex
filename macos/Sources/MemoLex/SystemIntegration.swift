@@ -222,8 +222,11 @@ private struct ShortcutRecorder: NSViewRepresentable {
     private unowned let model: AppModel
     private var hotkeys: [EventHotKeyRef] = []
     private var handler: EventHandlerRef?
-    private var copyMonitor: Any?
-    private var lastCopy = -Double.infinity
+    private var copyTap: CFMachPort?
+    private var copyTapSource: CFRunLoopSource?
+    private var copyTapProblem = ""
+    private var lastCopy: UInt64?
+    private var lastCopyChange = 0
     private var expiryTimer: Timer?
     private var installedShortcuts: [String: NativeShortcut]?
     private var hoverEnabled: Bool?
@@ -267,17 +270,50 @@ private struct ShortcutRecorder: NSViewRepresentable {
             if status == noErr, let reference { hotkeys.append(reference) } else { model.status = "\(shortcut.label) 已被占用，请更换快捷键。" }
         }
     }
+    // Double ⌘C listens through a listen-only event tap rather than an NSEvent global monitor: a monitor gives no sign
+    // when macOS withholds key events (permission not yet in effect, or an old grant left over from an earlier build),
+    // so the feature just stayed silent. A tap that cannot be created tells us, and the reason is shown.
     private func ensureCopyMonitor() {
-        if model.preferences.doubleCopy && PermissionCenter.accessibility {
-            if copyMonitor == nil {
-                copyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                    Task { @MainActor in self?.copyEvent(event) }
-                }
-            }
-        } else if let copyMonitor {
-            NSEvent.removeMonitor(copyMonitor)
-            self.copyMonitor = nil
+        guard model.preferences.doubleCopy else { removeCopyTap(); copyTapProblem = ""; return }
+        if copyTap != nil { return }
+        guard PermissionCenter.accessibility else {
+            reportCopyProblem("连按两次 ⌘C 需要辅助功能权限：请在设置 → 系统权限中允许，然后退出并重新打开墨墨搜词。")
+            return
         }
+        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
+        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly, eventsOfInterest: mask, callback: { _, type, event, context in
+            guard let context else { return Unmanaged.passUnretained(event) }
+            let object = Unmanaged<SystemIntegration>.fromOpaque(context).takeUnretainedValue()
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                Task { @MainActor in object.resumeCopyTap() }
+            } else if type == .keyDown {
+                let key = event.getIntegerValueField(.keyboardEventKeycode)
+                let repeated = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+                let flags = event.flags
+                let commandOnly = flags.contains(.maskCommand) && !flags.contains(.maskAlternate) && !flags.contains(.maskControl) && !flags.contains(.maskShift)
+                let time = event.timestamp
+                if key == 8, !repeated, commandOnly { Task { @MainActor in object.copyPressed(at: time) } }
+                else { Task { @MainActor in object.lastCopy = nil } }
+            }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
+            reportCopyProblem("连按两次 ⌘C 未能启用。请在系统设置 → 隐私与安全性 → 辅助功能中关闭再打开墨墨搜词，然后重新打开 App。")
+            return
+        }
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        copyTap = tap; copyTapSource = source; copyTapProblem = ""
+    }
+    private func reportCopyProblem(_ message: String) {
+        guard copyTapProblem != message else { return }
+        copyTapProblem = message; model.status = message
+    }
+    private func resumeCopyTap() { if let copyTap { CGEvent.tapEnable(tap: copyTap, enable: true) } }
+    private func removeCopyTap() {
+        if let copyTapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), copyTapSource, .commonModes) }
+        if let copyTap { CGEvent.tapEnable(tap: copyTap, enable: false); CFMachPortInvalidate(copyTap) }
+        copyTap = nil; copyTapSource = nil; lastCopy = nil
     }
     private func invoke(_ id: UInt32) {
         if id == 3, model.sheet == nil { screenshot.start(); return }
@@ -287,17 +323,26 @@ private struct ShortcutRecorder: NSViewRepresentable {
         if id == 2 { clipboard() }
     }
     func clipboard() { guard let text = NSPasteboard.general.string(forType: .string) else { return }; Task { await model.classify(text) } }
-    private func copyEvent(_ event: NSEvent) {
-        guard model.preferences.doubleCopy, model.sheet == nil, event.keyCode == 8, !event.isARepeat, event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command else { return }
-        if event.timestamp - lastCopy <= 0.75 {
-            lastCopy = -Double.infinity
-            Task { try? await Task.sleep(nanoseconds: 100_000_000); clipboard() }
-        } else { lastCopy = event.timestamp }
+    private func copyPressed(at time: UInt64) {
+        // The settings window is a separate window, not a sheet over the main one, so it does not block double ⌘C.
+        guard model.preferences.doubleCopy, model.sheet == nil || model.sheet == .settings,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier else { lastCopy = nil; return }
+        let pasteboard = NSPasteboard.general
+        if let first = lastCopy, time >= first, time - first <= 750_000_000 {
+            lastCopy = nil
+            let before = lastCopyChange
+            Task {
+                // Wait for the source app to put the selection on the pasteboard (up to about one second).
+                for _ in 0..<12 where pasteboard.changeCount == before { try? await Task.sleep(nanoseconds: 80_000_000) }
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                clipboard()
+            }
+        } else { lastCopy = time; lastCopyChange = pasteboard.changeCount }
     }
     func stop() {
         for key in hotkeys { UnregisterEventHotKey(key) }; hotkeys = []
         if let handler { RemoveEventHandler(handler) }
-        if let copyMonitor { NSEvent.removeMonitor(copyMonitor) }; expiryTimer?.invalidate(); hover.stop(); screenshot.cancel()
+        removeCopyTap(); expiryTimer?.invalidate(); hover.stop(); screenshot.cancel()
     }
 }
 

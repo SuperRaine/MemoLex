@@ -388,7 +388,18 @@ struct LinkedText: View {
     var allowedLinks: Set<String>? = nil
     var boldWord: String? = nil
     private static let posRegex = try? NSRegularExpression(pattern: "(?m)^\\s*(?:n|v|vt|vi|adj|adv|prep|conj|pron|num|art|int|aux|abbr|pl|a|ad)\\.(?=\\s|$)")
+    // The parent view is redrawn on every model change (status text, progress, extracted words). Building the links for a
+    // 5000-character paragraph each time kept the main thread busy, so the result is kept for the same inputs.
+    struct CacheKey: Hashable {
+        let text: String, highlights: [String], chineseHighlights: [String], size: CGFloat, color: Color
+        let highlightPartOfSpeech: Bool, accentLinks: Bool, allowedLinks: Set<String>?, boldWord: String?
+    }
     private var formatted: AttributedString {
+        let key = CacheKey(text: text, highlights: highlights, chineseHighlights: chineseHighlights, size: size, color: color,
+                           highlightPartOfSpeech: highlightPartOfSpeech, accentLinks: accentLinks, allowedLinks: allowedLinks, boldWord: boldWord)
+        return LinkedTextCache.shared.value(for: key, make: build)
+    }
+    private func build() -> AttributedString {
         var value = AttributedString(text)
         value.foregroundColor = color
         let source = text as NSString
@@ -447,6 +458,25 @@ struct LinkedText: View {
         return value
     }
     var body: some View { Text(formatted).font(.system(size: size)).lineSpacing(7).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+}
+
+private final class LinkedTextCache {
+    static let shared = LinkedTextCache()
+    private let lock = NSLock()
+    private var values: [LinkedText.CacheKey: AttributedString] = [:]
+    private var order: [LinkedText.CacheKey] = []
+    func value(for key: LinkedText.CacheKey, make: () -> AttributedString) -> AttributedString {
+        lock.lock()
+        if let hit = values[key] { lock.unlock(); return hit }
+        lock.unlock()
+        let made = make()
+        lock.lock(); defer { lock.unlock() }
+        if values[key] == nil {
+            values[key] = made; order.append(key)
+            if order.count > 40 { values[order.removeFirst()] = nil }
+        }
+        return made
+    }
 }
 
 extension View {

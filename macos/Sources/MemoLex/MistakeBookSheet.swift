@@ -214,7 +214,7 @@ struct MistakeBookSheet: View {
                     }
                     .buttonStyle(PillButtonStyle(compact: false))
                     .disabled(filteredItems.isEmpty || addingToCloud)
-                    .help("将当前列表中的错词批量加入到「\(model.selectedNotepadTitle)」")
+                    .help("将当前列表中的错题单词批量加入「\(model.selectedNotepadTitle)」")
                 }
 
                 Button(primaryPracticeTitle) {
@@ -222,7 +222,11 @@ struct MistakeBookSheet: View {
                 }
                 .buttonStyle(MemoButtonStyle(accent: true))
                 .disabled(activeTab == .morpheme ? guideMistakeCount == 0 : (filteredItems.isEmpty || buildingQuiz))
-                .help(activeTab == .sentence
+                .help(activeTab == .morpheme
+                      ? "每题从一个答错的词根词缀的词族中出题，选项也来自同一词族"
+                      : activeTab == .group
+                      ? "优先抽错得多的单词，最多 10 个，每题从它所在的词族中出选项"
+                      : activeTab == .sentence
                       ? "以四选一语境选择题形式抽测这些例句错题，答对自动巩固并逐步移出"
                       : "直接进入拼写默写模式随机抽测这些拼写错题，常错词优先出现")
             }
@@ -244,7 +248,7 @@ struct MistakeBookSheet: View {
                      : activeTab == .morpheme
                      ? "词根词缀入门小测中答错的题目会自动收录到这里；点击「随机错题抽测」按答错时的选项重做，或点「练这组」先重做这道题再练它的词族，多次答对后自动移出。"
                      : activeTab == .sentence
-                     ? "例句四选一自测中答错的题目会自动收录到这里；点击「例句选择题抽测」继续刷选择题，多次答对后自动移出。"
+                     ? "例句四选一自测中答错的题目会自动收录到这里；点击「例句选择题抽测」继续做四选一选择题，多次答对后自动移出。"
                      : "拼写默写中拼错的单词会自动收录到这里；点击「拼写抽测」集中默写，常错词优先出现，多次拼对后自动移出。")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.deep)
@@ -264,7 +268,7 @@ struct MistakeBookSheet: View {
             HStack(spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").font(.system(size: 12.5)).foregroundStyle(Palette.muted)
-                    TextField("搜索当前分类中的单词、释义或例句…", text: $filterText).textFieldStyle(.plain)
+                    TextField("筛选当前分类中的单词、释义或例句…", text: $filterText).textFieldStyle(.plain)
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 33)
@@ -305,8 +309,8 @@ struct MistakeBookSheet: View {
                                 : activeTab == .morpheme
                                 ? "在词根词缀入门小测中答错的题目会自动收录到这里。"
                                 : activeTab == .sentence
-                                ? "在「例句四选一自测」中选错的题目会自动收录到这里，方便继续刷选择题。"
-                                : "在「拼写默写」中输入有效英文但拼错的单词会自动进入这里，方便集中抽测。")
+                                ? "在「例句四选一自测」中选错的题目会自动收录到这里，方便后续继续做选择题巩固。"
+                                : "在「拼写默写」中输入有效英文但拼错的单词，会自动收录到这里方便集中抽测。")
                              : "可以清空搜索关键词或切换「全部」查看该分类下的其他错题。")
                             .font(.system(size: 12))
                             .foregroundStyle(Palette.muted)
@@ -330,8 +334,8 @@ struct MistakeBookSheet: View {
                  : activeTab == .morpheme
                  ? "点击词根词缀可在手册中查看。"
                  : activeTab == .sentence
-                 ? "点击单词可跳转查词；点击「例句选择题抽测」继续用四选一选择题巩固例句错题。"
-                 : "点击单词可跳转查词；点击「拼写抽测」集中默写巩固拼写错题，熟练掌握后自动移出。")
+                 ? "点击单词可跳转查词；点击右上角「例句选择题抽测」继续用四选一选择题巩固例句错题。"
+                 : "点击单词可跳转查词；点击右上角「拼写抽测」集中默写巩固拼写错题，熟练掌握后自动移出。")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.muted)
         }
@@ -429,6 +433,9 @@ struct MistakeBookSheet: View {
         let group = activeTab == .group ? practiceGroup(item) : nil
         let wColors = weightPalette(weight)
         let levelLabel = weight >= 6 ? "重点易错" : weight >= 3 ? "待巩固" : "快掌握"
+        let levelTip = weight >= 6
+            ? "多次答错，抽测时会优先出现，多次答对后将自动移出"
+            : weight >= 3 ? "抽测时会优先巩固，连续答对后将自动移出" : "已经快掌握了，再答对几次即可自动移出"
         let statsLabel = rightCount > 0 ? "错 \(wrongCount) · 对 \(rightCount)" : "错 \(wrongCount) 次"
 
         return VStack(alignment: .leading, spacing: 6) {
@@ -439,6 +446,7 @@ struct MistakeBookSheet: View {
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(wColors.bg, in: Capsule())
                     .overlay(Capsule().strokeBorder(wColors.border, lineWidth: 0.85))
+                    .help(levelTip)
 
                 Button(word) {
                     if let guide {
@@ -488,7 +496,7 @@ struct MistakeBookSheet: View {
                         model.speakWord(word, accent: .american)
                     }
                     .buttonStyle(PillButtonStyle())
-                    .help("朗读单词")
+                    .help("播放美式发音")
                 }
 
                 Button("移出") {

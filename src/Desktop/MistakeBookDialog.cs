@@ -417,7 +417,7 @@ internal static class MistakeBookDialog
                     ? "点击单词可跳转查词。"
                     : isSentence
                     ? "点击单词可跳转查词；点击右上角「例句选择题抽测」继续用四选一选择题巩固例句错题。"
-                    : "点击单词可跳转查词；点击右上角「拼写抽测」集中默写巩固拼写错题。";
+                    : "点击单词可跳转查词；点击右上角「拼写抽测」集中默写巩固拼写错题，熟练掌握后自动移出。";
             }
 
             cards.Reset();
@@ -588,7 +588,7 @@ internal static class MistakeBookDialog
                     Background = Brushes.Transparent,
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
-                    ToolTip = guideId != null ? $"在手册中查看「{captured.Word}」" : $"点击查词「{captured.Word}」"
+                    ToolTip = guideId != null ? $"在手册中查看「{captured.Word}」" : $"点击跳转到「{captured.Word}」词条页"
                 };
                 wordBtn.SetResourceReference(Control.ForegroundProperty, "AccentDeepBrush");
                 wordBtn.Click += (_, _) =>

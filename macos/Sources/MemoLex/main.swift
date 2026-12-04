@@ -28,6 +28,7 @@ private final class MemoLexWindow: NSWindow {
     private var updatePending = false
     private var noticeShowing = false
     private var updateTimer: Timer?
+    private var escapeMonitor: Any?
     private var appliedStartAtLogin: Bool?
     private let windowedToolbar = NSToolbar(identifier: "MemoLex.Titlebar")
     private let loginRegistration = DispatchQueue(label: "MemoLex.LoginRegistration", qos: .utility)
@@ -60,6 +61,11 @@ private final class MemoLexWindow: NSWindow {
         }
         window.setFrameAutosaveName("MemoLex.Main")
         model.showWindow = { [weak self] in self?.show() }
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.escapeLeavesFullScreen(event) else { return event }
+            self.window.toggleFullScreen(nil)
+            return nil
+        }
         quickLookup = QuickLookupController(model: model)
         model.showQuickLookup = { [weak self] in self?.quickLookup?.toggle() }
         model.openHaici = { [weak self] word in self?.openHaici(word) }
@@ -101,6 +107,16 @@ private final class MemoLexWindow: NSWindow {
         window.level = .normal
         window.toolbar = nil
     }
+    /// Esc in the full-screen main window, with no sheet, tour or input method composition taking it.
+    private func escapeLeavesFullScreen(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
+        guard event.keyCode == 53, modifiers.isEmpty, let window, event.window === window,
+              window.styleMask.contains(.fullScreen), window.attachedSheet == nil,
+              model.sheet == nil, model.tourIndex == nil else { return false }
+        if let editor = window.firstResponder as? NSTextView, editor.hasMarkedText() { return false }
+        return true
+    }
+
     func windowDidEnterFullScreen(_ notification: Notification) { alignTitlebar(); applyWindowLevel() }
     func windowDidExitFullScreen(_ notification: Notification) { restoreWindowedTitlebar() }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { restoreWindowedTitlebar() }
@@ -235,6 +251,12 @@ private final class MemoLexWindow: NSWindow {
         for (title, action, key) in [("撤销", "undo:", "z"), ("重做", "redo:", "Z"), ("剪切", "cut:", "x"), ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] { edit.addItem(NSMenuItem(title: title, action: Selector(action), keyEquivalent: key)) }
         let lookup = NSMenu(title: "查词"); let lookupItem = NSMenuItem(title: "查词", action: nil, keyEquivalent: ""); lookupItem.submenu = lookup; menu.addItem(lookupItem)
         add(lookup, "悬浮快查条", #selector(toggleQuickLookup), "l"); add(lookup, "查词历史", #selector(history), "y"); add(lookup, "段落翻译", #selector(translate), "t"); add(lookup, "查询剪贴板", #selector(clipboard), ""); add(lookup, "截图翻译", #selector(screenshot), ""); lookup.addItem(.separator()); add(lookup, "后退", #selector(back), "["); add(lookup, "前进", #selector(forward), "]"); add(lookup, "收藏单词 / 翻译", #selector(primaryAction), "\r")
+        let windowMenu = NSMenu(title: "窗口"); let windowItem = NSMenuItem(title: "窗口", action: nil, keyEquivalent: ""); windowItem.submenu = windowMenu; menu.addItem(windowItem)
+        windowMenu.addItem(NSMenuItem(title: "最小化", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        let fullScreen = NSMenuItem(title: "进入 / 退出全屏", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        fullScreen.keyEquivalentModifierMask = [.control, .command]
+        windowMenu.addItem(fullScreen)
+        NSApp.windowsMenu = windowMenu
     }
     private func add(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String, modifiers: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) { let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.keyEquivalentModifierMask = modifiers; item.target = target ?? self; menu.addItem(item) }
     @objc func about() { show(); model.settingsPage = "关于与赞助"; model.sheet = .settings }

@@ -439,10 +439,9 @@ struct MyConfusionButton: View {
     @State private var added = false
 
     var body: some View {
-        Group {
-            if state == .null {
-                EmptyView()
-            } else {
+        // A ZStack, not a Group: a Group with no content has nothing for .task to run on.
+        ZStack {
+            if state != .null {
                 Button(label) { Task { await toggle() } }
                     .buttonStyle(PillButtonStyle())
                     .help(state["text"][added ? "addedTooltip" : "addTooltip"].text)
