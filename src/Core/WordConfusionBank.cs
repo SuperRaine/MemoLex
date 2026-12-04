@@ -839,6 +839,206 @@ public static class WordConfusionBank
         new("quiet 与 quilt · 安静 vs 被子", [
             new("quilt", "被子、棉被｜l 联想 lie 躺下盖", "l"),
             new("quiet", "安静的｜e 联想 ease", "e")
+        ]),
+        new("spare 与 spear · 词尾 are 还是 ear", [
+            new("spare", "sp + are → 备用的、多余的；抽出（时间）、饶恕｜spare tire 备胎", "are"),
+            new("spear", "sp + ear → 矛、长枪；用矛刺｜ear 耳朵：矛尖竖起像尖耳朵", "ear")
+        ]),
+        new("bread 与 beard · r 在前还是在后", [
+            new("bread", "b + read（读）→ 边读书边啃面包 → 面包"),
+            new("beard", "b + ear（耳朵）+ d → 从耳根一直长到下巴 → 胡须")
+        ]),
+        new("heart / hearth / earth · 多一个 h 还是少一个 h", [
+            new("heart", "h + ear + t → 心、心脏；中心｜贴着耳朵听心跳"),
+            new("hearth", "heart + h → 壁炉、炉床｜家（home）的中心，末尾多个 h"),
+            new("earth", "ear + th → 地球、泥土｜开头没有 h")
+        ]),
+        new("calm / clam / claim · l 的位置和一个 i", [
+            new("calm", "c + al + m（l 不发音）→ 平静的；使镇静"),
+            new("clam", "cl + am → 蛤蜊；clam up 闭口不言｜像贝壳紧紧闭上"),
+            new("claim", "cl + aim（目标）→ 声称、要求、索赔｜为了目标开口要")
+        ]),
+        new("carve 与 crave · ar 还是 ra", [
+            new("carve", "car（车）+ ve → 在车身上雕花 → 雕刻、切（肉）"),
+            new("crave", "cr（cry 哭着）+ ave → 哭着要 → 渴望、恳求")
+        ]),
+        new("united 与 untied · 字母 i 的位置", [
+            new("united", "unite（联合）+ d → 联合的、统一的｜un-i-ted"),
+            new("untied", "un-（解开）+ tied（系上）→ 解开的、松开的")
+        ]),
+        new("silver 与 sliver · il 还是 li", [
+            new("silver", "si + lver → 银、银色的"),
+            new("sliver", "sl + iver → 薄片、碎片｜sl 联想 slice 切片")
+        ]),
+        new("steal / steel / stale · ea、ee 还是 a…e", [
+            new("steal", "st + eal → 偷窃｜ea 联想 eat：偷吃", "eal"),
+            new("steel", "st + eel → 钢、钢铁｜双 ee 像两根钢筋", "eel"),
+            new("stale", "st + ale → 不新鲜的、陈腐的｜ale 啤酒放久了走味", "ale")
+        ]),
+        new("peace 与 piece · ea 还是 ie", [
+            new("peace", "p + eace → 和平、平静｜ea 联想 ease 安宁", "ea"),
+            new("piece", "p + iece → 一块、一片｜a piece of pie 一块派", "ie")
+        ]),
+        new("aspire / inspire / expire / perspire · spire 呼吸，看前缀", [
+            new("aspire", "a(d)-（向）+ spire（呼吸）→ 屏息向往 → 渴望、立志"),
+            new("inspire", "in-（进）+ spire → 吸进灵气 → 激励、启发"),
+            new("expire", "ex-（出）+ (s)pire → 呼出最后一口气 → 到期、失效"),
+            new("perspire", "per-（穿过）+ spire → 透过皮肤呼气 → 出汗")
+        ]),
+        new("comprise 与 compromise · 多了一个 promise", [
+            new("comprise", "com- + prise（拿住）→ 包含、由……组成"),
+            new("compromise", "com-（共同）+ promise（承诺）→ 互相许诺各退一步 → 妥协；危及")
+        ]),
+        new("contact 与 contract · 多一个 r 意思全变", [
+            new("contact", "con- + tact（触碰）→ 接触、联系"),
+            new("contract", "con- + tract（拉）→ 拉到一起 → 合同；收缩；感染")
+        ]),
+        new("patient 与 patent · 中间有没有 i", [
+            new("patient", "pat + i + ent → 病人；有耐心的｜i 记作 I'm ill"),
+            new("patent", "pat + ent → 专利；专利的｜ent 联想 invent 发明")
+        ]),
+        new("virtue 与 virtual · 词尾 e 还是 al", [
+            new("virtue", "vir（男子气概）+ tue → 美德、优点"),
+            new("virtual", "virtu + -al（形容词）→ 虚拟的；实际上的")
+        ]),
+        new("deprive 与 derive · 多一个 p", [
+            new("deprive", "de-（去掉）+ prive（private 私有）→ 剥夺、使丧失"),
+            new("derive", "de-（从）+ rive（river 河流）→ 从源头流出 → 源于、获得")
+        ]),
+        new("deduct 与 deduce · 扣除 vs 推断", [
+            new("deduct", "de- + duct（引导）→ 扣除、减去｜ct 联想 cut 切掉", "ct"),
+            new("deduce", "de- + duce（引导）→ 推论、推断｜ce 联想 conclude 得出结论", "ce")
+        ]),
+        new("lesson 与 lessen · o 还是 e", [
+            new("lesson", "less + on → 课、教训", "o"),
+            new("lessen", "less（更少）+ -en（使）→ 减少、减轻", "e")
+        ]),
+        new("minor 与 miner · or 还是 er", [
+            new("minor", "min（小）+ or → 较小的、次要的；未成年人", "o"),
+            new("miner", "mine（矿）+ r → 矿工", "e")
+        ]),
+        new("throne 与 thrown · 王座 vs 被扔出", [
+            new("throne", "thr + one → 王座、王位｜one 只坐一个人", "ne"),
+            new("thrown", "throw + n → throw 的过去分词：被扔出", "wn")
+        ]),
+        new("stair 与 stare · air 还是 are", [
+            new("stair", "st + air → 楼梯（的一级）｜一级级走到空中", "ir"),
+            new("stare", "st + are → 盯着看、凝视", "re")
+        ]),
+        new("role 与 roll · 词尾 e 还是双 l", [
+            new("role", "rol + e → 角色、作用", "e"),
+            new("roll", "rol + l → 滚动、卷；名单｜双 l 像两个轮子", "l")
+        ]),
+        new("sole 与 soul · ole 还是 oul", [
+            new("sole", "s + ole → 唯一的；鞋底｜o 像孤零零的一个圆", "le"),
+            new("soul", "s + oul → 灵魂、心灵｜u 记作 you：你的灵魂", "ul")
+        ]),
+        new("tale 与 tail · ale 还是 ail", [
+            new("tale", "t + ale → 故事、传说｜fairy tale 童话", "le"),
+            new("tail", "t + ail → 尾巴；尾部｜i 像一根竖着的尾巴", "il")
+        ]),
+        new("rain / rein / reign · 雨、缰绳与统治", [
+            new("rain", "r + ain → 雨；下雨"),
+            new("rein", "r + ein → 缰绳；控制（rein in 勒住、约束）"),
+            new("reign", "re + ign（g 不发音）→ 统治、君主在位期｜g 记作 government")
+        ]),
+        new("pore / pour / poor · ore、our 还是 oor", [
+            new("pore", "p + ore → 毛孔；pore over 钻研、细读"),
+            new("pour", "p + our → 倒、灌；倾盆而下"),
+            new("poor", "p + oor → 贫穷的、可怜的｜双 oo 像两个空口袋")
+        ]),
+        new("vary 与 very · a 还是 e", [
+            new("vary", "var + y → 变化、不同｜a 联想 variety 多样", "a"),
+            new("very", "ver + y → 非常；正是", "e")
+        ]),
+        new("pedal 与 peddle · 脚踏板 vs 沿街叫卖", [
+            new("pedal", "ped（脚）+ -al → 踏板；骑车"),
+            new("peddle", "pedd + le → 沿街叫卖、兜售｜双 d 挨家挨户 door to door")
+        ]),
+        new("flour 与 flower · 面粉 vs 花", [
+            new("flour", "fl + our → 面粉｜原本就是 flower of wheat（麦子的精华）"),
+            new("flower", "flow + er → 花；开花")
+        ]),
+        new("brake 与 break · ake 还是 eak", [
+            new("brake", "br + ake → 刹车、制动｜a 联想 auto 汽车"),
+            new("break", "br + eak → 打破、折断；休息")
+        ]),
+        new("cereal 与 serial · 谷物 vs 连续", [
+            new("cereal", "Ceres（罗马谷物女神）→ 谷物、麦片"),
+            new("serial", "series（系列）+ -al → 连续的、连载的；连续剧")
+        ]),
+        new("coma 与 comma · 单 m 还是双 m", [
+            new("coma", "单 m → 昏迷｜少一个 m，像失去了意识", "m"),
+            new("comma", "双 mm → 逗号｜两个 m 像说话停顿两下", "mm")
+        ]),
+        new("corps 与 corpse · 多一个 e 就是尸体", [
+            new("corps", "corps（p、s 都不发音）→ 军团、兵团；一群人"),
+            new("corpse", "corps + e → 尸体｜e 记作 end 终结")
+        ]),
+        new("precedent 与 president · ced 还是 sid", [
+            new("precedent", "precede（在前）+ -ent → 先例、前例", "ced"),
+            new("president", "preside（主持）+ -ent → 总统、校长、会长", "sid")
+        ]),
+        new("rational 与 rationale · 形容词 vs 名词", [
+            new("rational", "ration（理）+ -al → 理性的、合理的"),
+            new("rationale", "rational + e → 基本原理、理由、依据")
+        ]),
+        new("canvas 与 canvass · 单 s 还是双 s", [
+            new("canvas", "单 s → 帆布、油画布", "s"),
+            new("canvass", "双 ss → 游说拉票、调查民意｜ss 像四处 search", "ss")
+        ]),
+        new("addition 与 edition · add 还是 ed", [
+            new("addition", "add（加）+ -ition → 加法；增加的东西｜in addition 另外"),
+            new("edition", "e-（出）+ dit（给）→ 出版发行 → 版本、版次")
+        ]),
+        new("biannual 与 biennial · 一年两次 vs 两年一次", [
+            new("biannual", "bi-（两）+ annual（每年的）→ 一年两次的"),
+            new("biennial", "bi-（两）+ enn（年）+ -ial → 两年一次的")
+        ]),
+        new("defuse 与 diffuse · de 还是 dif", [
+            new("defuse", "de-（去掉）+ fuse（导火线）→ 拆除引信；缓和、平息"),
+            new("diffuse", "dif-（分开）+ fuse（流）→ 扩散、传播；分散的")
+        ]),
+        new("flair 与 flare · air 还是 are", [
+            new("flair", "fl + air → 天赋、才华；品味｜air 气质", "ir"),
+            new("flare", "fl + are → 闪耀、燃烧；突然爆发", "re")
+        ]),
+        new("boast 与 boost · a 还是双 o", [
+            new("boast", "bo + ast → 自夸、吹嘘｜a 记作 air：吹气", "a"),
+            new("boost", "bo + ost → 提高、促进｜双 oo 一路往上推", "o")
+        ]),
+        new("sour 与 soar · 酸的 vs 高飞", [
+            new("sour", "s + our → 酸的；变坏", "u"),
+            new("soar", "s + oar（桨）→ 划着桨冲上云霄 → 翱翔、猛增", "a")
+        ]),
+        new("fair 与 fare · air 还是 are", [
+            new("fair", "f + air → 公平的；集市、博览会", "ir"),
+            new("fare", "f + are → 车费、票价｜welfare 福利里也有它", "re")
+        ]),
+        new("efficient / sufficient / deficient · fic 做，看前缀", [
+            new("efficient", "ef-（出）+ fic（做）+ -ient → 做出成果 → 效率高的", "ef"),
+            new("sufficient", "suf-（在下面）+ fic → 底下做足 → 足够的", "suf"),
+            new("deficient", "de-（缺少）+ fic → 做得不够 → 缺乏的、不足的", "de")
+        ]),
+        new("precise 与 concise · cise 切，看前缀", [
+            new("precise", "pre-（提前）+ cise（切）→ 提前切准 → 精确的", "pre"),
+            new("concise", "con-（完全）+ cise → 切掉多余 → 简明的、简洁的", "con")
+        ]),
+        new("decline / incline / recline · cline 倾斜，看方向", [
+            new("decline", "de-（向下）+ cline（倾斜）→ 下降、衰退；婉拒", "de"),
+            new("incline", "in-（向内）+ cline → 倾向于；倾斜", "in"),
+            new("recline", "re-（向后）+ cline → 斜靠、向后躺", "re")
+        ]),
+        new("include / exclude / conclude / preclude · clude 关闭，看前缀", [
+            new("include", "in-（里面）+ clude → 关在里面 → 包括", "in"),
+            new("exclude", "ex-（外面）+ clude → 关在外面 → 排除", "ex"),
+            new("conclude", "con-（完全）+ clude → 全部关上 → 结束；得出结论", "con"),
+            new("preclude", "pre-（提前）+ clude → 提前关上 → 排除、阻止", "pre")
+        ]),
+        new("inhabit / inhibit / exhibit · habit 住 vs hibit 拿", [
+            new("inhabit", "in-（在里面）+ habit（居住）→ 居住、栖息"),
+            new("inhibit", "in-（不）+ hibit（拿住）→ 抑制、阻止"),
+            new("exhibit", "ex-（出）+ hibit（拿）→ 拿出来给人看 → 展出、展现")
         ])
     ];
 
