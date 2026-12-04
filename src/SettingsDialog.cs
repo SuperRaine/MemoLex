@@ -130,8 +130,8 @@ internal static class SettingsDialog
         shortcutsPage.Children.Add(new Border
         {
             Child=shortcutRows,Padding=new Thickness(14,12,2,6),Margin=new Thickness(0,0,0,10),
-            CornerRadius=new CornerRadius(11),Background=new SolidColorBrush(Color.FromRgb(248,252,255)),
-            BorderBrush=new SolidColorBrush(Color.FromRgb(222,236,246)),BorderThickness=new Thickness(1)
+            CornerRadius=new CornerRadius(11),Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(248,252,255)),
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(222,236,246)),BorderThickness=new Thickness(1)
         });
         shortcutRows.SizeChanged+=(_,_)=>shortcutRows.Columns=shortcutRows.ActualWidth>=540?2:1;
         foreach(var definition in ShortcutDefinitions.All)
@@ -156,10 +156,10 @@ internal static class SettingsDialog
             var card=new Grid {Margin=new Thickness(12),ToolTip=description};card.ColumnDefinitions.Add(new());card.ColumnDefinitions.Add(new(){Width=GridLength.Auto});
             var details=new StackPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,0)};
             details.Children.Add(new TextBlock {Text=title,FontSize=14,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,3)});
-            details.Children.Add(new TextBox {Text=value,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,BorderThickness=new Thickness(0),Background=Brushes.Transparent,Padding=new Thickness(0),FontSize=13,Foreground=new SolidColorBrush(Color.FromRgb(8,151,203))});card.Children.Add(details);
+            details.Children.Add(new TextBox {Text=value,IsReadOnly=true,TextWrapping=TextWrapping.Wrap,BorderThickness=new Thickness(0),Background=Brushes.Transparent,Padding=new Thickness(0),FontSize=13,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(8,151,203))});card.Children.Add(details);
             var actions=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};Grid.SetColumn(actions,1);card.Children.Add(actions);
             var button=new Button {Content=buttonLabel,Tag=value};button.Click+=(_,_)=>action();actions.Children.Add(button);dialog.RegisterName(name,button);
-            feedback.Children.Add(new Border {Child=card,Background=new SolidColorBrush(Color.FromRgb(248,252,255)),BorderBrush=new SolidColorBrush(Color.FromRgb(225,237,247)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,10)});
+            feedback.Children.Add(new Border {Child=card,Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(248,252,255)),BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(225,237,247)),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,0,10)});
             return actions;
         }
         void CopyContact(string value,string message){try{Clipboard.SetText(value);SetStatus(message);}catch{SetStatus("复制失败，请选中上方文字手动复制。");}}
@@ -200,7 +200,7 @@ internal static class SettingsDialog
         var supportIntro=new StackPanel();Grid.SetRow(supportIntro,1);supportLayout.Children.Add(supportIntro);
         var projectNotice=InputDialog.Text(IndependenceNotice);
         supportIntro.Children.Add(new Border {Child=projectNotice,Padding=new Thickness(8),Margin=new Thickness(0,0,0,8),
-            Background=new SolidColorBrush(Color.FromRgb(239,248,255)),CornerRadius=new CornerRadius(8)});
+            Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(239,248,255)),CornerRadius=new CornerRadius(8)});
         dialog.RegisterName("ProjectDisclaimer",projectNotice);
         supportIntro.Children.Add(InputDialog.Text("如果觉得好用，欢迎为开发者发电，支持后续维护。"));
         var payments=new Grid {Margin=new Thickness(0,12,0,0)};
@@ -219,8 +219,8 @@ internal static class SettingsDialog
             Grid.SetRow(enlarge,1);cardBody.Children.Add(enlarge);
             enlarge.Click+=(_,_)=>BuildPaymentDialog(dialog,label,asset).ShowDialog();
             System.Windows.Automation.AutomationProperties.SetName(enlarge,label+"收款码");
-            var card=new Border {Child=cardBody,Padding=new Thickness(12),CornerRadius=new CornerRadius(12),Background=Brushes.White,
-                BorderBrush=new SolidColorBrush(Color.FromRgb(222,236,246)),BorderThickness=new Thickness(1),Margin=new Thickness(paymentColumn==0?0:7,0,paymentColumn==0?7:0,0)};
+            var card=new Border {Child=cardBody,Padding=new Thickness(12),CornerRadius=new CornerRadius(12),Background=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Colors.White),
+                BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(222,236,246)),BorderThickness=new Thickness(1),Margin=new Thickness(paymentColumn==0?0:7,0,paymentColumn==0?7:0,0)};
             Grid.SetColumn(card,paymentColumn++);payments.Children.Add(card);
             dialog.RegisterName(name+"PaymentImage",picture);dialog.RegisterName("Open"+name+"Code",enlarge);dialog.RegisterName(name+"PaymentCard",card);
         }

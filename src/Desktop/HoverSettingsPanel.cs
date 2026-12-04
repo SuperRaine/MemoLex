@@ -13,8 +13,8 @@ internal static class HoverSettingsPanel
         {
             Child=child,Padding=new Thickness(15,13,15,13),Margin=new Thickness(0,0,0,12),
             CornerRadius=new CornerRadius(11),
-            Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248,252,255)),
-            BorderBrush=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(222,236,246)),
+            Background=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Color.FromRgb(248,252,255)),
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Color.FromRgb(222,236,246)),
             BorderThickness=new Thickness(1)
         };
         var options=new Grid();options.ColumnDefinitions.Add(new());options.ColumnDefinitions.Add(new());panel.Children.Add(Card(options));
@@ -29,7 +29,7 @@ internal static class HoverSettingsPanel
         var nearest=Option("未找到释义时显示相近单词",preferences.HoverNearest,1,0,"HoverNearest");
         nearest.ToolTip="推荐拼写相近的单词，例如 enviroment → environment。仅供参考，不会自动收藏。";
         var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=new GridLength(105)});grid.ColumnDefinitions.Add(new());panel.Children.Add(Card(grid));
-        TextBlock InlineText(string text)=>new(){Text=text,VerticalAlignment=VerticalAlignment.Center,Foreground=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(100,126,147))};
+        TextBlock InlineText(string text)=>new(){Text=text,VerticalAlignment=VerticalAlignment.Center,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Color.FromRgb(100,126,147))};
         void Label(string label,int row){while(grid.RowDefinitions.Count<=row)grid.RowDefinitions.Add(new(){Height=GridLength.Auto});var text=InlineText(label);text.Margin=new Thickness(0,0,12,12);Grid.SetRow(text,row);grid.Children.Add(text);}
         Label("取词方式",0);var mode=new WrapPanel{Margin=new Thickness(0,0,0,12),ItemHeight=36};mode.Children.Add(InlineText("鼠标悬停  ＋  "));
         var ctrl=new CheckBox{Content="Ctrl",IsChecked=(preferences.HoverModifiers&1)!=0,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};

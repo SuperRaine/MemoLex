@@ -64,7 +64,15 @@ internal static class ThemeManager
             SetBrush(resources, "WarnBgBrush", dark ? "#332614" : "#FFF7E6");
             SetBrush(resources, "WarnBorderBrush", dark ? "#6E4F1D" : "#F4CF86");
             SetBrush(resources, "WarnFgBrush", dark ? "#F8C76A" : "#9A5207");
+            foreach (var key in AutoKeys(resources))
+            {
+                var light = (Color)ColorConverter.ConvertFromString("#" + key[5..]);
+                var brush = new SolidColorBrush(dark ? AdaptTo(light, true) : light);
+                brush.Freeze();
+                resources[key] = brush;
+            }
         }
+        RefreshLiveBrushes();
 
         if (Application.Current != null)
         {
@@ -108,16 +116,55 @@ internal static class ThemeManager
     /// dark tinted surfaces of the same hue, dark text becomes light text, and mid tones are lifted a little,
     /// so content drawn in code stays readable on the dark background.
     /// </summary>
-    internal static SolidColorBrush Themed(string lightHex)
+    internal static SolidColorBrush Themed(string lightHex) => Themed((Color)ColorConverter.ConvertFromString(lightHex));
+
+    /// <summary>
+    /// Like <see cref="Themed(string)"/>, and the brush keeps following the theme: switching between light and dark
+    /// later recolours it, so windows that stay open (settings, dialogs) change with the theme.
+    /// </summary>
+    internal static SolidColorBrush Themed(Color light)
     {
-        var brush = new SolidColorBrush(Adapt((Color)ColorConverter.ConvertFromString(lightHex)));
-        brush.Freeze();
+        var brush = new SolidColorBrush(Adapt(light));
+        LightColors.Add(brush, light);
+        LiveBrushes.Add(new WeakReference<SolidColorBrush>(brush));
+        if (LiveBrushes.Count % 512 == 0) LiveBrushes.RemoveAll(reference => !reference.TryGetTarget(out _));
         return brush;
     }
 
-    internal static Color Adapt(Color color)
+    private static readonly List<WeakReference<SolidColorBrush>> LiveBrushes = [];
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SolidColorBrush, object> LightColors = new();
+
+    private static void RefreshLiveBrushes()
     {
-        if (!IsDark) return color;
+        LiveBrushes.RemoveAll(reference => !reference.TryGetTarget(out _));
+        foreach (var reference in LiveBrushes)
+        {
+            if (!reference.TryGetTarget(out var brush) || !brush.CheckAccess() || brush.IsFrozen) continue;
+            if (LightColors.TryGetValue(brush, out var light)) brush.Color = Adapt((Color)light);
+        }
+    }
+
+    // Keys named Auto.RRGGBB hold fixed light-theme colours used by XAML templates (see Theme.xaml).
+    private static string[]? _autoKeys;
+    private static string[] AutoKeys(ResourceDictionary resources)
+    {
+        if (_autoKeys != null) return _autoKeys;
+        var keys = new HashSet<string>();
+        void Collect(ResourceDictionary dictionary)
+        {
+            foreach (var key in dictionary.Keys)
+                if (key is string name && name.StartsWith("Auto.", StringComparison.Ordinal) && name.Length == 11) keys.Add(name);
+            foreach (var merged in dictionary.MergedDictionaries) Collect(merged);
+        }
+        Collect(resources);
+        return _autoKeys = keys.ToArray();
+    }
+
+    internal static Color Adapt(Color color) => AdaptTo(color, IsDark);
+
+    private static Color AdaptTo(Color color, bool dark)
+    {
+        if (!dark) return color;
         double r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0;
         double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
         double lightness = (max + min) / 2, delta = max - min;

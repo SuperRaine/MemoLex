@@ -10,10 +10,10 @@ internal static class AccountSettingsPanel
     {
         var panel=new StackPanel();
         var topCard=new StackPanel();
-        var headline=new TextBlock {FontSize=15.5,FontWeight=FontWeights.SemiBold,Foreground=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(14,43,64)),TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,0,0,10)};topCard.Children.Add(headline);
+        var headline=new TextBlock {FontSize=15.5,FontWeight=FontWeights.SemiBold,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Color.FromRgb(14,43,64)),TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,0,0,10)};topCard.Children.Add(headline);
         var login=new Button {Content="登录或添加账号",Style=(Style)Application.Current.FindResource("AccentButton"),HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,14)};
         topCard.Children.Add(login);
-        topCard.Children.Add(new TextBlock {Text="选择账号即可切换",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(91,122,145)),Margin=new Thickness(0,0,0,6)});
+        topCard.Children.Add(new TextBlock {Text="选择账号即可切换",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Color.FromRgb(91,122,145)),Margin=new Thickness(0,0,0,6)});
         var accounts=new ComboBox {MinHeight=35,Margin=new Thickness(0,0,0,10)};topCard.Children.Add(accounts);
         var actions=new WrapPanel();topCard.Children.Add(actions);
         Button Add(string text){var b=new Button {Content=text,Padding=new Thickness(11,6,11,6),FontSize=12,Margin=new Thickness(0,0,8,10)};actions.Children.Add(b);return b;}
@@ -27,8 +27,8 @@ internal static class AccountSettingsPanel
         {
             Child=topCard,Padding=new Thickness(16,14,16,14),Margin=new Thickness(0,0,0,12),
             CornerRadius=new CornerRadius(11),
-            Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(248,252,255)),
-            BorderBrush=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(222,236,246)),
+            Background=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Color.FromRgb(248,252,255)),
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Color.FromRgb(222,236,246)),
             BorderThickness=new Thickness(1)
         });
         var importPanel=new StackPanel();

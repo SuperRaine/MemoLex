@@ -14,14 +14,14 @@ internal readonly record struct HoverBookmark(int Account, string Book, string T
 
 internal sealed class HoverLookupWindow : Window
 {
-    private readonly TextBlock _word = new() { FontSize = 21, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x0B, 0x22, 0x34)), TextWrapping = TextWrapping.Wrap, MaxHeight = 60, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _ipa = new() { FontSize = 12.5, Foreground = new SolidColorBrush(Color.FromRgb(0x6D, 0x89, 0x9E)), Margin = new Thickness(8, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _notice = new() { FontSize = 11.5, Foreground = new SolidColorBrush(Color.FromRgb(0x7A, 0x96, 0xAB)), Margin = new Thickness(0, 3, 0, 6), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
-    private readonly TextBlock _meaning = new() { FontSize = 13.5, LineHeight = 21, Foreground = new SolidColorBrush(Color.FromRgb(0x16, 0x34, 0x4A)), TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock _mnemonic = new() { FontSize = 12, LineHeight = 18.5, Foreground = new SolidColorBrush(Color.FromRgb(0x21, 0x54, 0x73)), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _word = new() { FontSize = 21, FontWeight = FontWeights.Bold, Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x0B, 0x22, 0x34)), TextWrapping = TextWrapping.Wrap, MaxHeight = 60, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _ipa = new() { FontSize = 12.5, Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x6D, 0x89, 0x9E)), Margin = new Thickness(8, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _notice = new() { FontSize = 11.5, Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x7A, 0x96, 0xAB)), Margin = new Thickness(0, 3, 0, 6), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _meaning = new() { FontSize = 13.5, LineHeight = 21, Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x16, 0x34, 0x4A)), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _mnemonic = new() { FontSize = 12, LineHeight = 18.5, Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x21, 0x54, 0x73)), TextWrapping = TextWrapping.Wrap };
     private readonly Border _mnemonicCard;
     private readonly Border _shell;
-    private readonly TextBlock _bookmarkHint = new() { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0x64, 0x81, 0x98)), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _bookmarkHint = new() { FontSize = 11, Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x64, 0x81, 0x98)), Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Visibility = Visibility.Collapsed };
     private readonly Button _bookmarkButton = new() { Content = "＋ 收藏", Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(11, 5, 11, 5), FontSize = 11.5, FontWeight = FontWeights.SemiBold };
     private readonly Button _speakButton = new() { Content = "\uE767", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, Width = 24, Height = 24, Padding = new Thickness(0), Margin = new Thickness(7, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "播放单词发音" };
     private readonly Func<string, HoverBookmark> _bookmarkStatus;
@@ -42,7 +42,7 @@ internal sealed class HoverLookupWindow : Window
         var content = new StackPanel { Margin = new Thickness(16, 13, 16, 13) };
 
         var titleBar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        var close = new Button { Content = "\uE8BB", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 10, Width = 24, Height = 24, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = new SolidColorBrush(Color.FromRgb(0x7A, 0x95, 0xAA)), VerticalAlignment = VerticalAlignment.Top };
+        var close = new Button { Content = "\uE8BB", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 10, Width = 24, Height = 24, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x7A, 0x95, 0xAA)), VerticalAlignment = VerticalAlignment.Top };
         DockPanel.SetDock(close, Dock.Right);
         close.Click += (_, _) => { Hide(); Dismissed?.Invoke(); };
         titleBar.Children.Add(close);
@@ -73,9 +73,9 @@ internal sealed class HoverLookupWindow : Window
         var noteBadge = new Border
         {
             Width = 19, Height = 19, CornerRadius = new CornerRadius(5),
-            Background = new SolidColorBrush(Color.FromRgb(0xD8, 0xF0, 0xFE)),
+            Background = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0xD8, 0xF0, 0xFE)),
             VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 7, 0),
-            Child = new TextBlock { Text = "记", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x0A, 0x7F, 0xB3)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            Child = new TextBlock { Text = "记", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x0A, 0x7F, 0xB3)), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
         mnemonicRow.Children.Add(noteBadge);
         Grid.SetColumn(_mnemonic, 1);
@@ -85,8 +85,8 @@ internal sealed class HoverLookupWindow : Window
         {
             Child = mnemonicRow, Margin = new Thickness(0, 9, 0, 0), Padding = new Thickness(10, 7, 10, 7),
             CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(Color.FromRgb(0xF1, 0xF9, 0xFF)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xD6, 0xEC, 0xFB)),
+            Background = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0xF1, 0xF9, 0xFF)),
+            BorderBrush = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0xD6, 0xEC, 0xFB)),
             BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed
         };
         definitions.Children.Add(_mnemonicCard);
@@ -95,7 +95,7 @@ internal sealed class HoverLookupWindow : Window
         var footerBar = new Border
         {
             Margin = new Thickness(0, 11, 0, 0), Padding = new Thickness(0, 9, 0, 0),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE6, 0xF1, 0xFA)), BorderThickness = new Thickness(0, 1, 0, 0)
+            BorderBrush = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0xE6, 0xF1, 0xFA)), BorderThickness = new Thickness(0, 1, 0, 0)
         };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         actions.Children.Add(_bookmarkButton);
@@ -124,8 +124,8 @@ internal sealed class HoverLookupWindow : Window
 
         _shell = new Border
         {
-            Child = content, CornerRadius = new CornerRadius(14), Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x9D, 0xD5, 0xF7)), BorderThickness = new Thickness(1),
+            Child = content, CornerRadius = new CornerRadius(14), Background = global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Colors.White),
+            BorderBrush = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x9D, 0xD5, 0xF7)), BorderThickness = new Thickness(1),
             Margin = new Thickness(10, 8, 10, 14),
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 6, Opacity = 0.16, Color = Color.FromRgb(0x0E, 0x48, 0x70) }
         };
@@ -188,15 +188,15 @@ internal sealed class HoverLookupWindow : Window
         _bookmarkButton.IsEnabled = status.Available && !status.Pending && !status.Saved;
         if (status.Saved)
         {
-            _bookmarkButton.Background = new SolidColorBrush(Color.FromRgb(0xE5, 0xFA, 0xF2));
-            _bookmarkButton.BorderBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0xDC, 0xB9));
-            _bookmarkButton.Foreground = new SolidColorBrush(Color.FromRgb(0x0E, 0x7C, 0x55));
+            _bookmarkButton.Background = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0xE5, 0xFA, 0xF2));
+            _bookmarkButton.BorderBrush = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x8A, 0xDC, 0xB9));
+            _bookmarkButton.Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x0E, 0x7C, 0x55));
         }
         else
         {
-            _bookmarkButton.Background = Brushes.White;
-            _bookmarkButton.BorderBrush = new SolidColorBrush(Color.FromRgb(0xCB, 0xE5, 0xF7));
-            _bookmarkButton.Foreground = new SolidColorBrush(Color.FromRgb(0x0A, 0x7F, 0xB3));
+            _bookmarkButton.Background = global::MemoLex.Desktop.ThemeManager.Themed(System.Windows.Media.Colors.White);
+            _bookmarkButton.BorderBrush = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0xCB, 0xE5, 0xF7));
+            _bookmarkButton.Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(0x0A, 0x7F, 0xB3));
         }
         _bookmarkButton.ToolTip = status.Available ? $"加入「{status.Title}」" : status.Title;
         ToolTipService.SetShowOnDisabled(_bookmarkButton, true);

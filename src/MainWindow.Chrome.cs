@@ -127,8 +127,8 @@ public partial class MainWindow
         if(status=="已连接")status=_accountRejected?"登录失效":_accountAuthenticated?"已连接":"连接中";
         var accountName=_tokens.ActiveAccount?.Name;
         CloudStatusText.Text = hasToken&&!string.IsNullOrWhiteSpace(accountName)?accountName:status=="未连接"?"未登录":status;
-        CloudStatusText.Foreground = Brush(status == "已连接" ? "#0A7FB3" : status is "登录已失效" or "登录失效" or "连接受限" ? "#B45309" : "#648198");
-        AccountStatusDot.Fill = Brush(status == "已连接" ? "#17B877" : status is "登录已失效" or "登录失效" or "连接受限" ? "#F59E0B" : "#94A3B8");
+        CloudStatusText.Foreground = Themed(status == "已连接" ? "#0A7FB3" : status is "登录已失效" or "登录失效" or "连接受限" ? "#B45309" : "#648198");
+        AccountStatusDot.Fill = Themed(status == "已连接" ? "#17B877" : status is "登录已失效" or "登录失效" or "连接受限" ? "#F59E0B" : "#94A3B8");
         AccountButton.ToolTip = $"墨墨账号：{accountName??"未选择账号"} · {status}\n点击登录或切换账号";
         System.Windows.Automation.AutomationProperties.SetName(AccountButton,$"墨墨账号：{accountName??"未登录"}，{status}");
     }

@@ -171,13 +171,13 @@ internal sealed class UpdateManager:IDisposable
         var versionRow=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         versionRow.Children.Add(new Border
         {
-            Background=new SolidColorBrush(Color.FromRgb(221,242,255)),
-            BorderBrush=new SolidColorBrush(Color.FromRgb(186,225,248)),
+            Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(221,242,255)),
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(186,225,248)),
             BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(11),
             Padding=new Thickness(10,3,10,3),Margin=new Thickness(0,0,8,0),
-            Child=new TextBlock{Text="v"+_current,FontSize=12.5,FontWeight=FontWeights.Bold,Foreground=new SolidColorBrush(Color.FromRgb(11,132,189))}
+            Child=new TextBlock{Text="v"+_current,FontSize=12.5,FontWeight=FontWeights.Bold,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(11,132,189))}
         });
-        versionRow.Children.Add(new TextBlock{Text="Windows x64",FontSize=12.5,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(Color.FromRgb(83,108,128)),VerticalAlignment=VerticalAlignment.Center});
+        versionRow.Children.Add(new TextBlock{Text="Windows x64",FontSize=12.5,FontWeight=FontWeights.SemiBold,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(83,108,128)),VerticalAlignment=VerticalAlignment.Center});
         heroTop.Children.Add(versionRow);
         heroContent.Children.Add(heroTop);
 
@@ -185,7 +185,7 @@ internal sealed class UpdateManager:IDisposable
         state.FontSize=13;state.Margin=new Thickness(0,0,0,10);
         heroContent.Children.Add(state);
 
-        var bar=new ProgressBar{Minimum=0,Maximum=100,Height=6,Margin=new Thickness(0,0,0,12),Foreground=new SolidColorBrush(Color.FromRgb(14,142,208)),Background=new SolidColorBrush(Color.FromRgb(222,238,249)),BorderThickness=new Thickness(0)};
+        var bar=new ProgressBar{Minimum=0,Maximum=100,Height=6,Margin=new Thickness(0,0,0,12),Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(14,142,208)),Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(222,238,249)),BorderThickness=new Thickness(0)};
         heroContent.Children.Add(bar);
 
         var buttons=new WrapPanel{Margin=new Thickness(0,2,0,4)};heroContent.Children.Add(buttons);
@@ -210,10 +210,10 @@ internal sealed class UpdateManager:IDisposable
         var downloadRow=new Border
         {
             Margin=new Thickness(0,6,0,0),Padding=new Thickness(0,10,0,0),
-            BorderBrush=new SolidColorBrush(Color.FromRgb(218,236,248)),BorderThickness=new Thickness(0,1,0,0)
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(218,236,248)),BorderThickness=new Thickness(0,1,0,0)
         };
         var downloadLinks=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
-        downloadLinks.Children.Add(new TextBlock{Text="手动下载通道",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(Color.FromRgb(90,115,136)),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,6)});
+        downloadLinks.Children.Add(new TextBlock{Text="手动下载通道",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(90,115,136)),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,6)});
         AddAction(downloadLinks,"夸克网盘下载","UpdateQuarkPage",()=>OpenDownloadPage(SettingsDialog.QuarkDownloadUrl),pillStyle);
         AddAction(downloadLinks,"GitHub 发布页","UpdateReleasePage",()=>OpenDownloadPage(_release?.Page.AbsoluteUri??GitHubUpdateClient.Repository+"/releases/latest"),pillStyle);
         downloadRow.Child=downloadLinks;
@@ -223,13 +223,13 @@ internal sealed class UpdateManager:IDisposable
         {
             Child=heroContent,Padding=new Thickness(16,14,16,12),Margin=new Thickness(0,0,0,12),
             CornerRadius=new CornerRadius(12),
-            Background=new LinearGradientBrush(Color.FromRgb(240,249,255),Color.FromRgb(251,254,255),new Point(0,0),new Point(1,1)),
-            BorderBrush=new SolidColorBrush(Color.FromRgb(198,227,247)),BorderThickness=new Thickness(1)
+            Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(244,250,255)),
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(198,227,247)),BorderThickness=new Thickness(1)
         });
 
         // Card 2: Automatic update policy & source
         var policyCard=new StackPanel();
-        policyCard.Children.Add(new TextBlock{Text="更新策略与下载源",FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(Color.FromRgb(20,46,68)),Margin=new Thickness(0,0,0,10)});
+        policyCard.Children.Add(new TextBlock{Text="更新策略与下载源",FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(20,46,68)),Margin=new Thickness(0,0,0,10)});
         var policyRow=new WrapPanel{Margin=new Thickness(0,0,0,10),ItemHeight=36};policyCard.Children.Add(policyRow);
         var enabled=new CheckBox{Content="自动检查更新",Style=(Style)Application.Current.FindResource("SwitchCheckBox"),IsChecked=_preferences.AutomaticUpdates,Margin=new Thickness(0,0,18,0),VerticalAlignment=VerticalAlignment.Center};policyRow.Children.Add(enabled);
         var choices=new[]{new Frequency("每次启动","startup"),new Frequency("每 6 小时","6h"),new Frequency("每天","daily"),new Frequency("每周","weekly")};
@@ -244,8 +244,8 @@ internal sealed class UpdateManager:IDisposable
         panel.Children.Add(new Border
         {
             Child=policyCard,Padding=new Thickness(16,14,16,14),Margin=new Thickness(0,0,0,12),
-            CornerRadius=new CornerRadius(12),Background=new SolidColorBrush(Color.FromRgb(248,252,255)),
-            BorderBrush=new SolidColorBrush(Color.FromRgb(222,236,246)),BorderThickness=new Thickness(1)
+            CornerRadius=new CornerRadius(12),Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(248,252,255)),
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(222,236,246)),BorderThickness=new Thickness(1)
         });
 
         var notes=new TextBox{IsReadOnly=true,TextWrapping=TextWrapping.Wrap,MaxHeight=140,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};

@@ -339,7 +339,7 @@ internal static class ContextSentenceEditor
                 Padding = new Thickness(12, 6, 12, 6),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = new SolidColorBrush(Color.FromRgb(202, 58, 74)),
+                Foreground = global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(202, 58, 74)),
                 VerticalAlignment = VerticalAlignment.Center
             };
             DockPanel.SetDock(deleteBtn, Dock.Left);

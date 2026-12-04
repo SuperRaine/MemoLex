@@ -58,12 +58,12 @@
                         </Border>
                     </Grid>
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Border x:Name="ExamCountdownBadge" Background="#FFF1F2" BorderBrush="#FECDD3" BorderThickness="1" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="False">
-                            <TextBlock x:Name="ExamCountdownText" Foreground="#BE123C" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis"/>
+                        <Border x:Name="ExamCountdownBadge" Background="{DynamicResource Auto.FFF1F2}" BorderBrush="{DynamicResource Auto.FECDD3}" BorderThickness="1" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="False">
+                            <TextBlock x:Name="ExamCountdownText" Foreground="{DynamicResource Auto.BE123C}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" MaxWidth="200" TextTrimming="CharacterEllipsis"/>
                         </Border>
                         <Button x:Name="AccountButton" Click="AccountButton_Click" Style="{StaticResource PillButton}" Padding="11,6" Height="34" MaxWidth="152" ToolTip="登录或切换墨墨账号" AutomationProperties.Name="墨墨账号" Margin="0,0,5,0">
                             <StackPanel Orientation="Horizontal">
-                                <Ellipse x:Name="AccountStatusDot" Width="7" Height="7" Fill="#94A3B8" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <Ellipse x:Name="AccountStatusDot" Width="7" Height="7" Fill="{DynamicResource Auto.94A3B8}" VerticalAlignment="Center" Margin="0,0,7,0"/>
                                 <TextBlock x:Name="CloudStatusText" Text="未登录" FontSize="11.5" FontWeight="Medium" VerticalAlignment="Center" MaxWidth="104" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Button>
@@ -156,7 +156,7 @@
                                 <Button x:Name="MistakeBookButton" Grid.Column="2" Click="MistakeBookButton_Click" ToolTip="错题本（拼写错题 / 例句错题分类巩固）" AutomationProperties.Name="错题本">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <TextBlock Text="错题本" VerticalAlignment="Center"/>
-                                        <Ellipse x:Name="MistakeBookDot" Width="6" Height="6" Fill="#EF4444" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                        <Ellipse x:Name="MistakeBookDot" Width="6" Height="6" Fill="{DynamicResource Auto.EF4444}" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                                     </StackPanel>
                                 </Button>
                                 <Button x:Name="DashboardButton" Grid.Column="4" Content="学习统计" Click="DashboardButton_Click" ToolTip="学习统计看板" AutomationProperties.Name="学习统计看板"/>
@@ -205,11 +205,11 @@
                                 <GridSplitter.Template>
                                     <ControlTemplate TargetType="GridSplitter">
                                         <Border Background="Transparent">
-                                            <Border x:Name="Grip" Background="#C9DDEC" Width="32" Height="3.5" HorizontalAlignment="Center" CornerRadius="2"/>
+                                            <Border x:Name="Grip" Background="{DynamicResource Auto.C9DDEC}" Width="32" Height="3.5" HorizontalAlignment="Center" CornerRadius="2"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A7FB3"/></Trigger>
-                                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Grip" Property="Background" Value="#0A7FB3"/></Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource Auto.0A7FB3}"/></Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Grip" Property="Background" Value="{DynamicResource Auto.0A7FB3}"/></Trigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </GridSplitter.Template>
@@ -218,12 +218,12 @@
                                 <Grid.RowDefinitions><RowDefinition x:Name="HistoryHeaderRow" Height="24"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <Grid Margin="2,1,0,1">
                                     <TextBlock Text="最近查词" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center"/>
-                                    <Button x:Name="HistoryButton" Content="全部记录" Click="HistoryButton_Click" HorizontalAlignment="Right" FontSize="10.5" FontWeight="Medium" Foreground="#0A7FB3" Padding="6,2" Background="Transparent" BorderThickness="0" ToolTip="查看查词历史（Ctrl+H）"/>
+                                    <Button x:Name="HistoryButton" Content="全部记录" Click="HistoryButton_Click" HorizontalAlignment="Right" FontSize="10.5" FontWeight="Medium" Foreground="{DynamicResource Auto.0A7FB3}" Padding="6,2" Background="Transparent" BorderThickness="0" ToolTip="查看查词历史（Ctrl+H）"/>
                                 </Grid>
                                 <local:SidebarWordList x:Name="HistoryList" Grid.Row="1" SelectionChanged="HistoryList_SelectionChanged">
-                                    <ListBox.ItemTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Word}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" LineHeight="22" Padding="0,0,0,2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding DisplayTime}"/><TextBlock Grid.Column="1" Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="#A9C0D3" VerticalAlignment="Center" Margin="8,0,0,0"/></Grid></DataTemplate></ListBox.ItemTemplate>
+                                    <ListBox.ItemTemplate><DataTemplate><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Word}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" LineHeight="22" Padding="0,0,0,2" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding DisplayTime}"/><TextBlock Grid.Column="1" Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="9" Foreground="{DynamicResource Auto.A9C0D3}" VerticalAlignment="Center" Margin="8,0,0,0"/></Grid></DataTemplate></ListBox.ItemTemplate>
                                 </local:SidebarWordList>
-                                <TextBlock x:Name="HistoryEmptyText" Grid.Row="1" Text="查过的单词会出现在这里" FontSize="11.5" Foreground="#92A8BA" Margin="10,10" IsHitTestVisible="False"/>
+                                <TextBlock x:Name="HistoryEmptyText" Grid.Row="1" Text="查过的单词会出现在这里" FontSize="11.5" Foreground="{DynamicResource Auto.92A8BA}" Margin="10,10" IsHitTestVisible="False"/>
                             </Grid>
                         </Grid>
                         <Border x:Name="CloudNotepadCard" Grid.Row="2" Background="{DynamicResource CardSoftBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="13,12,13,12" Margin="0,12,0,0">

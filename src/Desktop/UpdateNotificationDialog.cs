@@ -12,14 +12,14 @@ internal static class UpdateNotificationDialog
         var dialog=InputDialog.Shell(owner,"软件更新",out var panel);
         dialog.Width=540;dialog.MaxHeight=Math.Max(380,SystemParameters.WorkArea.Height-60);
         var heading=InputDialog.Text("发现新版本 "+release.Version);
-        heading.FontSize=22;heading.LineHeight=30;heading.FontWeight=FontWeights.Bold;heading.Foreground=new SolidColorBrush(Color.FromRgb(11,34,52));heading.Margin=new Thickness(0,0,0,6);
+        heading.FontSize=22;heading.LineHeight=30;heading.FontWeight=FontWeights.Bold;heading.Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(11,34,52));heading.Margin=new Thickness(0,0,0,6);
         panel.Children.Add(heading);
         var versionRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,12)};
         versionRow.Children.Add(new Border
         {
-            Background=new SolidColorBrush(Color.FromRgb(233,246,255)),BorderBrush=new SolidColorBrush(Color.FromRgb(198,228,247)),
+            Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(233,246,255)),BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(198,228,247)),
             BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(9,2,9,2),
-            Child=new TextBlock{Text=$"v{updates.CurrentVersion}  →  v{release.Version}",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(Color.FromRgb(11,132,189))}
+            Child=new TextBlock{Text=$"v{updates.CurrentVersion}  →  v{release.Version}",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(11,132,189))}
         });
         panel.Children.Add(versionRow);
         if(!string.IsNullOrWhiteSpace(release.Notes))
@@ -28,8 +28,8 @@ internal static class UpdateNotificationDialog
             panel.Children.Add(new Border
             {
                 Child=notesScroll,Padding=new Thickness(13,10,13,10),Margin=new Thickness(0,0,0,8),
-                CornerRadius=new CornerRadius(10),Background=new SolidColorBrush(Color.FromRgb(246,251,255)),
-                BorderBrush=new SolidColorBrush(Color.FromRgb(220,236,247)),BorderThickness=new Thickness(1)
+                CornerRadius=new CornerRadius(10),Background=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(246,251,255)),
+                BorderBrush=global::MemoLex.Desktop.ThemeManager.Themed(Color.FromRgb(220,236,247)),BorderThickness=new Thickness(1)
             });
         }
         var state=InputDialog.Text(updates.Status, status: true);state.Margin=new Thickness(0,8,0,14);panel.Children.Add(state);

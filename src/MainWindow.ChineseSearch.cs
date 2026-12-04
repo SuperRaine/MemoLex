@@ -104,11 +104,11 @@ public partial class MainWindow
             body.Children.Add(meaning);
             var kindBadge=new Border
             {
-                Background=Brush(item.IsExactMatch?"#E4F5FF":"#F1F7FB"),
-                BorderBrush=Brush(item.IsExactMatch?"#C0E4FA":"#E0ECF5"),
+                Background=Themed(item.IsExactMatch?"#E4F5FF":"#F1F7FB"),
+                BorderBrush=Themed(item.IsExactMatch?"#C0E4FA":"#E0ECF5"),
                 BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),
                 Padding=new Thickness(8,2,8,2),VerticalAlignment=VerticalAlignment.Center,
-                Child=new TextBlock{Text=item.Kind,FontSize=10.5,FontWeight=FontWeights.SemiBold,Foreground=Brush(item.IsExactMatch?"#0A7FB3":"#7492A8")}
+                Child=new TextBlock{Text=item.Kind,FontSize=10.5,FontWeight=FontWeights.SemiBold,Foreground=Themed(item.IsExactMatch?"#0A7FB3":"#7492A8")}
             };
             Grid.SetColumn(kindBadge,2);body.Children.Add(kindBadge);
             var row=new Button
