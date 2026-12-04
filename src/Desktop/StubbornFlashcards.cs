@@ -629,13 +629,13 @@ internal static class StubbornFlashcards
                     CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(8, 2.5, 8, 2.5),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Background = ThemeManager.Hex(spellingCorrect ? "#E6FAF1" : "#FFF1F3"),
+                    Background = ThemeManager.Themed(spellingCorrect ? "#E6FAF1" : "#FFF1F3"),
                     Child = new TextBlock
                     {
                         Text = spellingFeedback,
                         FontSize = 11.5,
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = ThemeManager.Hex(spellingCorrect ? "#0E7C55" : "#C4253F")
+                        Foreground = ThemeManager.Themed(spellingCorrect ? "#0E7C55" : "#C4253F")
                     }
                 };
                 wordRow.Children.Add(fbBadge);

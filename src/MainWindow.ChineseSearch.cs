@@ -95,12 +95,12 @@ public partial class MainWindow
         foreach(var item in page.Items)
         {
             var body=new Grid();body.ColumnDefinitions.Add(new ColumnDefinition {Width=new GridLength(154)});body.ColumnDefinitions.Add(new ColumnDefinition());body.ColumnDefinitions.Add(new ColumnDefinition {Width=GridLength.Auto});
-            var heading=new TextBlock {Text=item.Word,FontSize=15.5,FontFamily=new System.Windows.Media.FontFamily("Segoe UI, Microsoft YaHei UI"),Foreground=Brush("#0A7FB3"),FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,12,0),TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center,ToolTip=item.Word};
+            var heading=new TextBlock {Text=item.Word,FontSize=15.5,FontFamily=new System.Windows.Media.FontFamily("Segoe UI, Microsoft YaHei UI"),Foreground=Themed("#0A7FB3"),FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,12,0),TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center,ToolTip=item.Word};
             body.Children.Add(heading);
             var matchedMeaning = item.DisplayMatchedMeaning;
-            var meaning=new TextBlock {FontSize=13.5,LineHeight=22,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Brush("#33536B"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,0),ToolTip=item.DisplayMeaning};Grid.SetColumn(meaning,1);
+            var meaning=new TextBlock {FontSize=13.5,LineHeight=22,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Themed("#33536B"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,0),ToolTip=item.DisplayMeaning};Grid.SetColumn(meaning,1);
             foreach(var part in TextHighlights.Split(matchedMeaning,new[]{ChineseReverseSearch.Normalize(_chineseQuery)}))
-                meaning.Inlines.Add(new Run(part.Text){Background=part.Highlighted?Brush("#D2EFFE"):System.Windows.Media.Brushes.Transparent,Foreground=part.Highlighted?Brush("#085680"):Brush("#33536B"),FontWeight=part.Highlighted?FontWeights.SemiBold:FontWeights.Normal});
+                meaning.Inlines.Add(new Run(part.Text){Background=part.Highlighted?Themed("#D2EFFE"):System.Windows.Media.Brushes.Transparent,Foreground=part.Highlighted?Themed("#085680"):Themed("#33536B"),FontWeight=part.Highlighted?FontWeights.SemiBold:FontWeights.Normal});
             body.Children.Add(meaning);
             var kindBadge=new Border
             {
@@ -114,8 +114,8 @@ public partial class MainWindow
             var row=new Button
             {
                 Content=body, HorizontalContentAlignment=HorizontalAlignment.Stretch,
-                Background=System.Windows.Media.Brushes.White,
-                BorderBrush=Brush("#DCEBF7"), Padding=new Thickness(15,10,14,10),
+                Background=Themed("#FFFFFF"),
+                BorderBrush=Themed("#DCEBF7"), Padding=new Thickness(15,10,14,10),
                 Margin=new Thickness(0,0,0,6), ContextMenu=HaiciWordMenu(item.Word)
             };
             AutomationProperties.SetName(row,$"{item.Word}，{matchedMeaning}");

@@ -42,24 +42,24 @@ internal static class ThemeManager
         var resources = Application.Current?.Resources;
         if (resources != null)
         {
-            SetBrush(resources, "CanvasBrush", dark ? "#141D26" : "#F2F7FC");
-            SetBrush(resources, "SurfaceBrush", dark ? "#1C2733" : "#FFFFFF");
-            SetBrush(resources, "ChromeBrush", dark ? "#19232E" : "#FFFFFF");
-            SetBrush(resources, "SidebarBrush", dark ? "#16202B" : "#F9FCFF");
-            SetBrush(resources, "ControlBgBrush", dark ? "#22303E" : "#FFFFFF");
-            SetBrush(resources, "CardSoftBrush", dark ? "#1D2C3A" : "#F4FAFF");
-            SetBrush(resources, "CardAltBrush", dark ? "#1A2633" : "#F9FCFF");
-            SetBrush(resources, "AccentWashBrush", dark ? "#16384E" : "#EAF7FF");
-            SetBrush(resources, "AccentDeepBrush", dark ? "#5EC8FA" : "#0A7FB3");
+            SetBrush(resources, "CanvasBrush", dark ? "#161F28" : "#F2F7FC");
+            SetBrush(resources, "SurfaceBrush", dark ? "#202C37" : "#FFFFFF");
+            SetBrush(resources, "ChromeBrush", dark ? "#1D2934" : "#FFFFFF");
+            SetBrush(resources, "SidebarBrush", dark ? "#192632" : "#F9FCFF");
+            SetBrush(resources, "ControlBgBrush", dark ? "#263542" : "#FFFFFF");
+            SetBrush(resources, "CardSoftBrush", dark ? "#1F2D3A" : "#F4FAFF");
+            SetBrush(resources, "CardAltBrush", dark ? "#1C2834" : "#F9FCFF");
+            SetBrush(resources, "AccentWashBrush", dark ? "#17394D" : "#EAF7FF");
+            SetBrush(resources, "AccentDeepBrush", dark ? "#73D1FE" : "#0A7FB3");
             SetBrush(resources, "InkBrush", dark ? "#E6F1F8" : "#132C40");
             SetBrush(resources, "InkStrongBrush", dark ? "#F4FAFF" : "#0B2234");
-            SetBrush(resources, "MutedBrush", dark ? "#9AB3C7" : "#607C93");
-            SetBrush(resources, "SubtleBrush", dark ? "#7A95AA" : "#8CA5B9");
-            SetBrush(resources, "BorderBrush", dark ? "#2C4052" : "#D9E8F4");
-            SetBrush(resources, "RuleBrush", dark ? "#253646" : "#EAF1F7");
-            SetBrush(resources, "PillBgBrush", dark ? "#1A374A" : "#EDF7FF");
-            SetBrush(resources, "PillBorderBrush", dark ? "#2A536F" : "#CEE7F9");
-            SetBrush(resources, "HoverBgBrush", dark ? "#23394D" : "#EDF7FF");
+            SetBrush(resources, "MutedBrush", dark ? "#ACC3D3" : "#607C93");
+            SetBrush(resources, "SubtleBrush", dark ? "#8FA8BB" : "#8CA5B9");
+            SetBrush(resources, "BorderBrush", dark ? "#344759" : "#D9E8F4");
+            SetBrush(resources, "RuleBrush", dark ? "#2B3C4C" : "#EAF1F7");
+            SetBrush(resources, "PillBgBrush", dark ? "#17394D" : "#EDF7FF");
+            SetBrush(resources, "PillBorderBrush", dark ? "#2E5A78" : "#CEE7F9");
+            SetBrush(resources, "HoverBgBrush", dark ? "#243B4F" : "#EDF7FF");
             SetBrush(resources, "SelectedBgBrush", dark ? "#1D445E" : "#E1F3FF");
             SetBrush(resources, "WarnBgBrush", dark ? "#332614" : "#FFF7E6");
             SetBrush(resources, "WarnBorderBrush", dark ? "#6E4F1D" : "#F4CF86");
@@ -86,6 +86,79 @@ internal static class ThemeManager
             _ = DwmSetWindowAttribute(handle, 20, ref useDark, sizeof(int));
         }
         catch { }
+    }
+
+    /// <summary>
+    /// Follows Windows when the theme setting is 「跟随系统」 and the system switches between light and dark.
+    /// </summary>
+    internal static void FollowSystem()
+    {
+        SystemEvents.UserPreferenceChanged += (_, e) =>
+        {
+            if (e.Category != UserPreferenceCategory.General || CurrentMode != "system") return;
+            Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                if (CurrentMode == "system" && IsSystemDark() != IsDark) Apply(CurrentMode);
+            });
+        };
+    }
+
+    /// <summary>
+    /// A brush for a colour picked for the light theme. In dark mode light surfaces, tints and hairlines become
+    /// dark tinted surfaces of the same hue, dark text becomes light text, and mid tones are lifted a little,
+    /// so content drawn in code stays readable on the dark background.
+    /// </summary>
+    internal static SolidColorBrush Themed(string lightHex)
+    {
+        var brush = new SolidColorBrush(Adapt((Color)ColorConverter.ConvertFromString(lightHex)));
+        brush.Freeze();
+        return brush;
+    }
+
+    internal static Color Adapt(Color color)
+    {
+        if (!IsDark) return color;
+        double r = color.R / 255.0, g = color.G / 255.0, b = color.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+        double lightness = (max + min) / 2, delta = max - min;
+        double saturation = delta == 0 ? 0 : delta / (1 - Math.Abs(2 * lightness - 1));
+        double hue = 0;
+        if (delta != 0)
+        {
+            hue = max == r ? (g - b) / delta % 6 : max == g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+            hue *= 60;
+            if (hue < 0) hue += 360;
+        }
+
+        if (lightness >= 0.72)
+        {
+            if (saturation < 0.05) { hue = 208; saturation = 0.27; }
+            lightness = 0.17 + (1 - lightness) * 1.05;
+            saturation = Math.Min(saturation, 0.5);
+        }
+        else if (lightness < 0.5)
+            lightness = 0.97 - lightness * 0.6;
+        else
+            lightness = Math.Max(lightness, 0.66);
+        return FromHsl(hue, saturation, lightness, color.A);
+    }
+
+    private static Color FromHsl(double hue, double saturation, double lightness, byte alpha)
+    {
+        double chroma = (1 - Math.Abs(2 * lightness - 1)) * saturation;
+        double x = chroma * (1 - Math.Abs(hue / 60 % 2 - 1));
+        double m = lightness - chroma / 2;
+        var (r, g, b) = hue switch
+        {
+            < 60 => (chroma, x, 0.0),
+            < 120 => (x, chroma, 0.0),
+            < 180 => (0.0, chroma, x),
+            < 240 => (0.0, x, chroma),
+            < 300 => (x, 0.0, chroma),
+            _ => (chroma, 0.0, x)
+        };
+        static byte Channel(double value) => (byte)Math.Round(Math.Clamp(value, 0, 1) * 255);
+        return Color.FromArgb(alpha, Channel(r + m), Channel(g + m), Channel(b + m));
     }
 
     internal static Brush Res(string key, string lightHex, string darkHex)

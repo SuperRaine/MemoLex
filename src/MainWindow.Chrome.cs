@@ -116,8 +116,8 @@ public partial class MainWindow
     }
     private void UpdatePinAppearance()
     {
-        PinButton.Background = Topmost ? Brush("#E2F5FF") : Brushes.Transparent;
-        PinButton.Foreground = Topmost ? Brush("#087FAF") : Brush("#6F8498");
+        PinButton.Background = Topmost ? Themed("#E2F5FF") : Brushes.Transparent;
+        PinButton.Foreground = Topmost ? Themed("#087FAF") : Themed("#6F8498");
         PinButton.ToolTip = Topmost ? "取消置顶" : "窗口置顶";
     }
     private void SetAccountStatus(string status)

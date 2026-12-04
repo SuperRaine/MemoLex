@@ -38,7 +38,7 @@ public partial class MainWindow
                 panel.Children.Add(new TextBlock
                 {
                     Text = items == null ? "未能加载相关词，请重试。" : "暂无相关词。",
-                    FontSize = 12, Foreground = Brush("#91A7BA")
+                    FontSize = 12, Foreground = Themed("#91A7BA")
                 });
                 return;
             }
@@ -55,7 +55,7 @@ public partial class MainWindow
 
                 var headword = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 165,
                     FontSize = 13, LineHeight = 21, Margin = new Thickness(0, 0, 16, 0) };
-                var link = new Hyperlink(new Run(item.Word)) { Foreground = Brush("#087FAF"), TextDecorations = null,
+                var link = new Hyperlink(new Run(item.Word)) { Foreground = Themed("#087FAF"), TextDecorations = null,
                     FontWeight = FontWeights.SemiBold, ToolTip = "查询 " + item.Word, ContextMenu = HaiciWordMenu(item.Word) };
                 link.Click += async (_, _) => await NavigateLinkedWordAsync(item.Word, word);
                 headword.Inlines.Add(link);
@@ -70,11 +70,11 @@ public partial class MainWindow
                     if (partOfSpeech.Length > 0)
                     {
                         sense.Children.Add(new TextBlock { Text = partOfSpeech, FontSize = 12, LineHeight = 21,
-                            Foreground = Brush("#627B90"), Margin = new Thickness(0, 0, 9, 0),
+                            Foreground = Themed("#627B90"), Margin = new Thickness(0, 0, 9, 0),
                             MaxWidth = 73, TextWrapping = TextWrapping.Wrap });
                     }
                     var definition = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap,
-                        FontSize = 13, LineHeight = 21, Foreground = Brush("#355771") };
+                        FontSize = 13, LineHeight = 21, Foreground = Themed("#355771") };
                     Grid.SetColumn(definition, 1);
                     sense.Children.Add(definition);
                     meaning.Children.Add(sense);
@@ -104,7 +104,7 @@ public partial class MainWindow
                 }
 
                 panel.Children.Add(new Border { Child = row, Padding = new Thickness(0, 7, 0, 7),
-                    BorderBrush = Brush("#E4EEF6"), BorderThickness = new Thickness(0, 0, 0, index == items.Count - 1 ? 0 : 1) });
+                    BorderBrush = Themed("#E4EEF6"), BorderThickness = new Thickness(0, 0, 0, index == items.Count - 1 ? 0 : 1) });
             }
         }
     }

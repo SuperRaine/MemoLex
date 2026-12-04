@@ -34,7 +34,7 @@ public partial class MainWindow
 
         var headerCard = new Border
         {
-            Background = Brush("#F4FAFF"), BorderBrush = Brush("#DAEAF7"), BorderThickness = new Thickness(1),
+            Background = Themed("#F4FAFF"), BorderBrush = Themed("#DAEAF7"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(11), Padding = new Thickness(14, 10, 14, 11), Margin = new Thickness(0, 0, 0, 10)
         };
         var headerStack = new StackPanel();
@@ -43,10 +43,10 @@ public partial class MainWindow
         var refresh = new Button { Content = "刷新", Padding = new Thickness(11, 5, 11, 5), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         DockPanel.SetDock(refresh, Dock.Right); header.Children.Add(refresh);
         var overview = InputDialog.Text("正在读取今日学习…", status: true);
-        overview.FontSize = 13; overview.FontWeight = FontWeights.SemiBold; overview.Foreground = Brush("#163952");
+        overview.FontSize = 13; overview.FontWeight = FontWeights.SemiBold; overview.Foreground = Themed("#163952");
         overview.LineHeight = 19; overview.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(overview); headerStack.Children.Add(header);
-        var studyTrack = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Brush("#DFEEF9"), Margin = new Thickness(0, 8, 0, 0), ClipToBounds = true };
+        var studyTrack = new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Themed("#DFEEF9"), Margin = new Thickness(0, 8, 0, 0), ClipToBounds = true };
         var studyFill = new Border
         {
             Height = 6, Width = 0, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(3),
@@ -58,7 +58,7 @@ public partial class MainWindow
         var page = new Grid();
         var card = new Border
         {
-            Background = Brush("#F7FBFE"), BorderBrush = Brush("#DFEAF3"), BorderThickness = new Thickness(1),
+            Background = Themed("#F7FBFE"), BorderBrush = Themed("#DFEAF3"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(9), Child = page
         };
         Grid.SetRow(card, 2); body.Children.Add(card);
@@ -424,15 +424,15 @@ public partial class MainWindow
         var border = new Border
         {
             Child = buttons, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 9),
-            Padding = new Thickness(3), CornerRadius = new CornerRadius(9), Background = Brush("#EBF3F9")
+            Padding = new Thickness(3), CornerRadius = new CornerRadius(9), Background = Themed("#EBF3F9")
         };
         void Render(int current)
         {
             for (var index = 0; index < buttons.Children.Count; index++)
             {
                 var button = (Button)buttons.Children[index];
-                button.Background = index == current ? Brushes.White : Brushes.Transparent;
-                button.Foreground = index == current ? Brush("#0A7FB3") : Brush("#58768E");
+                button.Background = index == current ? Themed("#FFFFFF") : Brushes.Transparent;
+                button.Foreground = index == current ? Themed("#0A7FB3") : Themed("#58768E");
                 button.FontWeight = index == current ? FontWeights.SemiBold : FontWeights.Normal;
                 button.Effect = index == current ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 6, ShadowDepth = 1, Opacity = 0.09, Color = Color.FromRgb(0x0E, 0x4B, 0x73) } : null;
             }
@@ -451,7 +451,7 @@ public partial class MainWindow
 
     private static ListView StudyList(bool includeKind)
     {
-        var list = new ListView { BorderThickness = new Thickness(0), Background = Brushes.White };
+        var list = new ListView { BorderThickness = new Thickness(0), Background = Themed("#FFFFFF") };
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         VirtualizingPanel.SetIsVirtualizing(list, true);
         VirtualizingPanel.SetVirtualizationMode(list, VirtualizationMode.Recycling);

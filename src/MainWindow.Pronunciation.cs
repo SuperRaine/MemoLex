@@ -31,7 +31,7 @@ public partial class MainWindow
         var spinner = new System.Windows.Shapes.Path
         {
             Data = Geometry.Parse("M 11,6 A 5,5 0 1 1 6,1"),
-            Width = 12, Height = 12, Stroke = Brush("#087FAF"), StrokeThickness = 1.5,
+            Width = 12, Height = 12, Stroke = Themed("#087FAF"), StrokeThickness = 1.5,
             RenderTransform = rotation, RenderTransformOrigin = new Point(0.5, 0.5),
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0)
         };

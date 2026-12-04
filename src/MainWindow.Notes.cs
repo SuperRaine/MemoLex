@@ -25,8 +25,8 @@ public partial class MainWindow
     {
         if(word!=_word)return;
         var normalized=notes.Select(note=>note with {NoteType=MnemonicTypes.Normalize(note.NoteType)}).ToArray();
-        // Nothing to redraw when the cloud returns exactly what is already shown.
-        var signature=word+"\u0001"+cloud+"\u0001"+string.Join("\u0002",normalized.Select(note=>note.Origin+"\u0003"+note.NoteType+"\u0003"+note.Text));
+        // Nothing to redraw when the cloud returns exactly what is already shown in the same theme.
+        var signature=word+"\u0001"+cloud+"\u0001"+Desktop.ThemeManager.IsDark+"|"+string.Join("\u0002",normalized.Select(note=>note.Origin+"\u0003"+note.NoteType+"\u0003"+note.Text));
         if(signature==_renderedNotesSignature&&NotesPanel.Children.Count>0)return;
         _renderedNotesSignature=signature;
         _displayedNotes=normalized;NotesPanel.Children.Clear();EditNotesButton.IsEnabled=ValidWord(word);
@@ -45,19 +45,19 @@ public partial class MainWindow
             {
                 Text=hasBreakdowns?$"{(note.NoteType=="合成"?"合成拆解":"词根拆解")} · {origin}":origin,
                 FontSize=11,FontWeight=FontWeights.SemiBold,
-                Foreground=Brush("#5B7A91"),VerticalAlignment=VerticalAlignment.Center
+                Foreground=Themed("#5B7A91"),VerticalAlignment=VerticalAlignment.Center
             });
 
             var rightHead=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
             var typeTag=new Border
             {
-                Background=Brush("#DDF2FF"),CornerRadius=new CornerRadius(9),
+                Background=Themed("#DDF2FF"),CornerRadius=new CornerRadius(9),
                 Padding=new Thickness(7,1.5,7,1.5),Margin=new Thickness(0,0,5,0),
                 VerticalAlignment=VerticalAlignment.Center,
-                Child=new TextBlock{Text=note.NoteType,FontSize=10.5,FontWeight=FontWeights.SemiBold,Foreground=Brush("#0B84BD")}
+                Child=new TextBlock{Text=note.NoteType,FontSize=10.5,FontWeight=FontWeights.SemiBold,Foreground=Themed("#0B84BD")}
             };
             rightHead.Children.Add(typeTag);
-            var edit=new Button{Content="编辑",FontSize=11,Padding=new Thickness(6,2,6,2),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brush("#5B7A91")};
+            var edit=new Button{Content="编辑",FontSize=11,Padding=new Thickness(6,2,6,2),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Themed("#5B7A91")};
             edit.Click+=(_,_)=>OpenMnemonicEditor(note);
             rightHead.Children.Add(edit);
             Grid.SetColumn(rightHead,1);header.Children.Add(rightHead);
@@ -458,7 +458,7 @@ public partial class MainWindow
         for(var index=0;index<breakdown.Parts.Count;index++)
         {
             if(index>0)
-                builder.Children.Add(new TextBlock{Text="＋",FontSize=14,FontWeight=FontWeights.Bold,Foreground=Brush("#6CA9CC"),VerticalAlignment=VerticalAlignment.Center});
+                builder.Children.Add(new TextBlock{Text="＋",FontSize=14,FontWeight=FontWeights.Bold,Foreground=Themed("#6CA9CC"),VerticalAlignment=VerticalAlignment.Center});
             var part=breakdown.Parts[index];
             if(part.Meaning.Length==0)
             {
@@ -489,7 +489,7 @@ public partial class MainWindow
             var chip=new Button
             {
                 Content=body,Style=chipStyle,
-                BorderBrush=Brush("#38B8F6"),BorderThickness=new Thickness(1.3),
+                BorderBrush=Themed("#38B8F6"),BorderThickness=new Thickness(1.3),
                 Effect=LitShadow(0.11),ToolTip=part.FocusExplanation??part.Meaning,VerticalAlignment=VerticalAlignment.Center
             };
             chip.SetResourceReference(Control.BackgroundProperty,"PillBgBrush");
@@ -499,7 +499,7 @@ public partial class MainWindow
             chip.Click+=(_,_)=>ToggleChoice(choice,chip);
         }
 
-        builder.Children.Add(new TextBlock{Text="→",FontSize=14,FontWeight=FontWeights.Bold,Foreground=Brush("#6CA9CC"),VerticalAlignment=VerticalAlignment.Center});
+        builder.Children.Add(new TextBlock{Text="→",FontSize=14,FontWeight=FontWeights.Bold,Foreground=Themed("#6CA9CC"),VerticalAlignment=VerticalAlignment.Center});
         var resultStack=new StackPanel{Orientation=Orientation.Vertical};
         if(breakdown.Word is {Length:>0} word)
         {

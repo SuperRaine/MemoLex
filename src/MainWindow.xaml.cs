@@ -63,6 +63,9 @@ public partial class MainWindow : Window
         _mnemonics=mnemonics??new MnemonicStore();
         ThemeManager.Apply(_preferences.ThemeMode);
         InitializeComponent();
+        ThemeManager.FollowSystem();
+        ThemeManager.ThemeChanged += _ => OnThemeChanged(); _lastDrawnDark = ThemeManager.IsDark;
+        ApplyCodeThemeColors();
         UpdateThemeToggleIcon();
         SyncRecallModeToggle();
         RestoreStubbornWords();
@@ -470,13 +473,13 @@ public partial class MainWindow : Window
         heading.Children.Add(headingActions);
         var sourceBadge = new Border
         {
-            Background = Brush("#E6F5FF"), BorderBrush = Brush("#CBE7FA"), BorderThickness = new Thickness(1),
+            Background = Themed("#E6F5FF"), BorderBrush = Themed("#CBE7FA"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 2.5, 9, 2.5),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(sentence.Source) ? "真题例句" : sentence.Source,
-                FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush("#0A7FB3"), TextWrapping = TextWrapping.Wrap
+                FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Themed("#0A7FB3"), TextWrapping = TextWrapping.Wrap
             }
         };
         heading.Children.Add(sourceBadge);
@@ -485,15 +488,15 @@ public partial class MainWindow : Window
         {
             card.Children.Add(new Border
             {
-                Background = Brush("#FFF6E5"), BorderBrush = Brush("#F3D08A"), BorderThickness = new Thickness(1),
+                Background = Themed("#FFF6E5"), BorderBrush = Themed("#F3D08A"), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 0, 0, 8),
-                Child = new TextBlock { Text = $"原题选项 {sentence.OptionLabel}", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush("#B45309") }
+                Child = new TextBlock { Text = $"原题选项 {sentence.OptionLabel}", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Themed("#B45309") }
             });
             if (sentence.ContextEnglish.Length > 0)
             {
                 card.Children.Add(BuildSentenceText(sentence.ContextEnglish, matches, sourceWord, 14));
-                card.Children.Add(new TextBlock { Text = "选项", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush("#7D97AC"), Margin = new Thickness(0, 10, 0, 4) });
+                card.Children.Add(new TextBlock { Text = "选项", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Themed("#7D97AC"), Margin = new Thickness(0, 10, 0, 4) });
             }
         }
         card.Children.Add(BuildSentenceText(sentence.English, matches, sourceWord, 14.5));
@@ -651,12 +654,12 @@ public partial class MainWindow : Window
             "gold" => ("#FFF6E2", "#F4D489", "#B45309"),
             _ => ("#E8F6FF", "#C8E6FA", "#0A78AC")
         };
-        var label = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Brush(fg) };
+        var label = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Themed(fg) };
         if (paperType == null)
         {
             TagsPanel.Children.Add(new Border
             {
-                Background = Brush(bg), BorderBrush = Brush(border), BorderThickness = new Thickness(1),
+                Background = Themed(bg), BorderBrush = Themed(border), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 5, 4),
                 Child = label
             });
@@ -666,7 +669,7 @@ public partial class MainWindow : Window
             var button = new Button
             {
                 Content = label, Style = (Style)FindResource("PillButton"),
-                Background = Brush(bg), BorderBrush = Brush(border),
+                Background = Themed(bg), BorderBrush = Themed(border),
                 Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 5, 4),
                 ToolTip = $"查看{text}真题例句"
             };
@@ -689,9 +692,9 @@ public partial class MainWindow : Window
             var formWord = pair[1].Trim();
             if (formWord.Length == 0) continue;
             var pill = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            pill.Children.Add(new TextBlock { Text = labels[pair[0]], FontSize = 11, Foreground = Brush("#6E8DA4"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+            pill.Children.Add(new TextBlock { Text = labels[pair[0]], FontSize = 11, Foreground = Themed("#6E8DA4"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
             var formText = new TextBlock { FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI"), FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            var link = new Hyperlink(new Run(formWord)) { Foreground = Brush("#0A7FB3"), TextDecorations = null, ToolTip = "查询 " + formWord, Cursor = Cursors.Hand };
+            var link = new Hyperlink(new Run(formWord)) { Foreground = Themed("#0A7FB3"), TextDecorations = null, ToolTip = "查询 " + formWord, Cursor = Cursors.Hand };
             link.ContextMenu = HaiciWordMenu(formWord);
             link.MouseEnter += (_, _) => link.TextDecorations = TextDecorations.Underline;
             link.MouseLeave += (_, _) => link.TextDecorations = null;
@@ -700,7 +703,7 @@ public partial class MainWindow : Window
             pill.Children.Add(formText);
             ExchangePanel.Children.Add(new Border
             {
-                Background = Brushes.White, BorderBrush = Brush("#D9EBF7"), BorderThickness = new Thickness(1),
+                Background = Themed("#FFFFFF"), BorderBrush = Themed("#D9EBF7"), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 4, 9, 4), Margin = new Thickness(0, 0, 7, 5),
                 Child = pill
             });
@@ -709,6 +712,8 @@ public partial class MainWindow : Window
         ExchangeCard.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
     private static Brush Brush(string color) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+    /// <summary>A colour chosen for the light theme, adapted for dark mode (see ThemeManager.Adapt).</summary>
+    private static Brush Themed(string lightColor) => ThemeManager.Themed(lightColor);
     private void UpdateHistory()
     {
         _changingLists = true;
@@ -919,7 +924,40 @@ public partial class MainWindow : Window
         _preferences.Save();
         ThemeManager.Apply(_preferences.ThemeMode);
         UpdateThemeToggleIcon();
-        if (ValidWord(_word)) { RenderNotes(_word, _displayedNotes); RenderSavedContexts(_word); }
+    }
+
+    // Content built in code takes its colours when it is drawn, so a theme switch redraws what is on screen.
+    private bool _redrawQueued;
+    private bool _lastDrawnDark = ThemeManager.IsDark;
+    private void OnThemeChanged()
+    {
+        UpdateThemeToggleIcon();
+        ApplyCodeThemeColors();
+        UpdatePinAppearance();
+        if (_lastDrawnDark == ThemeManager.IsDark || _redrawQueued) return;
+        _redrawQueued = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(async () =>
+        {
+            _redrawQueued = false;
+            if (_lastDrawnDark == ThemeManager.IsDark) return;
+            _lastDrawnDark = ThemeManager.IsDark;
+            await RedrawCurrentViewAsync();
+        }));
+    }
+    private async Task RedrawCurrentViewAsync()
+    {
+        if (!_ready) return;
+        if (_viewTarget == ViewTarget.ChineseSearch && !string.IsNullOrWhiteSpace(_chineseQuery))
+            await SearchChineseAsync(_chineseQuery, recordHistory: false, addNavigationEntry: false, restore: CaptureChinese());
+        else if (_viewTarget is ViewTarget.Word or ViewTarget.Examples && ValidWord(_word))
+            await LoadWordAsync(_word, recordHistory: false, addNavigationEntry: false, restore: CaptureView(), keepPendingContext: true, updateSearchBox: false);
+    }
+    private void ApplyCodeThemeColors()
+    {
+        ExamCountdownBadge.Background = Themed("#FFF1F2");
+        ExamCountdownBadge.BorderBrush = Themed("#FECDD3");
+        ExamCountdownText.Foreground = Themed("#BE123C");
+        HistoryButton.SetResourceReference(Control.ForegroundProperty, "AccentDeepBrush");
     }
     private void OpenQuickLookupBar()
     {
