@@ -21,6 +21,19 @@ public static class ClipboardLookup
     }
 }
 
+// A large copy (a long web page selection, for example) can update the clipboard several times while the
+// source application is still writing it. Read only once the sequence number has held still for one poll.
+public sealed class ClipboardSettle(uint initialSequence)
+{
+    private uint? _seen;
+    public bool Ready(uint current)
+    {
+        if(current==initialSequence){_seen=null;return false;}
+        if(_seen!=current){_seen=current;return false;}
+        return true;
+    }
+}
+
 public sealed record DoubleCopySignal(uint InitialSequence,IntPtr Foreground);
 public sealed class DoubleCopyDetector
 {

@@ -35,11 +35,15 @@ public partial class MainWindow
         UiMotion.Reveal(TranslationView);
         UpdateHeader();
     }
-    private void TranslationModeButton_Click(object sender,RoutedEventArgs e)
+    private void TranslationModeButton_Click(object sender,RoutedEventArgs e)=>OpenTranslationView(focusInput:true);
+    private void OpenTranslationView(bool focusInput)
     {
-        if(_viewTarget==ViewTarget.Translation){TranslationInput.Focus();return;}
-        RememberCurrentView();_navigating=true;EnterTranslationView();_navigating=false;
-        _navigation.Navigate(CaptureView());UpdateNavigationButtons();TranslationInput.Focus();
+        if(_viewTarget!=ViewTarget.Translation)
+        {
+            RememberCurrentView();_navigating=true;EnterTranslationView();_navigating=false;
+            _navigation.Navigate(CaptureView());UpdateNavigationButtons();
+        }
+        if(focusInput)TranslationInput.Focus();
     }
     private void RestoreTranslationView(ViewState state)
     {

@@ -12,7 +12,6 @@ namespace MemoLex.Desktop;
 
 internal sealed class QuickLookupBar : Window
 {
-    private const int WhMouseLl = 14;
     private const int WmLButtonDown = 0x0201;
     private const int WmRButtonDown = 0x0204;
     private const int WmMButtonDown = 0x0207;
@@ -39,8 +38,7 @@ internal sealed class QuickLookupBar : Window
     private readonly Button _speakBtn;
     private readonly Button _bookmarkBtn;
     private readonly Button _openBtn;
-    private readonly LowLevelMouseProc _mouseProc;
-    private IntPtr _mouseHook;
+    private LowLevelHook? _mouseHook;
     private string _currentWord = "";
     private bool _suppressDeactivate;
 
@@ -299,8 +297,6 @@ internal sealed class QuickLookupBar : Window
         _shell.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         Content = _shell;
 
-        _mouseProc = MouseHookCallback;
-
         _input.TextChanged += (_, _) =>
         {
             _placeholder.Visibility = string.IsNullOrEmpty(_input.Text) ? Visibility.Visible : Visibility.Collapsed;
@@ -376,38 +372,29 @@ internal sealed class QuickLookupBar : Window
         if (IsVisible) Hide();
     }
 
+    // The click-outside check runs on its own hook thread (see LowLevelHook): it only reads the click and hands it to the UI.
     private void InstallMouseHook()
     {
-        if (_mouseHook != IntPtr.Zero) return;
-        _mouseHook = SetWindowsHookEx(WhMouseLl, _mouseProc, IntPtr.Zero, 0);
+        if (_mouseHook != null) return;
+        try { _mouseHook = new LowLevelHook(LowLevelHook.Mouse, MouseHookCallback, "MemoLex quick lookup click hook"); }
+        catch (System.ComponentModel.Win32Exception) { } // closing on deactivation still works without it
     }
 
     private void UninstallMouseHook()
     {
-        if (_mouseHook == IntPtr.Zero) return;
-        UnhookWindowsHookEx(_mouseHook);
-        _mouseHook = IntPtr.Zero;
+        _mouseHook?.Dispose();
+        _mouseHook = null;
     }
 
-    private IntPtr MouseHookCallback(int nCode, IntPtr wParam, IntPtr lParam)
+    private void MouseHookCallback(IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0 && IsVisible && !_suppressDeactivate)
+        var msg = wParam.ToInt32();
+        if (msg is not (WmLButtonDown or WmRButtonDown or WmMButtonDown or WmXButtonDown)) return;
+        var pt = Marshal.PtrToStructure<MsllHookStruct>(lParam).Pt;
+        Dispatcher.BeginInvoke(new Action(() =>
         {
-            var msg = wParam.ToInt32();
-            if (msg is WmLButtonDown or WmRButtonDown or WmMButtonDown or WmXButtonDown)
-            {
-                var info = Marshal.PtrToStructure<MsllHookStruct>(lParam);
-                var pt = info.Pt;
-                if (!IsPointInsideCard(pt.X, pt.Y))
-                {
-                    Dispatcher.BeginInvoke(new Action(() =>
-                    {
-                        if (!_suppressDeactivate && IsVisible) HideBar();
-                    }));
-                }
-            }
-        }
-        return CallNextHookEx(_mouseHook, nCode, wParam, lParam);
+            if (!_suppressDeactivate && IsVisible && !IsPointInsideCard(pt.X, pt.Y)) HideBar();
+        }));
     }
 
     private bool IsPointInsideCard(int screenX, int screenY)
@@ -523,12 +510,8 @@ internal sealed class QuickLookupBar : Window
         _suggestionsPanel.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
     [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct MsllHookStruct { public NativePoint Pt; public uint MouseData, Flags, Time; public IntPtr ExtraInfo; }
-    [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
-    [DllImport("user32.dll", SetLastError = true)] private static extern bool UnhookWindowsHookEx(IntPtr hhk);
-    [DllImport("user32.dll")] private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect lpRect);
 }

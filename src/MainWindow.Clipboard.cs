@@ -13,6 +13,7 @@ public partial class MainWindow
         _doubleCopy?.Dispose();_doubleCopy=null;
         _clipboardCts?.Cancel();
         if(!_desktopIntegration||!_preferences.DoubleCopyEnabled)return;
+        // The hook calls back on its own thread; the work happens on the UI thread, queued behind whatever it is doing.
         try{_doubleCopy=new DoubleCopyMonitor(signal=>Dispatcher.BeginInvoke(new Action(()=>DoubleCopyAsync(signal))));}
         catch{StatusText.Text="连按两次 Ctrl+C 暂时不可用，请使用剪贴板查词快捷键。";}
     }
@@ -24,23 +25,31 @@ public partial class MainWindow
         _clipboardCts?.Cancel();_clipboardCts?.Dispose();_clipboardCts=new();var cancellation=_clipboardCts.Token;
         try
         {
-            // Let the source application handle both normal copy events first.
-            for(var attempt=0;attempt<25;attempt++)
+            // Let the source application handle both normal copy events first, and finish writing a large selection.
+            var settle=new ClipboardSettle(signal.InitialSequence);
+            for(var attempt=0;attempt<40;attempt++)
             {
                 await Task.Delay(40,cancellation);
                 if(DoubleCopyMonitor.GetForegroundWindow()!=signal.Foreground)return;
-                if(DoubleCopyMonitor.GetClipboardSequenceNumber()==signal.InitialSequence)continue;
+                if(!settle.Ready(DoubleCopyMonitor.GetClipboardSequenceNumber()))continue;
+                string text;
                 try
                 {
                     if(!Clipboard.ContainsText())continue;
-                    var text=Clipboard.GetText();
-                    if(ClipboardLookup.Classify(text,word=>_dictionary.Lookup(word)!=null).Kind==ClipboardLookupKind.Ignore)return;
-                    RestoreWindow();await ProcessClipboardTextAsync(text);return;
+                    text=Clipboard.GetText();
                 }
-                catch(ExternalException){ }
+                catch(ExternalException){continue;}
+                if(ClipboardLookup.Classify(text,word=>_dictionary.Lookup(word)!=null).Kind==ClipboardLookupKind.Ignore)return;
+                RestoreWindow();
+                await ProcessClipboardTextAsync(text);
+                return;
             }
         }
         catch(OperationCanceledException){ }
+        catch(Exception)
+        {
+            StatusText.Text="这段复制的文字没能处理，请重试或使用剪贴板查词快捷键。";
+        }
     }
     internal async Task ProcessClipboardTextAsync(string text)
     {
@@ -59,7 +68,9 @@ public partial class MainWindow
     }
     private async Task TranslateClipboardAsync(string text,string direction,string sourceLabel="段落翻译")
     {
-        CancelTranslation();_lastTranslationSourceLabel=sourceLabel;TranslationModeButton_Click(this,new RoutedEventArgs());
+        // Text that arrives from the clipboard or a screenshot does not need typing: keep the keyboard focus out of the
+        // input box, so the input method does not attach to a box holding thousands of characters.
+        CancelTranslation();_lastTranslationSourceLabel=sourceLabel;OpenTranslationView(focusInput:false);
         TranslationInput.Text=text;TranslationDirectionCombo.SelectedIndex=direction=="zh-CN|en"?1:0;
         await TranslateParagraphAsync();
     }
