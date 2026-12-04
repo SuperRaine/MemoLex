@@ -711,6 +711,7 @@ internal static class MistakeBookDialog
                 };
                 cardBorder.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
                 cardBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                UiMotion.HoverOutline(cardBorder);
                 return cardBorder;
             }
         }

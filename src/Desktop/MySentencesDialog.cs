@@ -480,6 +480,7 @@ internal static class MySentencesDialog
                 };
                 cardBorder.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
                 cardBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+                UiMotion.HoverOutline(cardBorder);
 
                 return cardBorder;
             }

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
@@ -29,6 +30,77 @@ internal static class UiMotion
             double offset = (double)translation.GetAnimationBaseValue(TranslateTransform.YProperty);
             translation.BeginAnimation(TranslateTransform.YProperty, Animation(offset + distance, offset, RevealDuration));
         }
+    }
+
+    /// <summary>
+    /// Lets the first cards of a freshly filled list rise into place one after another.
+    /// Each card stays hidden until its turn, so nothing flashes before it starts.
+    /// </summary>
+    public static void Stagger(Panel panel, int maxItems = 10, int stepMs = 34, double distance = 10)
+    {
+        if (!Enabled)
+            return;
+        int index = 0;
+        foreach (UIElement child in panel.Children)
+        {
+            if (index >= maxItems)
+                break;
+            if (child is not FrameworkElement element || element.Visibility != Visibility.Visible)
+                continue;
+
+            var delay = TimeSpan.FromMilliseconds(index * stepMs);
+            var total = delay + RevealDuration;
+            double opacity = (double)element.GetAnimationBaseValue(UIElement.OpacityProperty);
+            element.BeginAnimation(UIElement.OpacityProperty, DelayedAnimation(0, opacity, delay, total));
+            var translation = EnsureTranslateTransform(element);
+            if (translation != null)
+            {
+                double offset = (double)translation.GetAnimationBaseValue(TranslateTransform.YProperty);
+                translation.BeginAnimation(TranslateTransform.YProperty, DelayedAnimation(offset + distance, offset, delay, total));
+            }
+            index++;
+        }
+    }
+
+    /// <summary>
+    /// Fades a card's outline to the accent colour while the pointer is over it, and back afterwards.
+    /// <paramref name="restKey"/> is the brush resource the card normally uses for its outline.
+    /// </summary>
+    public static void HoverOutline(Border card, string restKey = "BorderBrush")
+    {
+        card.MouseEnter += (_, _) => FadeOutline(card, restKey, toAccent: true);
+        card.MouseLeave += (_, _) => FadeOutline(card, restKey, toAccent: false);
+    }
+
+    private static void FadeOutline(Border card, string restKey, bool toAccent)
+    {
+        if (card.TryFindResource(restKey) is not SolidColorBrush rest ||
+            card.TryFindResource("AccentBrush") is not SolidColorBrush accent)
+            return;
+        var hover = Color.FromArgb(0xC8, accent.Color.R, accent.Color.G, accent.Color.B);
+        if (!Enabled)
+        {
+            if (toAccent) card.BorderBrush = new SolidColorBrush(hover);
+            else card.SetResourceReference(Border.BorderBrushProperty, restKey);
+            return;
+        }
+
+        var from = card.BorderBrush is SolidColorBrush current ? current.Color : rest.Color;
+        var brush = new SolidColorBrush(from);
+        card.BorderBrush = brush;
+        var fade = new ColorAnimation(from, toAccent ? hover : rest.Color, TimeSpan.FromMilliseconds(toAccent ? 140 : 240))
+        {
+            EasingFunction = CubicEaseOut
+        };
+        if (!toAccent)
+        {
+            fade.Completed += (_, _) =>
+            {
+                if (!card.IsMouseOver && ReferenceEquals(card.BorderBrush, brush))
+                    card.SetResourceReference(Border.BorderBrushProperty, restKey);
+            };
+        }
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, fade);
     }
 
     public static void SlideFade(FrameworkElement element, double xOffset, double yOffset = 0, int durationMs = 220)
@@ -236,6 +308,16 @@ internal static class UiMotion
         replacement.Children.Add(element.RenderTransform);
         element.RenderTransform = replacement;
         return scale;
+    }
+
+    private static DoubleAnimationUsingKeyFrames DelayedAnimation(double from, double to, TimeSpan delay, TimeSpan total)
+    {
+        var animation = new DoubleAnimationUsingKeyFrames { Duration = total, FillBehavior = FillBehavior.Stop };
+        animation.KeyFrames.Add(new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        animation.KeyFrames.Add(new EasingDoubleKeyFrame(to, KeyTime.FromTimeSpan(total), EaseOut) );
+        if (delay > TimeSpan.Zero)
+            animation.KeyFrames.Insert(1, new DiscreteDoubleKeyFrame(from, KeyTime.FromTimeSpan(delay)));
+        return animation;
     }
 
     private static DoubleAnimation Animation(double from, double to, TimeSpan duration) =>

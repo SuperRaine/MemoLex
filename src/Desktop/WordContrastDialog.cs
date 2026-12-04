@@ -229,6 +229,7 @@ internal static class WordContrastDialog
                         w => { dialog.Close(); lookupWord(w); }, speakWord);
                 listPanel.Children.Add(card);
             }
+            UiMotion.Stagger(listPanel);
         }
 
         RenderChips();
@@ -354,6 +355,7 @@ internal static class WordContrastDialog
         };
         outer.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
         outer.SetResourceReference(Border.BorderBrushProperty, isFocused ? "AccentBrush" : "BorderBrush");
+        if (!isFocused) UiMotion.HoverOutline(outer);
         return outer;
     }
 
@@ -368,17 +370,18 @@ internal static class WordContrastDialog
     {
         var topDock = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         var rightStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (pairControl != null) rightStack.Children.Add(pairControl);
 
+        // Same order and size as the macOS sheet: part-of-speech tag, then 加入我的形近词, then 朗读.
         if (!string.IsNullOrWhiteSpace(item.PosSummary))
         {
             var posDiff = item.PosSummary.Contains("不同");
-            rightStack.Children.Add(MakeStatusPill(
+            rightStack.Children.Add(MakeHeaderTag(
                 item.PosSummary,
                 posDiff ? (isDark ? "#2D2110" : "#FFFBEB") : (isDark ? "#132936" : "#F0F9FF"),
                 posDiff ? (isDark ? "#784C12" : "#FCD34D") : (isDark ? "#234C63" : "#BAE6FD"),
                 posDiff ? (isDark ? "#FBBF24" : "#B45309") : (isDark ? "#7DD3FC" : "#0369A1")));
         }
+        if (pairControl != null) rightStack.Children.Add(pairControl);
 
         var speakBtn = new Button
         {
@@ -586,6 +589,7 @@ internal static class WordContrastDialog
         };
         outer.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
         outer.SetResourceReference(Border.BorderBrushProperty, isFocused ? "AccentBrush" : "BorderBrush");
+        if (!isFocused) UiMotion.HoverOutline(outer);
         return outer;
     }
 
@@ -720,14 +724,34 @@ internal static class WordContrastDialog
         return border;
     }
 
+    // A read-only tag that sits in the card header next to the pill buttons, so it uses their exact height and shape.
+    private static Border MakeHeaderTag(string text, string bgHex, string bdHex, string fgHex) =>
+        new()
+        {
+            Background = ThemeManager.Hex(bgHex),
+            BorderBrush = ThemeManager.Hex(bdHex),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(9, 3, 9, 3),
+            Margin = new Thickness(0, 0, 4, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = text,
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = ThemeManager.Hex(fgHex)
+            }
+        };
+
     private static Border MakeStatusPill(string text, string bgHex, string bdHex, string fgHex) =>
         new()
         {
             Background = ThemeManager.Hex(bgHex),
             BorderBrush = ThemeManager.Hex(bdHex),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(7, 2, 7, 2),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(0, 0, 5, 3),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock

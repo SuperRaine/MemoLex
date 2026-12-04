@@ -321,8 +321,10 @@ struct MistakeBookSheet: View {
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.8))
                 } else {
                     LazyVStack(alignment: .leading, spacing: 8) {
-                        ForEach(Array(filteredItems.enumerated()), id: \.offset) { _, item in
+                        ForEach(Array(filteredItems.enumerated()), id: \.offset) { index, item in
                             mistakeCard(item)
+                                .hoverOutline()
+                                .staggeredAppear(index)
                         }
                     }
                     .padding(.trailing, 4)

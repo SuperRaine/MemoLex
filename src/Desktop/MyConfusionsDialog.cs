@@ -127,6 +127,7 @@ internal static class MyConfusionsDialog
             var card = new Border { Child = row, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(14, 10, 12, 10), Margin = new Thickness(0, 0, 0, 8) };
             card.SetResourceReference(Border.BackgroundProperty, "CardSoftBrush");
             card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+            UiMotion.HoverOutline(card);
             return card;
         }
 

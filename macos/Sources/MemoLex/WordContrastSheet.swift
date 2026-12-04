@@ -43,14 +43,19 @@ struct WordContrastSheet: View {
                             .padding(.top, 42)
                     } else {
                         LazyVStack(alignment: .leading, spacing: 10) {
-                            ForEach(Array(visibleItems.enumerated()), id: \.offset) { _, item in
-                                if isSimilar {
-                                    similarCard(item)
-                                } else {
-                                    synonymCard(item)
+                            ForEach(Array(visibleItems.enumerated()), id: \.offset) { index, item in
+                                Group {
+                                    if isSimilar {
+                                        similarCard(item)
+                                    } else {
+                                        synonymCard(item)
+                                    }
                                 }
+                                .hoverOutline()
+                                .staggeredAppear(index)
                             }
                         }
+                        .id(selectedWord ?? "")
                         .padding(.trailing, 4)
                     }
                 }
@@ -150,7 +155,7 @@ struct WordContrastSheet: View {
             }
             Spacer()
             if !posSummary.isEmpty {
-                statusPill(
+                headerTag(
                     posSummary,
                     bg: posDiff ? Color(red: 0.96, green: 0.62, blue: 0.04).opacity(0.14) : Palette.wash,
                     border: posDiff ? Color(red: 0.96, green: 0.62, blue: 0.04).opacity(0.42) : Palette.accent.opacity(0.32),
@@ -419,11 +424,24 @@ struct WordContrastSheet: View {
             .overlay(Capsule().strokeBorder(accent ? Palette.accent.opacity(0.32) : Palette.border, lineWidth: 0.8))
     }
 
+    /// A read-only tag in the card header: same font, height and capsule as the compact pill buttons beside it.
+    private func headerTag(_ text: String, bg: Color, border: Color, fg: Color) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(fg)
+            .lineLimit(1)
+            .padding(.horizontal, 11)
+            .frame(minHeight: 27)
+            .background(bg, in: Capsule())
+            .overlay(Capsule().strokeBorder(border, lineWidth: 0.85))
+            .fixedSize()
+    }
+
     private func statusPill(_ text: String, bg: Color, border: Color, fg: Color) -> some View {
         Text(text)
-            .font(.system(size: 10.5, weight: .semibold))
+            .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(fg)
-            .padding(.horizontal, 7).padding(.vertical, 2)
+            .padding(.horizontal, 8).padding(.vertical, 3)
             .background(bg, in: Capsule())
             .overlay(Capsule().strokeBorder(border, lineWidth: 0.8))
     }
@@ -465,7 +483,7 @@ struct MyConfusionButton: View {
 
     private func toggle() async {
         if let result = try? await model.core.request("confusion.toggle", ["a": .string(first), "b": .string(second)]) {
-            added = result["added"].flag
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) { added = result["added"].flag }
         }
     }
 }

@@ -62,8 +62,10 @@ struct MyConfusionsSheet: View {
                             .padding(.top, 30)
                     } else {
                         LazyVStack(alignment: .leading, spacing: 8) {
-                            ForEach(Array(shownPairs.enumerated()), id: \.offset) { _, pair in
+                            ForEach(Array(shownPairs.enumerated()), id: \.offset) { index, pair in
                                 card(pair)
+                                    .hoverOutline()
+                                    .staggeredAppear(index)
                             }
                         }
                         .padding(.trailing, 4)

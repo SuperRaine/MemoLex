@@ -50,7 +50,11 @@ internal sealed class IncrementalList<T>
         _shown = 0;
         _panel.Children.Clear();
         Append(Math.Max(_batch, keep));
-        if (!sameView) _scroll.ScrollToVerticalOffset(0);
+        if (!sameView)
+        {
+            _scroll.ScrollToVerticalOffset(0);
+            UiMotion.Stagger(_panel);
+        }
         // A first batch shorter than the window never scrolls: top it up once it is laid out.
         _scroll.Dispatcher.BeginInvoke(FillViewport, DispatcherPriority.Loaded);
     }

@@ -50,6 +50,47 @@ private struct MemoButtonChrome: View {
     }
 }
 
+/// Lets the first cards of a list rise into place one after another the first time they appear.
+private struct StaggeredAppear: ViewModifier {
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        let animated = index < 10 && !reduceMotion
+        content
+            .opacity(shown || !animated ? 1 : 0)
+            .offset(y: shown || !animated ? 0 : 10)
+            .onAppear {
+                guard animated, !shown else { return }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.86).delay(Double(index) * 0.034)) { shown = true }
+            }
+    }
+}
+
+/// Fades a card's outline to the accent colour while the pointer is over it.
+private struct HoverOutline: ViewModifier {
+    let cornerRadius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Palette.accent.opacity(hovered ? 0.72 : 0), lineWidth: 1)
+                    .allowsHitTesting(false)
+            )
+            .animation(reduceMotion ? nil : .easeOut(duration: hovered ? 0.14 : 0.24), value: hovered)
+            .onHover { hovered = $0 }
+    }
+}
+
+extension View {
+    func staggeredAppear(_ index: Int) -> some View { modifier(StaggeredAppear(index: index)) }
+    func hoverOutline(cornerRadius: CGFloat = 11) -> some View { modifier(HoverOutline(cornerRadius: cornerRadius)) }
+}
+
 struct PillButtonStyle: ButtonStyle {
     var compact = true
     @Environment(\.isEnabled) private var enabled
