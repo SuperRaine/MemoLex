@@ -851,7 +851,7 @@ internal static class ContextSentenceQuizDialog
                         FontSize = 13,
                         FontWeight = FontWeights.Bold,
                         Padding = new Thickness(9, 2.5, 9, 2.5),
-                        Margin = new Thickness(0, 0, 7, 2),
+                        Margin = new Thickness(0, 1, 7, 1),
                         ToolTip = $"点击查词「{q.AnswerBaseWord}」"
                     };
                     if (pillStyle != null) wordBtn.Style = pillStyle;

@@ -371,16 +371,8 @@ internal static class WordContrastDialog
         var topDock = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         var rightStack = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-        // Same order and size as the macOS sheet: part-of-speech tag, then 加入我的形近词, then 朗读.
-        if (!string.IsNullOrWhiteSpace(item.PosSummary))
-        {
-            var posDiff = item.PosSummary.Contains("不同");
-            rightStack.Children.Add(MakeHeaderTag(
-                item.PosSummary,
-                posDiff ? (isDark ? "#2D2110" : "#FFFBEB") : (isDark ? "#132936" : "#F0F9FF"),
-                posDiff ? (isDark ? "#784C12" : "#FCD34D") : (isDark ? "#234C63" : "#BAE6FD"),
-                posDiff ? (isDark ? "#FBBF24" : "#B45309") : (isDark ? "#7DD3FC" : "#0369A1")));
-        }
+        // Only buttons sit on the right (加入我的形近词, 朗读); the part-of-speech tag is information about the word,
+        // so it follows the phonetic on the left, as on macOS.
         if (pairControl != null) rightStack.Children.Add(pairControl);
 
         var speakBtn = new Button
@@ -388,7 +380,6 @@ internal static class WordContrastDialog
             Content = "朗读",
             FontSize = 11,
             Padding = new Thickness(9, 3, 9, 3),
-            Margin = new Thickness(4, 0, 0, 0),
             ToolTip = $"朗读 {item.Word}"
         };
         if (pillStyle != null) speakBtn.Style = pillStyle;
@@ -429,6 +420,15 @@ internal static class WordContrastDialog
             leftWrap.Children.Add(ipa);
         }
 
+        if (!string.IsNullOrWhiteSpace(item.PosSummary))
+        {
+            var posDiff = item.PosSummary.Contains("不同");
+            leftWrap.Children.Add(MakeHeaderTag(
+                item.PosSummary,
+                posDiff ? (isDark ? "#2D2110" : "#FFFBEB") : (isDark ? "#132936" : "#F0F9FF"),
+                posDiff ? (isDark ? "#784C12" : "#FCD34D") : (isDark ? "#234C63" : "#BAE6FD"),
+                posDiff ? (isDark ? "#FBBF24" : "#B45309") : (isDark ? "#7DD3FC" : "#0369A1")));
+        }
 
         topDock.Children.Add(leftWrap);
         return topDock;
@@ -685,7 +685,7 @@ internal static class WordContrastDialog
     private static Button BuildPairToggle(string targetWord, WordContrastEntry item, Style? pillStyle, UserConfusionStore myConfusions)
     {
         var added = myConfusions.Contains(targetWord, item.Word);
-        var button = new Button { FontSize = 11, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 4, 0) };
+        var button = new Button { FontSize = 11, Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 6, 0) };
         if (pillStyle != null) button.Style = pillStyle;
         void Refresh()
         {
@@ -715,7 +715,7 @@ internal static class WordContrastDialog
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(7, 2, 7, 2),
-            Margin = new Thickness(0, 0, 5, 3),
+            Margin = new Thickness(0, 1.5, 5, 1.5),
             VerticalAlignment = VerticalAlignment.Center,
             Child = tb
         };
@@ -724,16 +724,16 @@ internal static class WordContrastDialog
         return border;
     }
 
-    // A read-only tag that sits in the card header next to the pill buttons, so it uses their exact height and shape.
+    // A read-only tag beside the word in the card header. Square-ish corners and no hover, so it never reads as a button.
     private static Border MakeHeaderTag(string text, string bgHex, string bdHex, string fgHex) =>
         new()
         {
             Background = ThemeManager.Hex(bgHex),
             BorderBrush = ThemeManager.Hex(bdHex),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(9, 3, 9, 3),
-            Margin = new Thickness(0, 0, 4, 0),
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(7, 2, 7, 2),
+            Margin = new Thickness(2, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
@@ -752,7 +752,7 @@ internal static class WordContrastDialog
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(8, 2, 8, 2),
-            Margin = new Thickness(0, 0, 5, 3),
+            Margin = new Thickness(0, 1.5, 5, 1.5),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {

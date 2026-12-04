@@ -153,7 +153,7 @@ struct WordContrastSheet: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
             }
-            Spacer()
+            // The part-of-speech tag describes the word, so it stays beside it; only buttons go on the right.
             if !posSummary.isEmpty {
                 headerTag(
                     posSummary,
@@ -162,6 +162,7 @@ struct WordContrastSheet: View {
                     fg: posDiff ? Color(red: 0.70, green: 0.38, blue: 0.03) : Palette.deep
                 )
             }
+            Spacer()
             if isSimilar {
                 MyConfusionButton(model: model, first: targetWord, second: word)
             }
@@ -424,16 +425,15 @@ struct WordContrastSheet: View {
             .overlay(Capsule().strokeBorder(accent ? Palette.accent.opacity(0.32) : Palette.border, lineWidth: 0.8))
     }
 
-    /// A read-only tag in the card header: same font, height and capsule as the compact pill buttons beside it.
+    /// A read-only tag beside the word in the card header. Rounded-rectangle corners, so it never reads as a button.
     private func headerTag(_ text: String, bg: Color, border: Color, fg: Color) -> some View {
         Text(text)
-            .font(.system(size: 12, weight: .semibold))
+            .font(.system(size: 11.5, weight: .semibold))
             .foregroundStyle(fg)
             .lineLimit(1)
-            .padding(.horizontal, 11)
-            .frame(minHeight: 27)
-            .background(bg, in: Capsule())
-            .overlay(Capsule().strokeBorder(border, lineWidth: 0.85))
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(bg, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(border, lineWidth: 0.85))
             .fixedSize()
     }
 

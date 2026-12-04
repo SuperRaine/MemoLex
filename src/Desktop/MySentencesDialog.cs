@@ -373,7 +373,7 @@ internal static class MySentencesDialog
                     FontSize = 12,
                     FontWeight = FontWeights.Bold,
                     Padding = new Thickness(9, 2.5, 9, 2.5),
-                    Margin = new Thickness(0, 0, 6, 2),
+                    Margin = new Thickness(0, 1, 6, 1),
                     ToolTip = $"点击跳转到「{captured.Word}」词条页"
                 };
                 if (pillStyle != null) wordBtn.Style = pillStyle;
@@ -391,7 +391,7 @@ internal static class MySentencesDialog
                     CornerRadius = new CornerRadius(8),
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(7, 1.5, 7, 1.5),
-                    Margin = new Thickness(0, 0, 5, 2),
+                    Margin = new Thickness(0, 1, 5, 1),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock { Text = originLabel, FontSize = 10.5, FontWeight = FontWeights.SemiBold }
                 };
@@ -423,7 +423,7 @@ internal static class MySentencesDialog
                     CornerRadius = new CornerRadius(8),
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(7, 1.5, 7, 1.5),
-                    Margin = new Thickness(0, 0, 5, 2),
+                    Margin = new Thickness(0, 1, 5, 1),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock { Text = metaText, FontSize = 10.5 }
                 };
@@ -441,7 +441,7 @@ internal static class MySentencesDialog
                             CornerRadius = new CornerRadius(8),
                             BorderThickness = new Thickness(1),
                             Padding = new Thickness(6, 1.5, 6, 1.5),
-                            Margin = new Thickness(0, 0, 4, 2),
+                            Margin = new Thickness(0, 1, 4, 1),
                             VerticalAlignment = VerticalAlignment.Center,
                             Child = new TextBlock { Text = tag, FontSize = 10 }
                         };

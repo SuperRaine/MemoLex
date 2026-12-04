@@ -570,7 +570,7 @@ internal static class MistakeBookDialog
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(8, 2, 8, 2),
-                    Margin = new Thickness(0, 0, 8, 2),
+                    Margin = new Thickness(0, 1, 8, 1),
                     VerticalAlignment = VerticalAlignment.Center,
                     ToolTip = levelTip,
                     Child = new TextBlock { Text = levelLabel, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = wFg }
@@ -584,7 +584,7 @@ internal static class MistakeBookDialog
                     FontSize = 15,
                     FontWeight = FontWeights.Bold,
                     Padding = new Thickness(2, 0, 6, 0),
-                    Margin = new Thickness(0, 0, 4, 2),
+                    Margin = new Thickness(0, 1, 4, 1),
                     Background = Brushes.Transparent,
                     BorderThickness = new Thickness(0),
                     Cursor = Cursors.Hand,
@@ -606,7 +606,7 @@ internal static class MistakeBookDialog
                         Text = phonetic,
                         FontFamily = new FontFamily("Segoe UI"),
                         FontSize = 11.5,
-                        Margin = new Thickness(0, 0, 7, 2),
+                        Margin = new Thickness(0, 1, 7, 1),
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     ipaTb.SetResourceReference(TextBlock.ForegroundProperty, "SubtleBrush");
@@ -621,7 +621,7 @@ internal static class MistakeBookDialog
                     CornerRadius = new CornerRadius(8),
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(7, 1.5, 7, 1.5),
-                    Margin = new Thickness(0, 0, 6, 2),
+                    Margin = new Thickness(0, 1, 6, 1),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock { Text = statsText, FontSize = 10.5 }
                 };
