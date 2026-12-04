@@ -1,0 +1,12 @@
+墨墨搜词「基础离线引擎」使用以下开源组件，均以 Mozilla Public License 2.0（见 MPL-2.0.txt）发布：
+
+1. Bergamot Translator（WebAssembly 版本 0.4.9）
+   来源：https://github.com/browsermt/bergamot-translator
+   npm：@browsermt/bergamot-translator@0.4.9（文件 worker/translator-worker.js、
+   worker/bergamot-translator-worker.js、worker/bergamot-translator-worker.wasm，未经修改）
+
+2. Firefox 翻译模型（英译中 2.2、中译英 2.0）
+   来源：https://github.com/mozilla/translations
+   发布渠道：Firefox Remote Settings「translations-models」
+
+以上组件的源代码可从上述地址获取。墨墨搜词自身的 host.html、host.js 用于在本机网页组件中运行该引擎。

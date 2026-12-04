@@ -22,16 +22,16 @@ internal static class SettingsDialog
     internal const string BugReportUrl=RepositoryUrl+"/issues/new?template=bug_report.yml";
     internal const string FeatureRequestUrl=RepositoryUrl+"/issues/new?template=feature_request.yml";
     internal const string IndependenceNotice="本软件为个人开发的非官方工具，与「墨墨背单词」无隶属关系。";
-    internal static string Version=>typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)??"2.6.13";
+    internal static string Version=>typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)??"2.6.14";
     [Flags]
     private enum SettingsArea { None=0, General=1, Hover=2, Shortcuts=4 }
-    public static void Edit(Window owner,TokenStore store,Preferences preferences,Func<Dictionary<string,string>,string?>? validateShortcuts=null,Func<Task>? accountChanged=null,string? initialPage=null,UpdateManager? updates=null,Action? startOnboarding=null,Action? settingsChanged=null,CacheMaintenanceHost? cacheMaintenance=null)
+    public static void Edit(Window owner,TokenStore store,Preferences preferences,Func<Dictionary<string,string>,string?>? validateShortcuts=null,Func<Task>? accountChanged=null,string? initialPage=null,UpdateManager? updates=null,Action? startOnboarding=null,Action? settingsChanged=null,CacheMaintenanceHost? cacheMaintenance=null,TranslationSettingsHost? translation=null)
     {
-        var dialog=Build(owner,store,preferences,validateShortcuts,accountChanged:accountChanged,initialPage:initialPage,updates:updates,startOnboarding:startOnboarding,settingsChanged:settingsChanged,cacheMaintenance:cacheMaintenance);
+        var dialog=Build(owner,store,preferences,validateShortcuts,accountChanged:accountChanged,initialPage:initialPage,updates:updates,startOnboarding:startOnboarding,settingsChanged:settingsChanged,cacheMaintenance:cacheMaintenance,translation:translation);
         dialog.ShowDialog();
     }
 
-    internal static Window Build(Window owner,TokenStore store,Preferences preferences,Func<Dictionary<string,string>,string?>? validateShortcuts=null,IStartupRegistration? startupRegistration=null,Func<Task>? accountChanged=null,string? initialPage=null,UpdateManager? updates=null,Action? startOnboarding=null,Action? settingsChanged=null,CacheMaintenanceHost? cacheMaintenance=null)
+    internal static Window Build(Window owner,TokenStore store,Preferences preferences,Func<Dictionary<string,string>,string?>? validateShortcuts=null,IStartupRegistration? startupRegistration=null,Func<Task>? accountChanged=null,string? initialPage=null,UpdateManager? updates=null,Action? startOnboarding=null,Action? settingsChanged=null,CacheMaintenanceHost? cacheMaintenance=null,TranslationSettingsHost? translation=null)
     {
         var dialog=InputDialog.Shell(owner,"设置",out _);
         dialog.Width=Math.Min(980,SystemParameters.WorkArea.Width-60);dialog.Height=Math.Min(740,SystemParameters.WorkArea.Height-50);
@@ -383,7 +383,11 @@ internal static class SettingsDialog
         dialog.RegisterName("ClearAllCacheButton",clearAllCacheButton);
         var hoverPage=Page("鼠标取词","鼠标停在英文单词上时显示释义，移开后自动收起。");hoverPage.Children.Add(HoverSettingsPanel.Build(dialog,preferences,out var applyHover));
         dialog.RegisterName("SettingsHoverPage",PageView("鼠标取词"));
-        var pageOrder=new[]{"常规","墨墨账号","鼠标取词","快捷键","数据与缓存","软件更新","反馈","关于与赞助"};
+        var translationPage=Page("翻译","段落翻译默认使用免费的基础离线引擎；配置在线翻译 API 可获得更佳的长难句质量。");
+        if(translation!=null)translationPage.Children.Add(TranslationSettingsPanel.Build(dialog,translation));
+        else translationPage.Children.Add(InputDialog.Text("翻译设置暂时不可用，请重新打开设置。"));
+        dialog.RegisterName("SettingsTranslationPage",PageView("翻译"));
+        var pageOrder=new[]{"常规","墨墨账号","翻译","鼠标取词","快捷键","数据与缓存","软件更新","反馈","关于与赞助"};
         pages=pageOrder.Select(title=>pages.Single(page=>page.Title==title)).ToList();
         var navRowFactory=new FrameworkElementFactory(typeof(StackPanel));
         navRowFactory.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
@@ -508,7 +512,7 @@ internal static class SettingsDialog
     {
         private static readonly Dictionary<string, string> Icons = new()
         {
-            ["常规"] = "\uE713", ["墨墨账号"] = "\uE77B", ["鼠标取词"] = "\uE8B0",
+            ["常规"] = "\uE713", ["墨墨账号"] = "\uE77B", ["翻译"] = "\uE8C1", ["鼠标取词"] = "\uE8B0",
             ["快捷键"] = "\uE765", ["数据与缓存"] = "\uE74D", ["软件更新"] = "\uE896", ["反馈"] = "\uE90A", ["关于与赞助"] = "\uE946"
         };
         public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)

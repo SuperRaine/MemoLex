@@ -29,13 +29,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$ROOT/macos/Info.plist" "$APP/Contents/Info.plist"
 lipo -create "$WORK/swift-arm64/arm64-apple-macosx/release/MemoLex" "$WORK/swift-x64/x86_64-apple-macosx/release/MemoLex" -output "$APP/Contents/MacOS/MemoLex"
 CORE_BUILD_ARGS=(-c Release --self-contained true)
-if [ -n "${MEMOLEX_DEEPL_KEY_FILE:-}" ]; then
-  test -f "$MEMOLEX_DEEPL_KEY_FILE"
-  CORE_BUILD_ARGS+=("-p:MemoLexDeepLKeyFile=$MEMOLEX_DEEPL_KEY_FILE")
-fi
 for ARCH in arm64 x64; do
   dotnet publish "$ROOT/macos/Core/MemoLex.Core.csproj" "${CORE_BUILD_ARGS[@]}" -r "osx-$ARCH" \
-    -p:RuntimeFrameworkVersion=8.0.34 -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true \
+    -p:RuntimeFrameworkVersion=8.0.34 -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=false \
     -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false \
     -o "$WORK/core-$ARCH" --nologo
   mkdir -p "$APP/Contents/Resources/Core-$ARCH"
@@ -43,6 +39,8 @@ for ARCH in arm64 x64; do
   codesign --force --sign - --identifier "com.superraine.MemoLex.Core.$ARCH" --entitlements "$ROOT/macos/Core.entitlements" "$APP/Contents/Resources/Core-$ARCH/MemoLex.Core"
 done
 dotnet run --project "$ROOT/tools/MergeDictionary" -c Release -- --supplement "$DATA_ROOT/data" "$ROOT/tools/MergeDictionary/senses.tsv" "$APP/Contents/Resources/data"
+# The basic offline translation engine (Bergamot) and the bundled English-to-Chinese model, pinned by SHA-256.
+python3 "$ROOT/tools/fetch_translation_assets.py" --stage "$APP/Contents/Resources/data"
 cp "$ROOT/mnemonics/"{mnemonics.json,mnemonics.meta.json,mnemonics.revisions.json,mnemonics.sources.json,Mnemonics-CC-BY-SA-3.0.txt,README-Mnemonics.txt} "$APP/Contents/Resources/data/"
 ditto "$DATA_ROOT/ThirdParty" "$APP/Contents/Resources/ThirdParty"
 cp "$ROOT/src/Assets/owl-logo.png" "$ROOT/src/Assets/sponsor-wechat.jpg" "$ROOT/src/Assets/sponsor-alipay.jpg" "$APP/Contents/Resources/"
@@ -64,9 +62,7 @@ plutil -lint "$APP/Contents/Info.plist"
 ARCH="$(uname -m)"; [ "$ARCH" != x86_64 ] || ARCH=x64
 CORE_SMOKE="$(MEMOLEX_RESOURCES="$APP/Contents/Resources" MEMOLEX_PROFILE="$WORK/profile" "$APP/Contents/Resources/Core-$ARCH/MemoLex.Core" --smoke-test)"
 printf '%s\n' "$CORE_SMOKE"
-if [ -n "${MEMOLEX_DEEPL_KEY_FILE:-}" ] || [ -f "$ROOT/src/Private/DeepL.key" ]; then
-  [[ "$CORE_SMOKE" == *'"translationProvider":"DeepL"'* ]]
-fi
+[[ "$CORE_SMOKE" == *'"offlineModelBundled":true'* ]]
 
 # This archive transfers the app to the native verification job.
 ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUTPUT/MemoLex-$VERSION-macOS-universal.zip"
@@ -77,5 +73,5 @@ mkdir "$WORK/dmg"
 ditto "$APP" "$WORK/dmg/MemoLex.app"
 ln -s /Applications "$WORK/dmg/Applications"
 cp "$ROOT/macos/使用说明.md" "$WORK/dmg/使用说明.md"
-hdiutil create -volname "墨墨搜词 $VERSION" -srcfolder "$WORK/dmg" -format UDZO -imagekey zlib-level=9 "$OUTPUT/MemoLex-$VERSION-macOS-universal.dmg"
+hdiutil create -volname "墨墨搜词 $VERSION" -srcfolder "$WORK/dmg" -format ULMO"$OUTPUT/MemoLex-$VERSION-macOS-universal.dmg"
 echo "Built MemoLex $VERSION for Apple Silicon and Intel."

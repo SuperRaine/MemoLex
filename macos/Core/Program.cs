@@ -27,6 +27,8 @@ internal static class Program
             catch { await Write(new { ok = false }); Environment.ExitCode = 1; }
             return;
         }
+        // Earlier versions' unpacked runtimes under DOTNET_BUNDLE_EXTRACT_BASE_DIR are removed once this one is up.
+        BundleRuntimeCleanup.StartInBackground(TimeSpan.FromSeconds(20));
         var running = new ConcurrentDictionary<string, CancellationTokenSource>();
         var tasks = new ConcurrentDictionary<string, Task>();
         while (await Console.In.ReadLineAsync() is { } line)
@@ -43,6 +45,16 @@ internal static class Program
                 if (method == "cancel")
                 {
                     if (running.TryGetValue(Text(parameters, "id"), out var previous)) Cancel(previous);
+                    continue;
+                }
+                if (method == "callback.result")
+                {
+                    if (Callbacks.TryRemove(Text(parameters, "id"), out var waiting))
+                    {
+                        if (parameters.TryGetProperty("error", out var failure) && failure.ValueKind == JsonValueKind.String)
+                            waiting.TrySetException(new TranslationException(failure.GetString() ?? "基础离线引擎翻译失败，请重试。"));
+                        else waiting.TrySetResult(parameters.TryGetProperty("result", out var answer) ? answer.Clone() : default);
+                    }
                     continue;
                 }
                 var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(4));
@@ -74,6 +86,26 @@ internal static class Program
             finally { running.TryRemove(id, out _); cancellation.Dispose(); }
         }
     }
+    private static readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> Callbacks = new();
+
+    /// <summary>Asks the app (Swift) to do something only it can do, such as running the offline engine in a web view.</summary>
+    internal static async Task<JsonElement> CallAppAsync(string method, object parameters, TimeSpan timeout, CancellationToken token)
+    {
+        var id = "cb-" + Guid.NewGuid().ToString("N");
+        var waiting = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Callbacks[id] = waiting;
+        try
+        {
+            await Write(new { callback = id, method, @params = parameters });
+            return await waiting.Task.WaitAsync(timeout, token);
+        }
+        catch (TimeoutException) { throw new TranslationException("基础离线引擎未能及时完成翻译，请重试。"); }
+        finally { Callbacks.TryRemove(id, out _); }
+    }
+
+    /// <summary>A one-way notice for the app, such as model download progress.</summary>
+    internal static Task Notify(string name, object payload) => Write(new { @event = name, payload });
+
     private static void Cancel(CancellationTokenSource source)
     {
         try { source.Cancel(); }
@@ -105,7 +137,10 @@ internal sealed class CoreService : IDisposable
     private readonly TokenStore _tokens = new();
     private readonly MaiMemoClient _api;
     private readonly ExampleSentenceClient _examples = new();
-    private readonly TranslationClient _translation = new();
+    private readonly TranslationClient _translation;
+    private readonly OfflineModelStore _models;
+    private TranslationApiConfig? _translationApi;
+    private string _updateSource = "ghfast";
     private readonly PronunciationClient _pronunciation = new();
     private readonly OnlineDictionaryClient _onlineDictionary;
     private readonly Lazy<Task> _ready;
@@ -128,6 +163,8 @@ internal sealed class CoreService : IDisposable
         // 「我的形近词」: loading it pushes the pairs into WordConfusionBank before the first lookup.
         _myConfusions = new(Path.Combine(profile, "confusion-pairs.json"));
         _api = new(_tokens);
+        _models = new(Path.Combine(data, "translation", "models"), Path.Combine(profile, "translation-models"), () => _updateSource);
+        _translation = new(() => _translationApi, new AppOfflineEngine(_models));
         _onlineDictionary = new(_translation);
         _ready = new(async () =>
         {
@@ -163,7 +200,35 @@ internal sealed class CoreService : IDisposable
             return await _api.ResolveWordAsync("hello", cancellation) ?? throw new MaiMemoException("暂时无法确认登录信息。");
         }
         if (method == "translate")
-            return await _translation.TranslateAsync(T(p, "text"), T(p, "direction", "en|zh-CN"), cancellation);
+        {
+            var status = new Progress<string>(message => _ = Program.Notify("translation.status", new { message }));
+            return await _translation.TranslateAsync(T(p, "text"), T(p, "direction", "en|zh-CN"), cancellation, status);
+        }
+        if (method == "translation.configure")
+        {
+            _translationApi = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("config", out var config) ? TranslationApiConfig.Parse(config) : null;
+            if (T(p, "updateSource") is { Length: > 0 } source) _updateSource = source;
+            _translation.ResetOnlinePause(); _translation.ClearCache();
+            return TranslationState();
+        }
+        if (method == "translation.state") return TranslationState();
+        if (method == "translation.test")
+        {
+            var config = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("config", out var draft) ? TranslationApiConfig.Parse(draft) : null;
+            if (config == null) throw new ArgumentException("请先选择翻译服务。");
+            return new { text = await _translation.TestAsync(config, cancellation) };
+        }
+        if (method == "translation.models.download")
+        {
+            var status = new Progress<string>(message => _ = Program.Notify("translation.models.status", new { message }));
+            await _models.EnsureAsync(OfflineModels.ChineseToEnglish, status, cancellation);
+            return TranslationState();
+        }
+        if (method == "translation.models.remove")
+        {
+            _models.Remove(OfflineModels.ChineseToEnglish);
+            return TranslationState();
+        }
         if (method == "examples.pronunciation")
             return new { audio = await _pronunciation.DownloadSentenceAsync(T(p, "text"), cancellation) };
         if (method == "pronunciation")
@@ -186,7 +251,7 @@ internal sealed class CoreService : IDisposable
         var word = T(p, "word").Trim();
         switch (method)
         {
-            case "initialize": return new { version = typeof(CoreService).Assembly.GetName().Version?.ToString(3), wordCount = _dictionary.Count, localMnemonicCount = _notes.BundledCount, warning = _notes.LoadWarning, mnemonicTypes = MnemonicTypes.All, translationProvider = _translation.PreferredProvider };
+            case "initialize": return new { version = typeof(CoreService).Assembly.GetName().Version?.ToString(3), wordCount = _dictionary.Count, localMnemonicCount = _notes.BundledCount, warning = _notes.LoadWarning, mnemonicTypes = MnemonicTypes.All, translationProvider = _translation.PreferredProvider, offlineModelBundled = _models.IsBundled(OfflineModels.EnglishToChinese) };
             case "dictionary.lookup":
             {
                 word = ExampleText.ResolveLookupWord(word, candidate => _dictionary.Lookup(candidate) != null);
@@ -820,5 +885,42 @@ internal sealed class CoreService : IDisposable
     private static string T(JsonElement value, string name, string fallback = "") => Program.Text(value, name, fallback);
     private static string? Null(string value) => value.Length == 0 ? null : value;
     private static int Number(JsonElement value, string name, int fallback, int minimum, int maximum) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var field) && field.TryGetInt32(out var number) ? Math.Clamp(number, minimum, maximum) : fallback;
+    private object TranslationState() => new
+    {
+        provider = _translation.PreferredProvider,
+        online = _translation.HasOnlineApi,
+        offlineName = TranslationProviderCatalog.OfflineName,
+        hint = TranslationProviderCatalog.BetterQualityHint,
+        englishToChinese = _models.Locate(OfflineModels.EnglishToChinese) != null,
+        chineseToEnglish = _models.Locate(OfflineModels.ChineseToEnglish) != null,
+        chineseToEnglishBundled = _models.IsBundled(OfflineModels.ChineseToEnglish),
+        chineseToEnglishMegabytes = OfflineModels.ChineseToEnglish.TotalSize / 1048576 * 3 / 4,
+        providers = TranslationProviderCatalog.All
+    };
     public void Dispose() { _api.Dispose(); _examples.Dispose(); _onlineDictionary.Dispose(); _translation.Dispose(); _pronunciation.Dispose(); _related.Dispose(); _chinese.Dispose(); _dictionary.Dispose(); }
+}
+
+/// <summary>On macOS the offline engine runs in the app's web view; this side finds or downloads the model.</summary>
+internal sealed class AppOfflineEngine(OfflineModelStore models) : IOfflineTranslator
+{
+    public async Task<string[]> TranslateAsync(IReadOnlyList<string> lines, string pair, bool allowDownload,
+        IProgress<string>? status, CancellationToken token)
+    {
+        var model = OfflineModels.For(pair);
+        var folder = models.Locate(model);
+        if (folder == null)
+        {
+            if (!allowDownload) throw new OfflineModelMissingException(model.Title + "离线模型尚未下载。");
+            folder = await models.EnsureAsync(model, status, token);
+        }
+        var location = models.IsBundled(model) ? "models" : "downloads";
+        var answer = await Program.CallAppAsync("offline.translate", new
+        {
+            pair, texts = lines,
+            model = new { id = model.Id, @base = $"memolex-engine://local/{location}/{model.Id}/", files = model.Files.ToDictionary(file => file.Role, file => file.FileName) }
+        }, TimeSpan.FromSeconds(60 + lines.Count), token);
+        if (answer.ValueKind != JsonValueKind.Object || !answer.TryGetProperty("texts", out var texts) || texts.ValueKind != JsonValueKind.Array)
+            throw new TranslationException("基础离线引擎没有返回完整译文，请重试。");
+        return texts.EnumerateArray().Select(item => item.GetString() ?? "").ToArray();
+    }
 }

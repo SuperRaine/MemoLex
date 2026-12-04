@@ -7,14 +7,16 @@ namespace MemoLex;
 
 public partial class MainWindow
 {
-    private sealed record TranslationSnapshot(string Input,string Direction,string Output,string Source,double ScrollOffset,string Provider);
+    private sealed record TranslationSnapshot(string Input,string Direction,string Output,string Source,double ScrollOffset,string Provider,bool Offline);
     private CancellationTokenSource? _translationCts;
     private int _translationVersion;
     private string _translatedText="",_translatedSource="";
     private string _translatedProvider="";
+    private bool _translatedOffline;
+    private const string OfflineHint="基础离线引擎的译文仅供参考。"+Services.TranslationProviderCatalog.BetterQualityHint;
     private string _lastTranslationSourceLabel="段落翻译";
     private string TranslationPair => (TranslationDirectionCombo.SelectedItem as ComboBoxItem)?.Tag as string??"en|zh-CN";
-    private TranslationSnapshot CaptureTranslation()=>new(TranslationInput.Text,TranslationPair,_translatedText,_translatedSource,TranslationScroll.VerticalOffset,_translatedProvider);
+    private TranslationSnapshot CaptureTranslation()=>new(TranslationInput.Text,TranslationPair,_translatedText,_translatedSource,TranslationScroll.VerticalOffset,_translatedProvider,_translatedOffline);
     private void TranslationScroll_ScrollChanged(object sender,ScrollChangedEventArgs e)
     {
         if(e.VerticalChange!=0&&ReferenceEquals(e.Source,TranslationScroll)&&_viewTarget==ViewTarget.Translation)RememberCurrentView();
@@ -52,9 +54,9 @@ public partial class MainWindow
         {
             TranslationInput.Text=snapshot.Input;
             TranslationDirectionCombo.SelectedIndex=snapshot.Direction=="zh-CN|en"?1:0;
-            _translatedText=snapshot.Output;_translatedSource=snapshot.Source;_translatedProvider=snapshot.Provider;
+            _translatedText=snapshot.Output;_translatedSource=snapshot.Source;_translatedProvider=snapshot.Provider;_translatedOffline=snapshot.Offline;
             RenderTranslationText();
-            TranslationHintText.Text="点击英文单词查看释义。";
+            TranslationHintText.Text=_translatedOffline?"点击英文单词查看释义。"+OfflineHint:"点击英文单词查看释义。";
             QueueViewRestore(_wordVersion,()=>{TranslationScroll.UpdateLayout();TranslationScroll.ScrollToVerticalOffset(snapshot.ScrollOffset);});
         }
         _navigating=false;UpdateNavigationButtons();
@@ -83,6 +85,11 @@ public partial class MainWindow
         FillWordLinks(TranslationSourceText,_translatedSource.Length>0?_translatedSource:"在上方输入或粘贴原文。",EmptyMatches,_word,navigate:NavigateTranslationWordAsync);
         FillWordLinks(TranslationOutputText,_translatedText,EmptyMatches,_word,navigate:NavigateTranslationWordAsync);
         TranslationOutputText.ToolTip = _translatedText.Length > 0 && _translatedProvider.Length > 0 ? "翻译来源 " + _translatedProvider : null;
+        var shown=_translatedText.Length>0&&_translatedProvider.Length>0;
+        TranslationEngineBadge.Visibility=shown?Visibility.Visible:Visibility.Collapsed;
+        TranslationEngineBadgeText.Text=_translatedProvider;
+        TranslationEngineBadge.ToolTip=_translatedOffline?"免费、不联网的基础离线引擎。"+Services.TranslationProviderCatalog.BetterQualityHint:"由你配置的在线翻译 API 提供";
+        TranslationApiLink.Visibility=shown&&_translatedOffline?Visibility.Visible:Visibility.Collapsed;
         UpdateExtractedVocabulary();
     }
     private void UpdateExtractedVocabulary()
@@ -217,6 +224,9 @@ public partial class MainWindow
             BatchAddExtractedButton.IsEnabled=_selectedExtracted.Count>0;
         }
     }
+    private void TranslationApiLink_Click(object sender,RoutedEventArgs e)=>EditSettings("翻译");
+    private Desktop.TranslationSettingsHost TranslationSettings()=>new(_translationApi,_translation,
+        _offlineEngine?.Models??Desktop.DesktopTranslation.CreateModelStore(()=>_preferences.UpdateSource),()=>_preferences.UpdateSource);
     private async void TranslateButton_Click(object sender,RoutedEventArgs e)
     {
         _lastTranslationSourceLabel="段落翻译";
@@ -226,18 +236,19 @@ public partial class MainWindow
     {
         var text=TranslationInput.Text;var pair=TranslationPair;
         if(string.IsNullOrWhiteSpace(text)){TranslationHintText.Text="请先输入需要翻译的段落。";return;}
-        if(!_allowCloud){TranslationHintText.Text="离线模式下无法联网翻译。";return;}
         CancelTranslation();_translationCts=new CancellationTokenSource();var cancellation=_translationCts.Token;var version=_translationVersion;
-        _translatedSource=text;_translatedText="";RenderTranslationText();
+        _translatedSource=text;_translatedText="";_translatedProvider="";_translatedOffline=false;RenderTranslationText();
         TranslateButton.IsEnabled=false;TranslateButton.Content="翻译中…";TranslationHintText.Text="正在翻译…";
         RememberCurrentView();
         try
         {
-            var translated=await _translation.TranslateAsync(text,pair,cancellation);
+            var status=new Progress<string>(message=>{if(version==_translationVersion)TranslationHintText.Text=message;});
+            var translated=await _translation.TranslateAsync(text,pair,cancellation,status);
             if(version!=_translationVersion||_viewTarget!=ViewTarget.Translation)return;
-            _translatedText=translated.Text;_translatedProvider=translated.Provider;RenderTranslationText();
+            _translatedText=translated.Text;_translatedProvider=translated.Provider;_translatedOffline=translated.Offline;RenderTranslationText();
             UiMotion.Reveal(TranslationOutputText);
-            TranslationHintText.Text="点击英文单词查看释义。";
+            TranslationHintText.Text=translated.Notice is { Length: >0 } notice?notice+"本次已改用基础离线引擎。"
+                :translated.Offline?"点击英文单词查看释义。"+OfflineHint:"点击英文单词查看释义。";
             TranslationScroll.ScrollToTop();RememberCurrentView();
         }
         catch(OperationCanceledException){ }

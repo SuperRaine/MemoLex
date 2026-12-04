@@ -4,7 +4,7 @@
            UpgradeCode="9A25DBAA-234C-48EA-96DC-1DE36D9872F7" Language="2052"
            Scope="perUser" InstallerVersion="500" Codepage="936">
     <MajorUpgrade DowngradeErrorMessage="已安装较新的墨墨搜词，请使用同版或更新的安装包。" Schedule="afterInstallInitialize" />
-    <MediaTemplate EmbedCab="yes" CompressionLevel="mszip" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
     <Property Id="ARPCONTACT" Value="1623255609@qq.com" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/SuperRaine/MemoLex" />
     <Property Id="ARPPRODUCTICON" Value="MemoLexIcon" />

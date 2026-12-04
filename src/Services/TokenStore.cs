@@ -48,10 +48,13 @@ public sealed partial class TokenStore
         }
     }
 
-    private static byte[] Transform(byte[] input, bool protect)
+    private static byte[] Transform(byte[] input, bool protect) => Transform(input, protect, Entropy);
+
+    /// <summary>DPAPI for the current Windows user, with a purpose-specific entropy.</summary>
+    internal static byte[] Transform(byte[] input, bool protect, byte[] entropy)
     {
         var inputBlob = Allocate(input);
-        var entropyBlob = Allocate(Entropy);
+        var entropyBlob = Allocate(entropy);
         var result = new DataBlob();
         try
         {

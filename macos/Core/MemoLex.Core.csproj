@@ -5,10 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>MemoLex.Core</AssemblyName>
-    <Version>2.6.13</Version>
+    <Version>2.6.14</Version>
     <Product>墨墨搜词 MemoLex</Product>
     <NuGetAudit>false</NuGetAudit>
-    <MemoLexDeepLKeyFile Condition="'$(MemoLexDeepLKeyFile)' == ''">$(MSBuildThisFileDirectory)../../src/Private/DeepL.key</MemoLexDeepLKeyFile>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Core/*.cs" Exclude="../../src/Core/Preferences.cs;../../src/Core/ApplicationPaths.cs" Link="Shared/Core/%(Filename)%(Extension)" />
@@ -18,8 +17,8 @@
     <Compile Include="../../src/Services/TranslationClient.cs" Link="Shared/Services/TranslationClient.cs" />
     <Compile Include="../../src/Services/PronunciationClient.cs" Link="Shared/Services/PronunciationClient.cs" />
     <Compile Include="../../src/Services/OnlineDictionaryClient.cs" Link="Shared/Services/OnlineDictionaryClient.cs" />
-    <Compile Include="../../src/Services/BundledTranslationKey.cs" Link="Shared/Services/BundledTranslationKey.cs" />
+    <Compile Include="../../src/Services/TranslationApi.cs" Link="Shared/Services/TranslationApi.cs" />
+    <Compile Include="../../src/Services/OfflineTranslation.cs" Link="Shared/Services/OfflineTranslation.cs" />
     <EmbeddedResource Include="../../src/Assets/derivative-parts.tsv" LogicalName="MemoLex.DerivativeParts.tsv" />
-    <EmbeddedResource Include="$(MemoLexDeepLKeyFile)" LogicalName="MemoLex.DeepL.key" Condition="Exists('$(MemoLexDeepLKeyFile)')" />
   </ItemGroup>
 </Project>

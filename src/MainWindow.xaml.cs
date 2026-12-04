@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     private readonly ExampleSentenceClient _examples;
     private readonly RelatedWords _related;
     private readonly TranslationClient _translation;
+    internal readonly MemoLex.Desktop.TranslationApiStore _translationApi = new();
+    private MemoLex.Desktop.BergamotTranslator? _offlineEngine;
     private readonly OnlineDictionaryClient _onlineDictionary;
     private CancellationTokenSource? _examplesCts;
     private readonly List<ExampleSentence> _shownExamples = [];
@@ -56,7 +58,13 @@ public partial class MainWindow : Window
         _api = api ?? new MaiMemoClient(_tokens);
         _accountCredentialKey=_tokens.CredentialKey;_api.ExpectedCredentialKey=_accountCredentialKey;_api.AuthenticationResult+=OnApiAuthenticationResult;
         _related=related??new RelatedWords(_dictionary);
-        _translation=translation??new TranslationClient();
+        if(translation==null)
+        {
+            _offlineEngine=new MemoLex.Desktop.BergamotTranslator(Dispatcher,MemoLex.Desktop.DesktopTranslation.CreateModelStore(()=>_preferences.UpdateSource));
+            translation=new TranslationClient(()=>_translationApi.Current,_offlineEngine);
+        }
+        _translation=translation;
+        _translationApi.Changed+=()=>{_translation.ResetOnlinePause();_translation.ClearCache();};
         _onlineDictionary = new OnlineDictionaryClient(_translation);
         _chinese=chinese??new ChineseReverseSearch(_dictionary);
         _related.AttachChineseSearch(_chinese);
@@ -131,6 +139,7 @@ public partial class MainWindow : Window
             _translationCts?.Cancel();
             _onlineDictionary.Dispose();
             _translation.Dispose();
+            _offlineEngine?.Dispose();
             _chineseCts?.Cancel();_suggestionCts?.Cancel();_chinese.Dispose();
         };
     }
@@ -899,7 +908,7 @@ public partial class MainWindow : Window
         {
             SettingsDialog.Edit(this,_tokens,_preferences,ValidateGlobalShortcut,ReloadAccountAsync,
                 initialPage??(_updates?.CanInstall==true?"软件更新":!_tokens.HasToken?"墨墨账号":null),_updates,
-                startOnboarding:StartOnboarding,settingsChanged:ApplySettingsUI,cacheMaintenance:BuildCacheMaintenance());
+                startOnboarding:StartOnboarding,settingsChanged:ApplySettingsUI,cacheMaintenance:BuildCacheMaintenance(),translation:TranslationSettings());
         }
         finally{_editingSettings=false;RefreshGlobalShortcut();RefreshDoubleCopy();RefreshHoverLookup();QueuePendingUpdateNotice();}
     }

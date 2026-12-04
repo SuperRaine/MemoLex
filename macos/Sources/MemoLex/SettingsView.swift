@@ -10,7 +10,7 @@ struct SettingsView: View {
     @State private var status = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let pages = [
-        ("常规", "gearshape"), ("墨墨账号", "person.crop.circle"),
+        ("常规", "gearshape"), ("墨墨账号", "person.crop.circle"), ("翻译", "character.bubble"),
         ("鼠标取词", "cursorarrow"), ("系统权限", "lock.shield"), ("快捷键", "keyboard"),
         ("数据与缓存", "internaldrive"), ("软件更新", "arrow.down.circle"), ("反馈", "bubble.left"), ("关于与赞助", "info.circle")
     ]
@@ -74,6 +74,7 @@ struct SettingsView: View {
         switch model.settingsPage {
         case "常规": return "设置关闭方式、启动选项和考试倒计时。"
         case "墨墨账号": return "登录墨墨后可使用云词本和学习记录。"
+        case "翻译": return "段落翻译默认使用免费的基础离线引擎；配置在线翻译 API 可获得更佳的长难句质量。"
         case "鼠标取词": return "鼠标停在英文单词上时显示释义，移开后自动收起。"
         case "系统权限": return "按需要授权取词、截图和全局快捷键。"
         case "快捷键": return "点击输入框，按下想用的组合键。"
@@ -87,6 +88,7 @@ struct SettingsView: View {
         switch model.settingsPage {
         case "常规": GeneralSettings(model: model, preferences: model.preferences)
         case "墨墨账号": AccountSettings(model: model)
+        case "翻译": TranslationSettingsPage(model: model)
         case "鼠标取词": HoverSettings(preferences: model.preferences)
         case "系统权限": PermissionsSettings(model: model)
         case "快捷键": ShortcutSettings(preferences: model.preferences)

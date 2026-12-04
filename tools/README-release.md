@@ -42,7 +42,7 @@ Windows 如使用可信的代码签名证书，在构建应用文件和 MSI 时�
 
 助记正文和升级匹配表在 `mnemonics`，随包复制到 `data`。
 
-打包时会从 `src/Private/DeepL.key` 读取 DeepL 密钥。用独立目录打包时，Windows 可传 `-DeepLKeyFile`，Mac 可设置 `MEMOLEX_DEEPL_KEY_FILE`。GitHub Actions 构建正式 Mac 发布包时使用仓库密钥 `MEMOLEX_DEEPL_KEY`。软件会优先使用内置的 DeepL，连接失败时转用 MyMemory。
+软件不内置任何翻译密钥。段落翻译默认使用「基础离线引擎」（Bergamot WebAssembly + Firefox 翻译模型，MPL-2.0）：打包脚本调用 `python tools/fetch_translation_assets.py --stage <data>` 下载并按 SHA-256 校验引擎与英译中模型，复制到 `data/translation`（缓存在 `.tools/translation-assets`）。中译英模型不随包，由软件首次使用时从 GitHub Release `translation-models-v1` 下载；更换模型时用 `--release-assets <目录>` 生成 `bergamot-*.gz`，上传到该 Release，并同步更新 `src/Services/OfflineTranslation.cs` 中的大小和哈希。本地测试下载可设置环境变量 `MEMOLEX_TRANSLATION_MODEL_BASE` 指向本机服务器。用户可在「设置 → 翻译」配置自己的在线翻译 API。
 
 ## 合并内置词库
 

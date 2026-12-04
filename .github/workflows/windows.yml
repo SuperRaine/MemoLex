@@ -50,22 +50,14 @@ jobs:
           }
           Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $env:RUNNER_TEMP 'dictionary')
       - name: Build the portable app and installer
-        env:
-          MEMOLEX_DEEPL_KEY: ${{ secrets.MEMOLEX_DEEPL_KEY }}
         run: |
           $version = $env:RELEASE_TAG.Substring(1)
           $out = Join-Path $env:RUNNER_TEMP 'release'
           $payload = Join-Path $out 'MemoLex'
           $dictionary = Join-Path $env:RUNNER_TEMP 'dictionary/MemoLex/app/data'
           $wix = Join-Path $env:RUNNER_TEMP 'wix'
-          $keyFile = Join-Path $env:RUNNER_TEMP 'memolex-translation.key'
-          if ([string]::IsNullOrWhiteSpace($env:MEMOLEX_DEEPL_KEY)) { throw 'The release translation key is missing.' }
-          [IO.File]::WriteAllText($keyFile, $env:MEMOLEX_DEEPL_KEY)
-          try {
-            ./tools/build_release.ps1 -DataDirectory $dictionary -OutputDirectory $payload -DeepLKeyFile $keyFile
-          } finally {
-            Remove-Item -LiteralPath $keyFile -Force
-          }
+          # No translation key ships with the app; the offline engine is fetched and verified by the build.
+          ./tools/build_release.ps1 -DataDirectory $dictionary -OutputDirectory $payload
           $versionInfo = (Get-Item -LiteralPath (Join-Path $payload 'app/MemoLex.exe')).VersionInfo.ProductVersion
           if ($versionInfo -ne "$version+$env:GITHUB_SHA") { throw 'Wrong Windows source revision.' }
           dotnet tool install wix --version 5.0.2 --tool-path $wix

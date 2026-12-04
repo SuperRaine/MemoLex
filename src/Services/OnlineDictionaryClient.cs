@@ -43,7 +43,7 @@ internal sealed class OnlineDictionaryClient : IDisposable
             Timeout = Timeout.InfiniteTimeSpan,
             MaxResponseContentBufferSize = 256 * 1024
         };
-        var version = typeof(OnlineDictionaryClient).Assembly.GetName().Version?.ToString(3) ?? "2.6.13";
+        var version = typeof(OnlineDictionaryClient).Assembly.GetName().Version?.ToString(3) ?? "2.6.14";
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"MemoLex/{version} (https://github.com/SuperRaine/MemoLex)");
     }
 
@@ -86,8 +86,9 @@ internal sealed class OnlineDictionaryClient : IDisposable
                 : match.Senses.GroupBy(sense => sense.PartOfSpeech)
                     .Select(group => new Gloss(group.Key, string.Join('\n', group.Select(sense => sense.Text))))
                     .ToArray();
+            // Glosses never start a model download; a missing model simply means no online definition.
             var result = await _translation.TranslateBatchAsync(groups.Select(group => group.Text).ToArray(),
-                cancellationToken: token).ConfigureAwait(false);
+                cancellationToken: token, allowModelDownload: false).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             // A translation can merge or split lines, so keep each category tied to its own request item.
             var pieces = groups.Zip(result.Texts, (group, text) => new Gloss(group.PartOfSpeech,

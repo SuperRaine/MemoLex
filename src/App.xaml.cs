@@ -42,8 +42,32 @@ public partial class App : Application
                 result["chineseReverseCheck"]=reverse.Items.Any(item=>item.Word=="happy")&&reverse.Items.Any(item=>item.Word=="cheerful");
                 result["chineseDefinitionCheck"]=reverse.Items.All(item=>item.Meaning==dictionary.Lookup(item.Word)?.translation);
                 var mnemonics=new MnemonicStore(Path.Combine(Path.GetTempPath(),"MemoLex-smoke-"+Guid.NewGuid().ToString("N"),"unused.json"));await mnemonics.LoadAsync();
-                using var translation = new TranslationClient();
-                result["translationProvider"] = translation.PreferredProvider;
+                result["offlineEngineFiles"]=Desktop.DesktopTranslation.EngineFilesPresent;
+                result["offlineModelBundled"]=Desktop.DesktopTranslation.CreateModelStore().IsBundled(OfflineModels.EnglishToChinese);
+                if(!e.Args.Contains("--skip-offline-translation"))
+                {
+                    using var engine=new Desktop.BergamotTranslator(Dispatcher,Desktop.DesktopTranslation.CreateModelStore());
+                    using var translation=new TranslationClient(()=>null,engine);
+                    result["translationProvider"]=translation.PreferredProvider;
+                    try
+                    {
+                        using var budget=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                        var sample=await translation.TranslateAsync("Reading widely is the best way to learn new words.","en|zh-CN",budget.Token);
+                        result["offlineTranslation"]=sample.Text;
+                    }
+                    catch(Exception error){result["offlineTranslation"]=null;result["offlineTranslationError"]=error.Message;}
+                    if(e.Args.Contains("--offline-zh-en"))
+                    {
+                        // Opt-in: exercises the on-demand Chinese-to-English model download (MEMOLEX_TRANSLATION_MODEL_BASE can point it at a local server).
+                        try
+                        {
+                            using var budget=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+                            var sample=await translation.TranslateAsync("广泛阅读是学习新单词的最佳方式。","zh-CN|en",budget.Token);
+                            result["offlineChineseToEnglish"]=sample.Text;
+                        }
+                        catch(Exception error){result["offlineChineseToEnglish"]=null;result["offlineChineseToEnglishError"]=error.Message;}
+                    }
+                }
                 result["localMnemonicCount"]=mnemonics.BundledCount;
                 result["localMnemonicCheck"]=mnemonics.BundledCount>=10613
                     &&mnemonics.Get("taste").Any(note=>note.Text.Contains("test")&&note.Text.Contains("tasty"))
@@ -59,7 +83,9 @@ public partial class App : Application
                     result["notepadCount"] = (await api.ListNotepadsAsync()).Count;
                     result["noteCount"] = word == null ? null : (await api.GetNotesAsync(word.Id)).Count;
                 }
-                result["ok"] = dictionary.Count > 1000 && result["apple"] != null && (bool)result["missing"]! && (bool)result["synonymCheck"]! && (bool)result["relatedPhraseCheck"]! && (bool)result["chineseReverseCheck"]!&&(bool)result["chineseDefinitionCheck"]!&&(bool)result["localMnemonicCheck"]!;
+                result["ok"] = dictionary.Count > 1000 && result["apple"] != null && (bool)result["missing"]! && (bool)result["synonymCheck"]! && (bool)result["relatedPhraseCheck"]! && (bool)result["chineseReverseCheck"]!&&(bool)result["chineseDefinitionCheck"]!&&(bool)result["localMnemonicCheck"]!
+                    &&result["offlineEngineFiles"] is true&&result["offlineModelBundled"] is true
+                    &&(e.Args.Contains("--skip-offline-translation")||result["offlineTranslation"] is string offline&&ChineseReverseSearch.ContainsChinese(offline));
                 if(e.Args.Contains("--dependencies")){var dependencies=await Desktop.DependencyProbe.RunAsync();result["dependencies"]=dependencies;result["ok"]=result["ok"] is true&&dependencies["ok"] is true;}
             }
             catch (Exception ex) { result["ok"] = false; result["errorType"] = ex.GetType().Name; }
@@ -82,5 +108,7 @@ public partial class App : Application
         };
         MainWindow = new MainWindow(allowCloud: !e.Args.Contains("--offline"));
         MainWindow.Show();
+        // Earlier versions' unpacked runtimes (about 160 MB each) are removed once this one is up.
+        BundleRuntimeCleanup.StartInBackground(TimeSpan.FromSeconds(20));
     }
 }

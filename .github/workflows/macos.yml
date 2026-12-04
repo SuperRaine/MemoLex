@@ -42,16 +42,8 @@ jobs:
           unzip -q "$DATA_DIR/windows.zip" 'MemoLex/app/data/*' 'MemoLex/app/ThirdParty/*' -d "$DATA_DIR"
           printf 'MEMOLEX_DATA_ROOT=%s\n' "$DATA_DIR/MemoLex/app" >> "$GITHUB_ENV"
       - name: Build universal app and packages
-        env:
-          MEMOLEX_DEEPL_KEY: ${{ inputs.draft_tag != '' && secrets.MEMOLEX_DEEPL_KEY || '' }}
         run: |
-          if [ -n "${MEMOLEX_DEEPL_KEY:-}" ]; then
-            key_file="$(mktemp -t memolex-deepl)"
-            trap 'rm -f "$key_file"' EXIT
-            printf '%s' "$MEMOLEX_DEEPL_KEY" > "$key_file"
-            export MEMOLEX_DEEPL_KEY_FILE="$key_file"
-          fi
-          unset MEMOLEX_DEEPL_KEY
+          # No translation key ships with the app; the offline engine is fetched and verified by the build.
           bash macos/build.sh
       - name: Upload Mac packages
         uses: actions/upload-artifact@v7

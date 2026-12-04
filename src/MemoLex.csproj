@@ -8,12 +8,21 @@
     <Nullable>enable</Nullable>
     <AssemblyName>MemoLex</AssemblyName>
     <RootNamespace>MemoLex</RootNamespace>
-    <Version>2.6.13</Version>
+    <Version>2.6.14</Version>
     <Product>墨墨搜词 MemoLex</Product>
     <Description>离线英汉查词与墨墨云词本</Description>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <MemoLexDeepLKeyFile Condition="'$(MemoLexDeepLKeyFile)' == ''">$(MSBuildThisFileDirectory)Private/DeepL.key</MemoLexDeepLKeyFile>
+    <!-- The interface is Chinese only: skip the framework's other translated resources. -->
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
+  <!-- Keep the package lean: the app is 64-bit only, so the 32-bit OCR libraries and the debugger's symbol reader never load. -->
+  <Target Name="DropUnusedPublishFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_UnusedPublishFile Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('/', '\').StartsWith('x86\'))" />
+      <_UnusedPublishFile Include="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)' == 'Microsoft.DiaSymReader.Native.amd64'" />
+      <ResolvedFileToPublish Remove="@(_UnusedPublishFile)" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
@@ -29,7 +38,6 @@
     <EmbeddedResource Include="Desktop/update.ps1" LogicalName="MemoLex.update.ps1" />
     <EmbeddedResource Include="Assets/official-password-form.js" LogicalName="MemoLex.official-password-form.js" />
     <EmbeddedResource Include="Assets/derivative-parts.tsv" LogicalName="MemoLex.DerivativeParts.tsv" />
-    <EmbeddedResource Include="$(MemoLexDeepLKeyFile)" LogicalName="MemoLex.DeepL.key" Condition="Exists('$(MemoLexDeepLKeyFile)')" />
     <Content Include="Native/*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="ThirdParty/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Content Include="Bootstrapper/MicrosoftEdgeWebview2Setup.exe" Link="browser-setup.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('Bootstrapper/MicrosoftEdgeWebview2Setup.exe')" />

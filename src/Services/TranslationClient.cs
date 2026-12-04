@@ -1,64 +1,60 @@
-using System.IO;
-using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace MemoLex.Services;
 
 public class TranslationException(string message) : Exception(message);
-public sealed record TranslationResult(string Text, string Provider);
-internal sealed record TranslationBatchResult(IReadOnlyList<string> Texts, string Provider);
 
+/// <param name="Offline">True when the basic offline engine produced the text.</param>
+/// <param name="Notice">Why the configured online API was skipped, when it was.</param>
+public sealed record TranslationResult(string Text, string Provider, bool Offline = false, string? Notice = null);
+internal sealed record TranslationBatchResult(IReadOnlyList<string> Texts, string Provider, bool Offline = false, string? Notice = null);
+
+/// <summary>
+/// Paragraph translation. The user's own online API is tried first when one is configured;
+/// the basic offline engine answers otherwise, and whenever the online API fails.
+/// No translation key ships with the app.
+/// </summary>
 public sealed class TranslationClient : IDisposable
 {
-    private const int ResponseLimit = 1024 * 1024;
-    private const int BackupConcurrency = 4;
-    private const string DeepL = "DeepL";
-    private const string Backup = "MyMemory";
-
     private readonly HttpClient _http;
     private readonly object _state = new();
-    private readonly SemaphoreSlim _backupSlots = new(BackupConcurrency);
     private readonly Dictionary<CacheKey, TranslationBatchResult> _cache = new();
-    private readonly Func<string?> _deepLKey;
-    private readonly TimeSpan _deepLTimeout, _retryCooldown;
+    private readonly Func<TranslationApiConfig?> _config;
+    private readonly IOfflineTranslator? _offline;
+    private readonly TimeSpan _retryCooldown;
     private DateTimeOffset _retryAfter;
-    private string? _failedCredential;
+    private string? _failedCredential, _failedMessage;
 
-    public string PreferredProvider => string.IsNullOrEmpty(_deepLKey()) ? Backup : DeepL;
+    public TranslationClient(Func<TranslationApiConfig?> config, IOfflineTranslator? offline)
+        : this(config, offline, new HttpClientHandler { AllowAutoRedirect = false }) { }
 
-    public TranslationClient() : this(BundledTranslationKey.Get) { }
-
-    public TranslationClient(Func<string?> keyProvider)
-        : this(new HttpClientHandler { AllowAutoRedirect = false }, keyProvider) { }
-
-    internal TranslationClient(HttpMessageHandler handler, Func<string?>? keyProvider = null,
-        TimeSpan? deepLTimeout = null, TimeSpan? retryCooldown = null)
+    internal TranslationClient(Func<TranslationApiConfig?> config, IOfflineTranslator? offline, HttpMessageHandler handler,
+        TimeSpan? retryCooldown = null)
     {
-        _http = new HttpClient(handler)
-        {
-            BaseAddress = new Uri("https://api.mymemory.translated.net/"),
-            Timeout = Timeout.InfiniteTimeSpan
-        };
-        _deepLKey = keyProvider ?? (() => null);
-        _deepLTimeout = deepLTimeout ?? TimeSpan.FromSeconds(6);
+        _http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        _config = config;
+        _offline = offline;
         _retryCooldown = retryCooldown ?? TimeSpan.FromSeconds(25);
         var version = typeof(TranslationClient).Assembly.GetName().Version?.ToString(3);
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("MemoLex/" + version);
     }
 
+    private TranslationApiConfig? Online => _config() is { IsUsable: true } config ? config : null;
+    public bool HasOnlineApi => Online != null;
+    public bool HasOfflineEngine => _offline != null;
+    public string PreferredProvider => Online is { } config ? TranslationProviderCatalog.DisplayName(config.Provider)
+        : _offline != null ? TranslationProviderCatalog.OfflineName : "";
+
     public async Task<TranslationResult> TranslateAsync(string text, string pair = "en|zh-CN",
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<string>? status = null)
     {
-        var result = await TranslateBatchAsync([text], pair, cancellationToken).ConfigureAwait(false);
-        return new TranslationResult(result.Texts[0], result.Provider);
+        var result = await TranslateBatchAsync([text], pair, cancellationToken, status).ConfigureAwait(false);
+        return new TranslationResult(result.Texts[0], result.Provider, result.Offline, result.Notice);
     }
 
     internal async Task<TranslationBatchResult> TranslateBatchAsync(IReadOnlyList<string> texts, string pair = "en|zh-CN",
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<string>? status = null, bool allowModelDownload = true)
     {
         if (texts.Count is 0 or > 50 || texts.Any(string.IsNullOrWhiteSpace) || texts.Sum(text => (long)text.Length) > 5000)
             throw new ArgumentException("请输入 1–5000 个字符的段落。");
@@ -67,32 +63,76 @@ public sealed class TranslationClient : IDisposable
         cancellationToken.ThrowIfCancellationRequested();
 
         var content = texts.Count == 1 ? texts[0] : JsonSerializer.Serialize(texts);
-        var secret = _deepLKey();
-        if (!string.IsNullOrEmpty(secret))
+        string? notice = null;
+        if (Online is { } config)
         {
-            var credential = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
+            var credential = config.Fingerprint;
             var primary = new CacheKey(pair, content, texts.Count, credential);
             if (Cached(primary) is { } previous) return previous;
-            if (CanUseDeepL(credential))
+            if (CanUseOnline(credential, out var pausedMessage))
             {
                 try
                 {
-                    var translated = await TranslateDeepLAsync(texts, pair, secret, cancellationToken).ConfigureAwait(false);
-                    return Remember(primary, new TranslationBatchResult(translated, DeepL));
+                    var translated = await TranslateOnlineAsync(config, texts, pair, cancellationToken).ConfigureAwait(false);
+                    return Remember(primary, new TranslationBatchResult(translated, TranslationProviderCatalog.DisplayName(config.Provider)));
                 }
-                catch (DeepLUnavailable error)
+                catch (OnlineTranslationUnavailable error)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    PauseDeepL(credential, error.RetryAfter ?? _retryCooldown);
+                    Pause(credential, error.RetryAfter ?? _retryCooldown, error.Message);
+                    notice = error.Message;
                 }
             }
+            else notice = pausedMessage;
         }
 
-        var fallback = new CacheKey(pair, content, texts.Count, "");
-        if (Cached(fallback) is { } remembered) return remembered;
-        var backupTexts = await Task.WhenAll(texts.Select(text => TranslateBackupAsync(text, pair, cancellationToken)))
-            .ConfigureAwait(false);
-        return Remember(fallback, new TranslationBatchResult(backupTexts, Backup));
+        if (_offline == null)
+            throw new TranslationException(notice ?? "请先在设置的「翻译」页面配置在线翻译 API。");
+        var fallback = new CacheKey(pair, content, texts.Count, "offline");
+        if (Cached(fallback) is { } remembered) return remembered with { Notice = notice };
+        var plan = OfflineTextShaping.Split(texts);
+        string[] lines;
+        try
+        {
+            lines = plan.Lines.Count == 0 ? []
+                : await _offline.TranslateAsync(plan.Lines, pair, allowModelDownload, status, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OfflineModelMissingException error) { throw new TranslationException(notice == null ? error.Message : notice + error.Message); }
+        if (lines.Length != plan.Lines.Count || lines.Any(line => line == null))
+            throw new TranslationException("基础离线引擎没有返回完整译文，请重试。");
+        if (pair == "en|zh-CN") lines = lines.Select(OfflineTextShaping.TidyChinese).ToArray();
+        var rebuilt = plan.Rebuild(lines);
+        return Remember(fallback, new TranslationBatchResult(rebuilt, TranslationProviderCatalog.OfflineName, true)) with { Notice = notice };
+    }
+
+    /// <summary>Checks a configuration from the settings page, without touching the cache or the pause state.</summary>
+    public async Task<string> TestAsync(TranslationApiConfig config, CancellationToken token)
+    {
+        if (!config.IsUsable) throw new TranslationException("请先填写必填项。");
+        try
+        {
+            var result = await TranslateOnlineAsync(config, ["Reading widely is the best way to learn new words."], "en|zh-CN", token)
+                .ConfigureAwait(false);
+            return result[0];
+        }
+        catch (OnlineTranslationUnavailable error) { throw new TranslationException(error.Message); }
+    }
+
+    private async Task<string[]> TranslateOnlineAsync(TranslationApiConfig config, IReadOnlyList<string> texts, string pair,
+        CancellationToken cancellation)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(config.Provider == "openai" ? TimeSpan.FromSeconds(60) : TimeSpan.FromSeconds(15));
+        try
+        {
+            var result = await OnlineTranslators.TranslateAsync(_http, config, texts, pair, timeout.Token).ConfigureAwait(false);
+            cancellation.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            throw new OnlineTranslationUnavailable(TranslationProviderCatalog.DisplayName(config.Provider) + "未能及时返回。");
+        }
     }
 
     private TranslationBatchResult? Cached(CacheKey key)
@@ -105,208 +145,36 @@ public sealed class TranslationClient : IDisposable
         lock (_state)
         {
             if (_cache.Count >= 64) _cache.Remove(_cache.Keys.First());
-            return _cache[key] = result;
+            return _cache[key] = result with { Notice = null };
         }
     }
 
-    private bool CanUseDeepL(string credential)
+    private bool CanUseOnline(string credential, out string? message)
     {
-        lock (_state) return _failedCredential != credential || DateTimeOffset.UtcNow >= _retryAfter;
+        lock (_state)
+        {
+            var paused = _failedCredential == credential && DateTimeOffset.UtcNow < _retryAfter;
+            message = paused ? _failedMessage : null;
+            return !paused;
+        }
     }
 
-    private void PauseDeepL(string credential, TimeSpan interval)
+    private void Pause(string credential, TimeSpan interval, string message)
     {
         lock (_state)
         {
             var until = DateTimeOffset.UtcNow + interval;
+            _failedMessage = message;
             if (_failedCredential == credential && until <= _retryAfter) return;
             _failedCredential = credential;
             _retryAfter = until;
         }
     }
 
-    private async Task<string[]> TranslateDeepLAsync(IReadOnlyList<string> texts, string pair, string secret,
-        CancellationToken cancellation)
+    /// <summary>Lets a changed configuration be tried again at once.</summary>
+    public void ResetOnlinePause()
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        timeout.CancelAfter(_deepLTimeout);
-        try
-        {
-            var endpoint = secret.EndsWith(":fx", StringComparison.Ordinal)
-                ? "https://api-free.deepl.com/v2/translate" : "https://api.deepl.com/v2/translate";
-            using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-            request.Headers.Authorization = new AuthenticationHeaderValue("DeepL-Auth-Key", secret);
-            request.Content = new StringContent(JsonSerializer.Serialize(new
-            {
-                text = texts,
-                source_lang = pair == "en|zh-CN" ? "EN" : "ZH",
-                target_lang = pair == "en|zh-CN" ? "ZH-HANS" : "EN-US",
-                preserve_formatting = true
-            }), Encoding.UTF8, "application/json");
-
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
-                .ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                TimeSpan? retryAfter = (int)response.StatusCode switch
-                {
-                    401 or 403 or 456 => TimeSpan.FromMinutes(5),
-                    429 when response.Headers.RetryAfter?.Delta is { } delay =>
-                        TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds, 10, 120)),
-                    _ => null
-                };
-                throw new DeepLUnavailable(retryAfter);
-            }
-
-            using var json = await ReadJsonAsync(response, timeout.Token).ConfigureAwait(false);
-            if (json.RootElement.ValueKind != JsonValueKind.Object
-                || !json.RootElement.TryGetProperty("translations", out var results)
-                || results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != texts.Count)
-                throw new DeepLUnavailable();
-
-            var translations = new string[texts.Count];
-            var index = 0;
-            foreach (var item in results.EnumerateArray())
-            {
-                if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("text", out var value)
-                    || value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
-                    throw new DeepLUnavailable();
-                translations[index++] = value.GetString()!;
-            }
-            cancellation.ThrowIfCancellationRequested();
-            return translations;
-        }
-        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
-        {
-            throw new DeepLUnavailable();
-        }
-        catch (Exception error) when (error is HttpRequestException or IOException or JsonException)
-        {
-            throw new DeepLUnavailable();
-        }
-    }
-
-    private async Task<string> TranslateBackupAsync(string text, string pair, CancellationToken cancellation)
-    {
-        var segments = SplitSegments(text);
-        var translations = new string[segments.Count];
-        using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        budget.CancelAfter(TimeSpan.FromSeconds(12));
-        try
-        {
-            await Parallel.ForEachAsync(Enumerable.Range(0, segments.Count),
-                new ParallelOptions { MaxDegreeOfParallelism = BackupConcurrency, CancellationToken = budget.Token },
-                async (index, token) =>
-                {
-                    var content = segments[index].Trim();
-                    if (content.Length == 0) return;
-                    translations[index] = await TranslateSegmentAsync(content, pair, token).ConfigureAwait(false);
-                }).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
-        {
-            throw new TranslationException("翻译服务未能及时返回，请重试。");
-        }
-
-        cancellation.ThrowIfCancellationRequested();
-        var result = new StringBuilder();
-        for (var index = 0; index < segments.Count; index++)
-        {
-            var segment = segments[index];
-            if (translations[index] is not { } translated)
-            {
-                result.Append(segment);
-                continue;
-            }
-            result.Append(segment.AsSpan(0, segment.Length - segment.TrimStart().Length));
-            if (pair == "zh-CN|en" && result.Length > 0 && char.IsAsciiLetterOrDigit(result[^1])
-                && char.IsAsciiLetterOrDigit(translated[0])) result.Append(' ');
-            result.Append(translated);
-            result.Append(segment.AsSpan(segment.TrimEnd().Length));
-        }
-        return result.ToString();
-    }
-
-    private async Task<string> TranslateSegmentAsync(string content, string pair, CancellationToken cancellation)
-    {
-        await _backupSlots.WaitAsync(cancellation).ConfigureAwait(false);
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-        timeout.CancelAfter(TimeSpan.FromSeconds(5));
-        try
-        {
-            using var response = await _http.GetAsync(
-                "get?q=" + Uri.EscapeDataString(content) + "&langpair=" + Uri.EscapeDataString(pair),
-                HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
-            if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.Forbidden)
-                throw new TranslationException("备用翻译服务已限流或达到额度，请稍后重试。");
-            if (!response.IsSuccessStatusCode)
-                throw new TranslationException("备用翻译服务暂时不可用，请稍后重试。");
-
-            using var json = await ReadJsonAsync(response, timeout.Token).ConfigureAwait(false);
-            var root = json.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-                throw new TranslationException("备用翻译服务未返回有效译文，请重试。");
-            var status = root.TryGetProperty("responseStatus", out var code) ? code.ToString() : "";
-            if (status is "403" or "429"
-                || root.TryGetProperty("quotaFinished", out var quota) && quota.ValueKind == JsonValueKind.True)
-                throw new TranslationException("备用翻译服务已限流或达到额度，请稍后重试。");
-            if (status != "200" || !root.TryGetProperty("responseData", out var data)
-                || data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("translatedText", out var translated)
-                || translated.ValueKind != JsonValueKind.String)
-                throw new TranslationException("备用翻译服务未返回有效译文，请重试。");
-
-            var decoded = WebUtility.HtmlDecode(translated.GetString());
-            if (string.IsNullOrWhiteSpace(decoded))
-                throw new TranslationException("备用翻译服务未返回有效译文，请重试。");
-            return decoded;
-        }
-        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
-        {
-            throw new TranslationException("翻译服务未能及时返回，请重试。");
-        }
-        catch (Exception error) when (error is HttpRequestException or IOException or JsonException)
-        {
-            throw new TranslationException("暂未获取到译文，请检查网络后重试。");
-        }
-        finally
-        {
-            _backupSlots.Release();
-        }
-    }
-
-    private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response, CancellationToken token)
-    {
-        await response.Content.LoadIntoBufferAsync(ResponseLimit).WaitAsync(token).ConfigureAwait(false);
-        await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: token).ConfigureAwait(false);
-    }
-
-    internal static IReadOnlyList<string> SplitSegments(string text)
-    {
-        var result = new List<string>();
-        var start = 0;
-        while (start < text.Length)
-        {
-            var bytes = 0;
-            var end = start;
-            var boundary = -1;
-            foreach (var rune in text.AsSpan(start).EnumerateRunes())
-            {
-                if (bytes + rune.Utf8SequenceLength > 450) break;
-                bytes += rune.Utf8SequenceLength;
-                end += rune.Utf16SequenceLength;
-                if (rune.Value is ' ' or '\n' or '.' or '?' or '!' or '。' or '？' or '！') boundary = end;
-            }
-            if (end < text.Length && boundary > start + (end - start) / 2) end = boundary;
-            result.Add(text[start..end]);
-            start = end;
-        }
-        return result;
-    }
-
-    private sealed class DeepLUnavailable(TimeSpan? retryAfter = null) : Exception
-    {
-        internal TimeSpan? RetryAfter { get; } = retryAfter;
+        lock (_state) { _failedCredential = null; _failedMessage = null; _retryAfter = default; }
     }
 
     private readonly record struct CacheKey(string Pair, string Text, int TextCount, string Credential);

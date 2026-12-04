@@ -6,7 +6,6 @@
     [string]$OutputDirectory,
     [string]$SigningThumbprint,
     [string]$SignToolCommand='signtool.exe',
-    [string]$DeepLKeyFile,
     [switch]$SkipContentTests
 )
 $ErrorActionPreference='Stop'
@@ -20,12 +19,6 @@ $destination=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}else{
 if(Test-Path -LiteralPath (Join-Path $destination 'MemoLex.runtimeconfig.json')){throw 'Use a fresh output directory for the compact package layout.'}
 $runtime=Join-Path $destination 'app'
 if(-not $IncludeBrowserRuntime -and (Test-Path -LiteralPath (Join-Path $runtime 'webview2'))){throw 'The build folder contains an optional runtime from an earlier full build. Use a fresh build folder.'}
-$translationArguments=@()
-if($DeepLKeyFile) {
-    $keyPath=(Resolve-Path -LiteralPath $DeepLKeyFile).Path
-    if(-not (Test-Path -LiteralPath $keyPath -PathType Leaf)){throw 'The DeepL key file is missing.'}
-    $translationArguments+="-p:MemoLexDeepLKeyFile=$keyPath"
-}
 $contentTests=Join-Path $repo 'tests/MemoLex.ContentTests/MemoLex.ContentTests.csproj'
 # The tests stay on the development machine (tests/ is not in the repository), so CI builds skip them.
 if(-not $SkipContentTests -and (Test-Path -LiteralPath $contentTests -PathType Leaf)){
@@ -33,7 +26,7 @@ if(-not $SkipContentTests -and (Test-Path -LiteralPath $contentTests -PathType L
     & $DotnetCommand run --project $contentTests -c Release -- $data
     if($LASTEXITCODE -ne 0){throw '内容检查未通过'}
 }
-& $DotnetCommand publish (Join-Path $repo 'src/MemoLex.csproj') -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=8.0.34 -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $runtime @translationArguments
+& $DotnetCommand publish (Join-Path $repo 'src/MemoLex.csproj') -c Release -r win-x64 --self-contained true -p:RuntimeFrameworkVersion=8.0.34 -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:DebugType=None -p:DebugSymbols=false -o $runtime
 if($LASTEXITCODE -ne 0){throw 'Application build failed'}
 $targetData=Join-Path $runtime 'data'
 $stagedData=Join-Path ([IO.Path]::GetTempPath()) ('MemoLex-dictionary-'+[guid]::NewGuid().ToString('N'))
@@ -50,6 +43,9 @@ if($IncludeBrowserRuntime -and (Test-Path -LiteralPath (Join-Path $WebViewDirect
     $webviewTarget=Join-Path $runtime 'webview2';New-Item -ItemType Directory -Path $webviewTarget -Force | Out-Null
     Copy-Item -Path (Join-Path $WebViewDirectory '*') -Destination $webviewTarget -Recurse -Force
 }elseif($IncludeBrowserRuntime){throw 'An optional browser runtime was requested but was not supplied.'}
+# The basic offline translation engine (Bergamot) and the bundled English-to-Chinese model, pinned by SHA-256.
+python (Join-Path $PSScriptRoot 'fetch_translation_assets.py') --stage $targetData
+if($LASTEXITCODE -ne 0){throw 'Offline translation engine preparation failed'}
 foreach($file in Get-ChildItem -LiteralPath (Join-Path $repo 'mnemonics') -File){
     if($file.Name -in @('mnemonics.json','mnemonics.meta.json','mnemonics.revisions.json','mnemonics.sources.json','Mnemonics-CC-BY-SA-3.0.txt','README-Mnemonics.txt')){Copy-Item -LiteralPath $file.FullName -Destination $targetData -Force}
 }
@@ -69,8 +65,7 @@ python @manifestArguments
 if($LASTEXITCODE -ne 0){throw 'Package inventory failed'}
 $application=Start-Process -FilePath (Join-Path $destination 'MemoLex.exe') -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
 if(-not $application.WaitForExit(30000) -or $application.ExitCode -ne 0){throw 'Offline verification failed'}
-if($DeepLKeyFile -or (Test-Path -LiteralPath (Join-Path $repo 'src/Private/DeepL.key') -PathType Leaf)) {
-    $smoke=Get-Content -LiteralPath (Join-Path $runtime 'smoke-test.json') -Raw | ConvertFrom-Json
-    if($smoke.translationProvider -ne 'DeepL'){throw 'The DeepL key was not loaded by the packaged app.'}
-}
+$smoke=Get-Content -LiteralPath (Join-Path $runtime 'smoke-test.json') -Raw | ConvertFrom-Json
+if(-not $smoke.offlineTranslation){throw 'The basic offline translation engine did not translate in the packaged app.'}
+Write-Output ('Offline translation check: '+$smoke.offlineTranslation)
 Write-Output "Portable files: $destination"

@@ -18,6 +18,10 @@ struct CoreFailure: LocalizedError {
     private var accountRequests: [String: Int] = [:]
     var accountKey = ""
     var onUnauthorized: (() -> Void)?
+    /// Requests from the core that only the app can answer, such as running the offline engine.
+    var onCallback: ((String, J) async throws -> J)?
+    /// One-way notices from the core, such as model download progress.
+    var onEvent: ((String, J) -> Void)?
     private(set) var started = false
     private var accountGeneration = 0
     private var endedUnexpectedly = false
@@ -101,6 +105,10 @@ struct CoreFailure: LocalizedError {
         while let newline = buffer.firstIndex(of: 10) {
             let line = buffer.prefix(upTo: newline); buffer.removeSubrange(...newline)
             guard let response = try? JSONDecoder().decode(J.self, from: line) else { continue }
+            let callback = response["callback"].text
+            if !callback.isEmpty { answer(callback, method: response["method"].text, parameters: response["params"]); continue }
+            let event = response["event"].text
+            if !event.isEmpty { onEvent?(event, response["payload"]); continue }
             let id = response["id"].text
             if response["error"] != .null {
                 let error = CoreFailure(code: response["error"]["code"].text, message: response["error"]["message"].text)
@@ -110,6 +118,21 @@ struct CoreFailure: LocalizedError {
                 }
                 finish(id, .failure(error))
             } else { finish(id, .success(response["result"])) }
+        }
+    }
+    private func answer(_ callback: String, method: String, parameters: J) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            var reply: [String: J] = ["id": .string(callback)]
+            do {
+                guard let handler = self.onCallback else { throw CoreFailure(code: "callback", message: "暂时无法完成这项操作，请重试。") }
+                reply["result"] = try await handler(method, parameters)
+            } catch {
+                reply["error"] = .string(error.localizedDescription)
+            }
+            let message = J.object(["id": .string(UUID().uuidString), "method": .string("callback.result"), "params": .object(reply)])
+            guard self.started, let data = try? JSONEncoder().encode(message) else { return }
+            try? self.input.fileHandleForWriting.write(contentsOf: data + Data([10]))
         }
     }
     private func finish(_ id: String, _ result: Result<J, Error>) {

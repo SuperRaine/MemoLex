@@ -85,6 +85,15 @@ enum EnglishAccent: String, CaseIterable {
     @Published var translationDirection = "en|zh-CN"
     @Published var translationProvider = ""
     @Published var translating = false
+    /// True when the basic offline engine produced the current translation.
+    @Published var translationOffline = false
+    /// Why the configured online API was skipped for the current translation.
+    @Published var translationNotice = ""
+    /// Progress such as starting the engine or downloading a model.
+    @Published var translationStatus = ""
+    @Published var translationState: J = .null
+    @Published var translationModelStatus = ""
+    let offlineEngine = OfflineEngine()
     @Published var accounts: [SavedAccount] = []
     @Published var activeAccountID = ""
     @Published var loggedIn = false
@@ -168,6 +177,7 @@ enum EnglishAccent: String, CaseIterable {
         history = load("history.json", as: [SearchRecord].self) ?? []
         activeAccountID = UserDefaults.standard.string(forKey: "activeAccount") ?? ""
         core.onUnauthorized = { [weak self] in self?.expireAccount() }
+        wireTranslationEngine()
         preferencesObserver = preferences.objectWillChange.sink { [weak self] _ in self?.schedulePreferencesSave() }
         updates = MacUpdates(preferences: preferences)
     }
@@ -191,6 +201,7 @@ enum EnglishAccent: String, CaseIterable {
         do {
             let metadata = try await core.request("initialize")
             wordCount = metadata["wordCount"].integer; translationProvider = metadata["translationProvider"].text
+            Task { await configureTranslation() }
             ready = true; status = metadata["warning"].text.isEmpty ? "词库已就绪。" : metadata["warning"].text
             Task {
                 await refreshContextSentences()
@@ -1158,18 +1169,20 @@ enum EnglishAccent: String, CaseIterable {
         let version = translationVersion
         let input = translationInput, direction = translationDirection
         translating = true; translationSource = input; translationOutput = ""; translationProvider = ""; extractedWords = []
-        let request = Task { try await core.request("translate", ["text": .string(input), "direction": .string(direction)], timeout: 22) }
+        translationOffline = false; translationNotice = ""; translationStatus = ""
+        let request = Task { try await core.request("translate", ["text": .string(input), "direction": .string(direction)], timeout: 600) }
         translationTask = request
         do {
             let result = try await request.value
             guard version == translationVersion else { return }
             translationOutput = result["text"].text; translationProvider = result["provider"].text
+            translationOffline = result["offline"].flag; translationNotice = result["notice"].text; translationStatus = ""
             if navigation.indices.contains(navigationIndex), page == .translation { navigation[navigationIndex] = .init(page: .translation, query: "段落翻译", input: input, translated: translationOutput, direction: direction) }
             let englishCorpus = direction == "zh-CN|en" ? translationOutput : input
             if let extracted = try? await core.request("translation.extract", ["text": .string(englishCorpus), "limit": .number(24)]), version == translationVersion {
                 extractedWords = extracted.list
             }
-        } catch { if version == translationVersion { fail(error) } }
+        } catch { if version == translationVersion { translationStatus = ""; fail(error) } }
         if version == translationVersion { translating = false; translationTask = nil }
     }
     private func cancelTranslation() {

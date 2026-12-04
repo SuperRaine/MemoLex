@@ -1213,6 +1213,15 @@ private struct TranslationPage: View {
     @State private var batchBusy = false
     @State private var batchStatus = ""
 
+    private var translationHint: String {
+        if model.translating { return model.translationStatus.isEmpty ? "正在翻译…" : model.translationStatus }
+        if !model.translationNotice.isEmpty { return model.translationNotice + "本次已改用基础离线引擎。" }
+        if model.translationOffline && !model.translationOutput.isEmpty {
+            return "点击英文单词查看释义。基础离线引擎的译文仅供参考。配置在线翻译 API 可获得更佳的长难句质量。"
+        }
+        return "点击英文单词查看释义。"
+    }
+
     private var extractedKey: String {
         model.extractedWords.map { $0["word"].text }.joined(separator: ",")
     }
@@ -1231,7 +1240,7 @@ private struct TranslationPage: View {
                     .buttonStyle(MemoButtonStyle(accent: true)).disabled(model.translating)
             }
             TextEditor(text: $model.translationInput).font(.system(size: 15)).padding(8).frame(height: 140).background(Palette.paper, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.border))
-            Text("点击英文单词查看释义。").font(.system(size: 11)).foregroundStyle(Palette.muted)
+            Text(translationHint).font(.system(size: 11)).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(spacing: 14) {
                     Card {
@@ -1248,7 +1257,22 @@ private struct TranslationPage: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("译文").sectionLabel()
+                        HStack(spacing: 8) {
+                            Text("译文").sectionLabel()
+                            if !model.translationOutput.isEmpty && !model.translationProvider.isEmpty {
+                                Text(model.translationProvider)
+                                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.deep)
+                                    .padding(.horizontal, 7).padding(.vertical, 2)
+                                    .background(Palette.wash, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Palette.accent.opacity(0.3)))
+                                    .help(model.translationOffline ? "免费、不联网的基础离线引擎。配置在线翻译 API 可获得更佳的长难句质量。" : "由你配置的在线翻译 API 提供")
+                            }
+                            Spacer()
+                            if !model.translationOutput.isEmpty && model.translationOffline {
+                                Button("配置在线 API") { model.openTranslationSettings() }
+                                    .buttonStyle(PillButtonStyle()).help("配置在线翻译 API 可获得更佳的长难句质量")
+                            }
+                        }
                         if !model.translationOutput.isEmpty {
                             LinkedText(text: model.translationOutput, size: 16).transition(.opacity)
                                 .environment(\.openURL, OpenURLAction { url in

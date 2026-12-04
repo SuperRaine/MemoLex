@@ -3,7 +3,6 @@
     [string]$DataDirectory,
     [string]$DotnetCommand,
     [string]$GhCommand,
-    [string]$DeepLKeyFile,
     [switch]$KeepWinX64PublishCache
 )
 
@@ -120,7 +119,6 @@ with zipfile.ZipFile(src) as zf:
         DotnetCommand   = $dotnet
         OutputDirectory = $payloadDir
     }
-    if ($DeepLKeyFile) { $buildParams['DeepLKeyFile'] = $DeepLKeyFile }
 
     Write-Output '正在构建最新未压缩便携版并执行离线冒烟校验...'
     & (Join-Path $PSScriptRoot 'build_release.ps1') @buildParams
