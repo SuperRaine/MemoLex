@@ -199,7 +199,7 @@ public static partial class MorphemeGroupPractice
         var index = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var questions = new List<MorphemePracticeQuestion>();
         RootAffixEntry? only = null;
-        foreach (var item in mistakes.OrderByDescending(m => m.Weight + random.NextDouble() * 3).Take(Math.Max(1, questionCount)))
+        foreach (var item in MistakeBookStore.PickPriorityItems(mistakes, Math.Max(1, questionCount), excludeReviewedToday: false, random: random))
         {
             var id = item.ContextItemId ?? "";
             if (!id.StartsWith(MistakeBookStore.GuideItemPrefix, StringComparison.Ordinal)) continue;
@@ -243,9 +243,9 @@ public static partial class MorphemeGroupPractice
         if (questions.Count == 0) return null;
         if (questions.Select(q => members[q.Answer].GuideEntryId).Distinct().Count() > 1) only = null;
         var title = questionsPerEntry > 1 && only != null ? $"词根词缀错题 · 「{only.Form}」练这组" : "词根词缀错题 · 随机抽测";
-        // A single entry keeps its no-repeat-in-a-row order; a mixed review is shuffled.
+        // Keep priority order (highest weight first, random tie-break within equal weight).
         return new MorphemePracticeGroup("词根词缀错题", "", members, members.Count,
-            only != null ? questions.ToArray() : questions.OrderBy(_ => random.Next()).ToArray(), title);
+            questions.ToArray(), title);
     }
 
     /// <summary>
@@ -321,7 +321,7 @@ public static partial class MorphemeGroupPractice
             return index[member.Word] = members.Count - 1;
         }
         var questions = new List<MorphemePracticeQuestion>();
-        foreach (var item in mistakes.OrderByDescending(m => m.Weight + random.NextDouble() * 3).Take(Math.Max(1, questionCount)))
+        foreach (var item in MistakeBookStore.PickPriorityItems(mistakes, Math.Max(1, questionCount), excludeReviewedToday: false, random: random))
         {
             var id = item.ContextItemId ?? "";
             if (!id.StartsWith(MistakeBookStore.GroupItemPrefix, StringComparison.Ordinal)) continue;
@@ -340,7 +340,7 @@ public static partial class MorphemeGroupPractice
         }
         if (questions.Count == 0) return null;
         return new MorphemePracticeGroup("练这组错题", "", members, questions.Select(q => q.Answer).Distinct().Count(),
-            questions.OrderBy(_ => random.Next()).ToArray(), "练这组错题 · 随机抽测");
+            questions.ToArray(), "练这组错题 · 随机抽测");
     }
 
     /// <summary>

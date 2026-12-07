@@ -18,6 +18,7 @@ public sealed partial class GitHubUpdateClient:IDisposable
 {
     public const string Repository="https://github.com/SuperRaine/MemoLex";
     internal const string Latest="https://api.github.com/repos/SuperRaine/MemoLex/releases/latest";
+    internal const string SiteLatest="https://memolex.de5.net/dl/latest";
     private const long MaxPackage=2L*1024*1024*1024;
     private readonly HttpClient _http;
     public GitHubUpdateClient():this(new HttpClientHandler{AllowAutoRedirect=false}){}
@@ -31,6 +32,12 @@ public sealed partial class GitHubUpdateClient:IDisposable
         version=new(0,0,0);
         return text!=null&&Regex.IsMatch(text,@"^v?\d{1,5}\.\d{1,5}\.\d{1,5}$",RegexOptions.CultureInvariant)&&Version.TryParse(text.TrimStart('v'),out version!);
     }
+    /// <summary>
+    /// Major version bumps (X.0.0, i.e. latest.Major &gt; current.Major) require a mandatory upgrade
+    /// before the app can continue to be used.
+    /// </summary>
+    public static bool IsMandatoryUpdate(Version current,Version latest)=>latest.Major>current.Major;
+    public static bool IsMandatoryUpdate(Version current,string? latestText)=>TryVersion(latestText,out var latest)&&IsMandatoryUpdate(current,latest);
     public static bool CheckDue(bool enabled,string frequency,DateTimeOffset? lastCheck,DateTimeOffset now,bool startup=false)
     {
         if(!enabled)return false;
@@ -114,8 +121,17 @@ public sealed partial class GitHubUpdateClient:IDisposable
     }
     private async Task<UpdateRelease> ReadApiReleaseAsync(Version? current,CancellationToken token)
     {
-        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(12));
-        var json=await ReadTextAsync(new(Latest),2*1024*1024,timeout.Token);
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(18));
+        string json;
+        try
+        {
+            using var direct=CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);direct.CancelAfter(TimeSpan.FromSeconds(8));
+            json=await ReadTextAsync(new(Latest),2*1024*1024,direct.Token);
+        }
+        catch(Exception error)when(!timeout.IsCancellationRequested&&error is UpdateException or HttpRequestException or OperationCanceledException)
+        {
+            json=await ReadTextAsync(new(SiteLatest),2*1024*1024,timeout.Token);
+        }
         using var document=JsonDocument.Parse(json);var root=document.RootElement;
         if(root.ValueKind!=JsonValueKind.Object||!root.TryGetProperty("tag_name",out var tag)||!TryVersion(tag.GetString(),out var version)||root.GetProperty("draft").GetBoolean()||root.GetProperty("prerelease").GetBoolean())throw new UpdateException("没有可用的正式更新版本。");
         var page=new Uri(Repository+"/releases/tag/"+tag.GetString());

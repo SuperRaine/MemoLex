@@ -22,7 +22,7 @@ internal static class SettingsDialog
     internal const string BugReportUrl=RepositoryUrl+"/issues/new?template=bug_report.yml";
     internal const string FeatureRequestUrl=RepositoryUrl+"/issues/new?template=feature_request.yml";
     internal const string IndependenceNotice="本软件为个人开发的非官方工具，与「墨墨背单词」无隶属关系。";
-    internal static string Version=>typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)??"2.6.14";
+    internal static string Version=>typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)??"2.7.0";
     [Flags]
     private enum SettingsArea { None=0, General=1, Hover=2, Shortcuts=4 }
     public static void Edit(Window owner,TokenStore store,Preferences preferences,Func<Dictionary<string,string>,string?>? validateShortcuts=null,Func<Task>? accountChanged=null,string? initialPage=null,UpdateManager? updates=null,Action? startOnboarding=null,Action? settingsChanged=null,CacheMaintenanceHost? cacheMaintenance=null,TranslationSettingsHost? translation=null)
@@ -349,19 +349,7 @@ internal static class SettingsDialog
                     SetStatus(cacheMaintenance.ClearCategory(captured.Id));
                     RenderCacheCategories();
                 };
-                if(captured.Open is {} open)
-                {
-                    // 「查看」 closes the settings so the list (and what it opens) is not stacked behind them.
-                    var viewBtn=new Button{Content=LocalDataText.View,Style=pillStyle,Padding=new Thickness(11,4,11,4),FontSize=12,Margin=new Thickness(0,0,8,0),IsEnabled=captured.HasData};
-                    viewBtn.Click+=(_,_)=>{dialog.Close();dialog.Dispatcher.BeginInvoke(open);};
-                    var buttons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-                    buttons.Children.Add(viewBtn);buttons.Children.Add(clearBtn);
-                    Grid.SetColumn(buttons,1);row.Children.Add(buttons);
-                }
-                else
-                {
-                    Grid.SetColumn(clearBtn,1);row.Children.Add(clearBtn);
-                }
+                Grid.SetColumn(clearBtn,1);row.Children.Add(clearBtn);
                 var card=new Border{Child=row,CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,9)};
                 card.SetResourceReference(Border.BackgroundProperty,"CardSoftBrush");
                 card.SetResourceReference(Border.BorderBrushProperty,"BorderBrush");

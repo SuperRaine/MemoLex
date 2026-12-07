@@ -62,7 +62,8 @@ internal static class AccountSettingsPanel
                     }
                     finally{refreshing=false;}
                 }
-                headline.Text=active!=null?"当前账号："+active.Name:store.HasExpiredSession?"登录已失效，请重新登录":"还未登录墨墨账号";
+                var autoRunning=owner.Owner is MainWindow {IsAutomaticLoginRunning:true};
+                headline.Text=active!=null?"当前账号："+active.Name:autoRunning?"正在自动登录墨墨账号…":store.HasExpiredSession?"登录已失效，请重新登录":"还未登录墨墨账号";
                 Enable();
             }
             catch{status.Text="无法加载已保存的账号，请稍后重试。";relogin.IsEnabled=remove.IsEnabled=rename.IsEnabled=false;}

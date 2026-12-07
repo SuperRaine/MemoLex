@@ -99,7 +99,7 @@ public partial class MainWindow
             body.Children.Add(heading);
             var matchedMeaning = item.DisplayMatchedMeaning;
             var meaning=new TextBlock {FontSize=13.5,LineHeight=22,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=Themed("#33536B"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,12,0),ToolTip=item.DisplayMeaning};Grid.SetColumn(meaning,1);
-            foreach(var part in TextHighlights.Split(matchedMeaning,new[]{ChineseReverseSearch.Normalize(_chineseQuery)}))
+            foreach(var part in TextHighlights.Split(matchedMeaning,ChineseReverseSearch.HighlightTerms(_chineseQuery)))
                 meaning.Inlines.Add(new Run(part.Text){Background=part.Highlighted?Themed("#D2EFFE"):System.Windows.Media.Brushes.Transparent,Foreground=part.Highlighted?Themed("#085680"):Themed("#33536B"),FontWeight=part.Highlighted?FontWeights.SemiBold:FontWeights.Normal});
             body.Children.Add(meaning);
             var kindBadge=new Border
@@ -136,6 +136,18 @@ public partial class MainWindow
         catch(OperationCanceledException){ }
         catch {if(version==_chineseVersion){ChineseSearchHint.Text="未能加载更多结果，请重试。";MoreChineseResultsButton.IsEnabled=true;}}
     }
+    private WordSuggestionItem[] WrapSuggestions(IEnumerable<string> words)
+    {
+        var lookupCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var h in _preferences.SearchHistory)
+            if (!string.IsNullOrWhiteSpace(h.Word) && !lookupCounts.ContainsKey(h.Word))
+                lookupCounts[h.Word] = h.LookupCount;
+        return words
+            .Where(w => !string.IsNullOrWhiteSpace(w) && !LocalDictionary.ContainsCjk(w))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(w => new WordSuggestionItem(w, lookupCounts.GetValueOrDefault(w)))
+            .ToArray();
+    }
     private async Task UpdateSuggestionsAsync(string query)
     {
         _suggestionCts?.Cancel();_suggestionCts?.Dispose();_suggestionCts=new CancellationTokenSource();var cancellation=_suggestionCts.Token;
@@ -144,10 +156,7 @@ public partial class MainWindow
             var normalized=ExampleText.NormalizeLookup(query);
             var list=_dictionary.Suggest(normalized,25);
             if(list.Count==0&&normalized.Length>=3)list=_dictionary.SuggestSpellingCorrections(normalized,10);
-            var lookupCounts=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
-            foreach(var h in _preferences.SearchHistory)
-                if(!string.IsNullOrWhiteSpace(h.Word)&&!lookupCounts.ContainsKey(h.Word))lookupCounts[h.Word]=h.LookupCount;
-            var wrapped=list.Select(w=>new WordSuggestionItem(w,lookupCounts.GetValueOrDefault(w))).ToArray();
+            var wrapped=WrapSuggestions(list);
             _changingLists=true;SuggestionList.ItemsSource=wrapped;_changingLists=false;return;
         }
         _changingLists=true;SuggestionList.ItemsSource=null;_changingLists=false;
@@ -156,7 +165,8 @@ public partial class MainWindow
             await Task.Delay(220,cancellation);
             var page=await _chinese.SearchAsync(query,10,cancellation);
             if(cancellation.IsCancellationRequested||SearchBox.Text!=query)return;
-            _changingLists=true;SuggestionList.ItemsSource=page.Items;_changingLists=false;
+            var wrapped=WrapSuggestions(page.Items.Select(item=>item.Word));
+            _changingLists=true;SuggestionList.ItemsSource=wrapped;_changingLists=false;
         }
         catch(OperationCanceledException){ }
         catch { }

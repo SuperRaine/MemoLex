@@ -140,7 +140,7 @@ internal sealed class CoreService : IDisposable
     private readonly TranslationClient _translation;
     private readonly OfflineModelStore _models;
     private TranslationApiConfig? _translationApi;
-    private string _updateSource = "ghfast";
+    private string _updateSource = "cnb";
     private readonly PronunciationClient _pronunciation = new();
     private readonly OnlineDictionaryClient _onlineDictionary;
     private readonly Lazy<Task> _ready;
@@ -220,6 +220,7 @@ internal sealed class CoreService : IDisposable
         }
         if (method == "translation.models.download")
         {
+            if (T(p, "updateSource") is { Length: > 0 } source) _updateSource = source;
             var status = new Progress<string>(message => _ = Program.Notify("translation.models.status", new { message }));
             await _models.EnsureAsync(OfflineModels.ChineseToEnglish, status, cancellation);
             return TranslationState();
@@ -296,18 +297,264 @@ internal sealed class CoreService : IDisposable
                 return new
                 {
                     text = UserConfusionText.ForClient(),
-                    pairs = _myConfusions.All.OrderByDescending(pair => pair.Added).Select(pair => new
+                    commonCount = WordConfusionBank.AllGroups.Count,
+                    pairs = UserConfusionStore.SortByPriority(_myConfusions.All).Select(pair =>
                     {
-                        a = pair.A, b = pair.B,
-                        meaningA = _dictionary.Lookup(pair.A)?.DisplayMeaning ?? "",
-                        meaningB = _dictionary.Lookup(pair.B)?.DisplayMeaning ?? "",
-                        added = UserConfusionText.AddedOn(pair.Added)
+                        var displays = ConfusionQuiz.BuildGroupMemberDisplays(pair, _dictionary);
+                        var spansA = displays.Length > 0 ? displays[0].DiffSpans : [];
+                        var spansB = displays.Length > 1 ? displays[1].DiffSpans : [];
+                        return new
+                        {
+                            groupKey = pair.GroupKey,
+                            a = pair.A, b = pair.B,
+                            words = pair.MemberWords,
+                            isMultiWord = pair.IsMultiWord,
+                            members = displays.Select(d => new { word = d.Word, meaning = d.Meaning, weight = d.Weight, spans = d.DiffSpans }).ToArray(),
+                            meaningA = _dictionary.Lookup(pair.A)?.DisplayMeaning ?? "",
+                            meaningB = _dictionary.Lookup(pair.B)?.DisplayMeaning ?? "",
+                            added = UserConfusionText.AddedOn(pair.Added),
+                            wrongCount = pair.WrongCount,
+                            rightCount = pair.RightCount,
+                            weight = pair.EffectiveWeight,
+                            isUntested = pair.IsUntested,
+                            levelLabel = UserConfusionStore.LevelLabel(pair),
+                            levelKey = UserConfusionStore.LevelKey(pair),
+                            levelTip = UserConfusionStore.LevelTooltip(pair),
+                            statsLabel = UserConfusionStore.StatsLabel(pair),
+                            testedToday = pair.IsTestedToday(),
+                            spansA,
+                            spansB
+                        };
                     })
                 };
+            case "confusion.add":
+            {
+                var rawA = T(p, "a").Trim();
+                var rawB = T(p, "b").Trim();
+                if (rawA.Length == 0 || rawB.Length == 0)
+                    return new { ok = false, added = false, exists = false, a = rawA, b = rawB, error = "请输入两个需要对比区分的英文单词。" };
+                if (rawA.Equals(rawB, StringComparison.OrdinalIgnoreCase))
+                    return new { ok = false, added = false, exists = false, a = rawA, b = rawB, error = "两个单词不能相同，请输入不同的形近词。" };
+                if (rawA.Length > 40 || rawB.Length > 40 || !rawA.Any(char.IsAsciiLetter) || !rawB.Any(char.IsAsciiLetter))
+                    return new { ok = false, added = false, exists = false, a = rawA, b = rawB, error = "请输入有效的英文单词（最多 40 个字符）。" };
+                var normA = _dictionary.Lookup(rawA)?.word ?? rawA;
+                var normB = _dictionary.Lookup(rawB)?.word ?? rawB;
+                if (_myConfusions.Contains(normA, normB))
+                    return new { ok = false, added = false, exists = true, a = normA, b = normB, error = UserConfusionText.AlreadyExistsMessage(normA, normB) };
+                var addedOk = _myConfusions.Add(normA, normB);
+                return new { ok = addedOk, added = addedOk, exists = false, a = normA, b = normB, error = "" };
+            }
+            case "confusion.addGroup":
+            {
+                var rawWords = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("words", out var arr) && arr.ValueKind == JsonValueKind.Array
+                    ? arr.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => (e.GetString() ?? "").Trim()).Where(s => s.Length > 0).ToArray()
+                    : Array.Empty<string>();
+                if (rawWords.Any(w => w.Length > 40 || !w.Any(char.IsAsciiLetter)))
+                    return new { ok = false, words = Array.Empty<string>(), error = "请输入有效的英文单词（最多 40 个字符）。" };
+                var normalized = UserConfusionStore.NormalizeWords(rawWords.Select(w => _dictionary.Lookup(w)?.word ?? w));
+                if (normalized.Length < 2)
+                    return new { ok = false, words = normalized, error = "请至少添加 2 个不同的英文单词组成一组。" };
+                if (_myConfusions.ContainsGroup(normalized))
+                    return new { ok = false, words = normalized, error = UserConfusionText.AlreadyExistsGroupMessage(normalized) };
+                var ok = _myConfusions.AddGroup(normalized, out var mergedWords, out var wasMerged);
+                var msg = !ok ? "" : (wasMerged ? UserConfusionText.MergedGroupMessage(mergedWords) : UserConfusionText.AddedGroupMessage(mergedWords));
+                return new { ok, words = mergedWords, merged = wasMerged, message = msg, error = ok ? "" : "添加失败，请重试。" };
+            }
+            case "confusion.updateGroup":
+            {
+                var oldKey = T(p, "groupKey");
+                var rawWords = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("words", out var arr) && arr.ValueKind == JsonValueKind.Array
+                    ? arr.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => (e.GetString() ?? "").Trim()).Where(s => s.Length > 0).ToArray()
+                    : Array.Empty<string>();
+                if (rawWords.Any(w => w.Length > 40 || !w.Any(char.IsAsciiLetter)))
+                    return new { ok = false, words = Array.Empty<string>(), error = "请输入有效的英文单词（最多 40 个字符）。" };
+                var normalized = UserConfusionStore.NormalizeWords(rawWords.Select(w => _dictionary.Lookup(w)?.word ?? w));
+                if (normalized.Length < 2)
+                    return new { ok = false, words = normalized, error = "每组至少需要保留 2 个不同的英文单词。" };
+                var ok = _myConfusions.UpdateGroup(oldKey, normalized, out var mergedWords, out var wasMerged);
+                var msg = !ok ? "" : (wasMerged ? UserConfusionText.MergedGroupMessage(mergedWords) : UserConfusionText.UpdatedGroupMessage(mergedWords));
+                return new { ok, words = mergedWords, merged = wasMerged, message = msg, error = ok ? "" : "未能更新此形近词组。" };
+            }
+            case "confusion.removeGroup":
+            {
+                var key = T(p, "groupKey");
+                return new { removed = _myConfusions.RemoveGroup(key) };
+            }
+            case "confusion.toggleGroup":
+            {
+                var rawWords = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("words", out var arr) && arr.ValueKind == JsonValueKind.Array
+                    ? arr.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => (e.GetString() ?? "").Trim()).Where(s => s.Length > 0).ToArray()
+                    : Array.Empty<string>();
+                var normalized = UserConfusionStore.NormalizeWords(rawWords.Select(w => _dictionary.Lookup(w)?.word ?? w));
+                var added = _myConfusions.ToggleGroup(normalized, out var mergedWords, out var wasMerged);
+                var msg = added
+                    ? (wasMerged ? UserConfusionText.MergedGroupMessage(mergedWords) : UserConfusionText.AddedGroupMessage(mergedWords))
+                    : UserConfusionText.RemovedGroup(mergedWords);
+                return new { added, words = mergedWords, merged = wasMerged, message = msg };
+            }
+            case "confusion.suggestSimilar":
+            {
+                var seedWords = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("words", out var arr) && arr.ValueKind == JsonValueKind.Array
+                    ? arr.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => (e.GetString() ?? "").Trim()).Where(s => s.Length > 0).ToArray()
+                    : Array.Empty<string>();
+                return await ConfusionQuiz.SuggestSimilarForGroupAsync(seedWords, _dictionary, _related, cancellationToken: cancellation);
+            }
+            case "confusion.preview":
+            {
+                var queryWord = T(p, "word").Trim();
+                var found = queryWord.Length >= 2 ? _dictionary.Lookup(queryWord) : null;
+                return new
+                {
+                    found = found != null && !string.IsNullOrWhiteSpace(found.DisplayMeaning),
+                    word = found?.word ?? queryWord,
+                    meaning = found?.DisplayMeaning ?? ""
+                };
+            }
+            case "confusion.commonGroups":
+                return ConfusionQuiz.BuildCommonGroupViews(_dictionary, _myConfusions);
+            case "confusion.buildQuiz":
+            {
+                var quizScope = T(p, "scope", ConfusionQuizScope.Mine);
+                var mode = ConfusionQuizMode.Normalize(T(p, "mode", ConfusionQuizMode.MeaningToWord));
+                var limit = Number(p, "limit", 10, 0, 100);
+                if (quizScope == "retry")
+                {
+                    var missed = new List<ConfusionQuizQuestion>();
+                    if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("missed", out var missedEl) && missedEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var item in missedEl.EnumerateArray())
+                        {
+                            var ans = T(item, "answerWord");
+                            if (string.IsNullOrWhiteSpace(ans)) continue;
+                            var partners = item.TryGetProperty("sourcePartners", out var sp) && sp.ValueKind == JsonValueKind.Array
+                                ? sp.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString() ?? "").Where(s => s.Length > 0).ToArray()
+                                : Array.Empty<string>();
+                            var inMine = (item.TryGetProperty("isInMyConfusions", out var mineEl) && mineEl.ValueKind == JsonValueKind.True)
+                                || partners.Any(partner => _myConfusions.Contains(ans, partner));
+                            missed.Add(new ConfusionQuizQuestion(
+                                T(item, "id"), mode, ans, "", "", "", "", T(item, "groupAnchor"),
+                                partners, [], [], "", inMine, Null(T(item, "groupKey"))));
+                        }
+                    }
+                    return await ConfusionQuiz.BuildRetryAsync(missed, _dictionary, _related, _notes, _tokens.CredentialKey, _myConfusions, mode, Null(T(p, "title")), null, cancellation);
+                }
+                if (quizScope == ConfusionQuizScope.Group)
+                {
+                    var idx = Number(p, "groupIndex", -1, -1, WordConfusionBank.AllGroups.Count - 1);
+                    if (idx < 0 || idx >= WordConfusionBank.AllGroups.Count) return null;
+                    return await ConfusionQuiz.BuildGroupAsync(WordConfusionBank.AllGroups[idx], _dictionary, _related, _notes, _tokens.CredentialKey, _myConfusions, mode, limit, null, cancellation);
+                }
+                if (quizScope == ConfusionQuizScope.Common)
+                {
+                    IReadOnlyList<ConfusionGroup> groups = WordConfusionBank.AllGroups;
+                    if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("groupIndexes", out var idxEl) && idxEl.ValueKind == JsonValueKind.Array)
+                    {
+                        var picked = idxEl.EnumerateArray()
+                            .Where(e => e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out _))
+                            .Select(e => e.GetInt32())
+                            .Where(i => i >= 0 && i < WordConfusionBank.AllGroups.Count)
+                            .Distinct()
+                            .Select(i => WordConfusionBank.AllGroups[i])
+                            .ToArray();
+                        if (picked.Length > 0) groups = picked;
+                    }
+                    return await ConfusionQuiz.BuildCommonAsync(groups, _dictionary, _related, _notes, _tokens.CredentialKey, _myConfusions, mode, limit, Null(T(p, "title")), null, cancellation);
+                }
+                // Default: scope == "mine"
+                IReadOnlyList<UserConfusionPair> selectedPairs = _myConfusions.All;
+                if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("groupKeys", out var keysEl) && keysEl.ValueKind == JsonValueKind.Array)
+                {
+                    var wantedKeys = keysEl.EnumerateArray()
+                        .Where(e => e.ValueKind == JsonValueKind.String)
+                        .Select(e => e.GetString() ?? "")
+                        .Where(s => s.Length > 0)
+                        .ToHashSet(StringComparer.Ordinal);
+                    if (wantedKeys.Count > 0)
+                        selectedPairs = selectedPairs.Where(pair => wantedKeys.Contains(pair.GroupKey)).ToArray();
+                }
+                else if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("pairs", out var pairsEl) && pairsEl.ValueKind == JsonValueKind.Array)
+                {
+                    var wanted = new List<(string A, string B)>();
+                    foreach (var el in pairsEl.EnumerateArray())
+                    {
+                        var a = T(el, "a").Trim();
+                        var b = T(el, "b").Trim();
+                        if (a.Length > 0 && b.Length > 0) wanted.Add((a, b));
+                    }
+                    if (wanted.Count > 0)
+                    {
+                        selectedPairs = selectedPairs.Where(pair => wanted.Any(w =>
+                            (pair.A.Equals(w.A, StringComparison.OrdinalIgnoreCase) && pair.B.Equals(w.B, StringComparison.OrdinalIgnoreCase))
+                            || (pair.A.Equals(w.B, StringComparison.OrdinalIgnoreCase) && pair.B.Equals(w.A, StringComparison.OrdinalIgnoreCase)))).ToArray();
+                    }
+                }
+                return await ConfusionQuiz.BuildMineAsync(selectedPairs, _dictionary, _related, _notes, _tokens.CredentialKey, mode, limit, cancellationToken: cancellation);
+            }
+            case "confusion.recordResult":
+            {
+                string[] ReadStringList(string prop) =>
+                    p.ValueKind == JsonValueKind.Object && p.TryGetProperty(prop, out var arr) && arr.ValueKind == JsonValueKind.Array
+                        ? arr.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString() ?? "").Where(s => s.Length > 0).ToArray()
+                        : Array.Empty<string>();
+                var partners = ReadStringList("partners");
+                var missedWords = ReadStringList("missedWords");
+                var masteredStepWords = ReadStringList("masteredStepWords");
+                var correct = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("correct", out var okEl) && okEl.ValueKind == JsonValueKind.True;
+                return new
+                {
+                    updated = _myConfusions.RecordWordResult(
+                        T(p, "word"),
+                        partners,
+                        correct,
+                        Null(T(p, "wrongChoice")),
+                        Null(T(p, "groupKey")),
+                        missedWords.Length > 0 ? missedWords : null,
+                        masteredStepWords.Length > 0 ? masteredStepWords : null)
+                };
+            }
             case "confusion.remove":
                 return new { removed = _myConfusions.Remove(T(p, "a"), T(p, "b")) };
             case "confusion.clear":
                 return new { removed = _myConfusions.Clear() };
+            case "dashboard.summary":
+            {
+                var historyList = new List<SearchHistoryStatEntry>();
+                if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("history", out var histEl) && histEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var h in histEl.EnumerateArray())
+                    {
+                        var w = T(h, "word").Trim();
+                        if (w.Length == 0) continue;
+                        var cnt = Number(h, "count", 1, 1, 100000);
+                        DateTimeOffset? searched = null;
+                        if (h.TryGetProperty("timestamp", out var tsEl) && tsEl.ValueKind == JsonValueKind.Number && tsEl.TryGetDouble(out var sec))
+                            searched = DateTimeOffset.FromUnixTimeSeconds((long)sec);
+                        else if (DateTimeOffset.TryParse(T(h, "date"), out var parsedDate))
+                            searched = parsedDate;
+                        var disp = T(h, "displayTime");
+                        if (disp.Length == 0 && searched is { } dt) disp = dt.ToLocalTime().ToString("MM/dd HH:mm");
+                        historyList.Add(new SearchHistoryStatEntry(w, cnt, searched, disp));
+                    }
+                }
+                var flashMastered = Number(p, "flashcardMastered", 0, 0, 100000);
+                var stubbornTotal = Number(p, "stubbornTotal", 0, 0, 100000);
+                var validSentenceIds = _contextSentences.List(null, accountKey)
+                    .Select(s => s.Id)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var contextQuizProgress = ContextQuizProgressStore.Load(_profile, accountKey, validSentenceIds);
+                return LearningStats.Build(
+                    historyList,
+                    _mistakeBook,
+                    _myConfusions,
+                    _contextSentences,
+                    contextQuizProgress,
+                    _spellingMistakes,
+                    _notes,
+                    _quizProgress.Load(),
+                    accountKey,
+                    flashMastered,
+                    stubbornTotal);
+            }
             case "localData.export":
             {
                 // The zip travels as base64, so the app writes it where the save panel says.
@@ -365,7 +612,7 @@ internal sealed class CoreService : IDisposable
                     T(p, "scope", "starter"),
                     T(p, "scope") == "mistakes" ? Number(p, "count", 8, 0, 1000) : Number(p, "count", 8, 4, 12),
                     null,
-                    RootAffixGuide.MistakeEntryIds(_mistakeBook.List(MistakeBookStore.CategoryMorpheme)));
+                    RootAffixGuide.MistakeEntryIds(_mistakeBook.List(MistakeBookStore.CategoryMorpheme).Where(i => !i.IsReviewedToday())));
             case "mnemonic.guideEntry":
                 return RootAffixGuide.FindById(T(p, "id"));
             case "mistakes.groupQuiz":
@@ -373,28 +620,32 @@ internal sealed class CoreService : IDisposable
                 var picked = p.TryGetProperty("words", out var wordList) && wordList.ValueKind == JsonValueKind.Array
                     ? wordList.EnumerateArray().Select(e => e.GetString() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase)
                     : null;
-                var items = _mistakeBook.List(MistakeBookStore.CategoryGroup).Where(i => picked == null || picked.Contains(i.Word)).ToArray();
                 var limit = Number(p, "count", 10, 0, 1000);
-                return MorphemeGroupPractice.BuildMistakeRound(_notes, items, candidate => _dictionary.Lookup(candidate)?.DisplayMeaning,
-                    limit == 0 ? items.Length : limit);
+                var filtered = _mistakeBook.List(MistakeBookStore.CategoryGroup).Where(i => picked == null || picked.Contains(i.Word));
+                var items = MistakeBookStore.PickPriorityItems(filtered, limit, excludeReviewedToday: true);
+                return items.Count == 0
+                    ? null
+                    : MorphemeGroupPractice.BuildMistakeRound(_notes, items, candidate => _dictionary.Lookup(candidate)?.DisplayMeaning, items.Count);
             }
             case "mistakes.guideQuiz":
             {
                 var picked = p.TryGetProperty("words", out var guideWords) && guideWords.ValueKind == JsonValueKind.Array
                     ? guideWords.EnumerateArray().Select(e => e.GetString() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase)
                     : null;
-                var items = _mistakeBook.List(MistakeBookStore.CategoryMorpheme).Where(i => picked == null || picked.Contains(i.Word)).ToArray();
                 var limit = Number(p, "count", 8, 0, 1000);
                 // perEntry > 1: the 「练这组」 of one mistake, several questions from its family.
                 var perEntry = Number(p, "perEntry", 1, 1, 30);
-                return MorphemeGroupPractice.BuildGuideMistakeRound(_notes, items, candidate => _dictionary.Lookup(candidate)?.DisplayMeaning,
-                    limit == 0 ? items.Length : limit, null, perEntry);
+                var filtered = _mistakeBook.List(MistakeBookStore.CategoryMorpheme).Where(i => picked == null || picked.Contains(i.Word));
+                var items = MistakeBookStore.PickPriorityItems(filtered, limit, excludeReviewedToday: perEntry <= 1);
+                return items.Count == 0
+                    ? null
+                    : MorphemeGroupPractice.BuildGuideMistakeRound(_notes, items, candidate => _dictionary.Lookup(candidate)?.DisplayMeaning, items.Count, null, perEntry);
             }
             case "guideQuiz.state":
                 return new
                 {
                     progress = _quizProgress.Load(),
-                    mistakeCount = RootAffixGuide.MistakeEntryIds(_mistakeBook.List(MistakeBookStore.CategoryMorpheme)).Count
+                    mistakeCount = RootAffixGuide.MistakeEntryIds(_mistakeBook.List(MistakeBookStore.CategoryMorpheme).Where(i => !i.IsReviewedToday())).Count
                 };
             case "guideQuiz.saveProgress":
             {
@@ -634,6 +885,10 @@ internal sealed class CoreService : IDisposable
                         item.ContextItemId,
                         item.FirstWrongAt,
                         item.UpdatedAt,
+                        LevelLabel = MistakeBookStore.LevelLabel(item.Weight),
+                        LevelKey = MistakeBookStore.LevelKey(item.Weight),
+                        LevelTip = MistakeBookStore.LevelTooltip(item.Weight),
+                        ReviewedToday = item.IsReviewedToday(),
                         Phonetic = string.IsNullOrWhiteSpace(entry?.phonetic) ? "" : "/" + entry.phonetic.Trim().Trim('/') + "/",
                         Meaning = entry?.DisplayMeaning ?? ""
                     };
@@ -671,7 +926,11 @@ internal sealed class CoreService : IDisposable
                 string[]? filter = null;
                 if (p.ValueKind == JsonValueKind.Object && p.TryGetProperty("words", out var wf) && wf.ValueKind == JsonValueKind.Array)
                     filter = wf.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
-                var picked = _mistakeBook.PickWeightedRandomItems(MistakeBookStore.CategorySentence, filter);
+                var includeReviewedToday = p.ValueKind == JsonValueKind.Object
+                    && p.TryGetProperty("includeReviewedToday", out var incEl)
+                    && incEl.ValueKind == JsonValueKind.True;
+                var limit = Number(p, "limit", 0, 0, 1000);
+                var picked = _mistakeBook.PickWeightedRandomItems(MistakeBookStore.CategorySentence, filter, limit, excludeReviewedToday: !includeReviewedToday);
                 var deck = MistakeBookStore.BuildSentenceDeck(picked, _contextSentences.List(null, _tokens.CredentialKey));
                 return await ContextSentenceQuiz.BuildQuestionsAsync(deck, _dictionary, _related, _notes, _tokens.CredentialKey, cancellation);
             }

@@ -698,7 +698,8 @@ internal static class RootAffixGuideDialog
         quizPanel.Children.Add(quizBody);
 
         IReadOnlyList<string> QuizMistakeIds() =>
-            mistakeBook == null ? [] : RootAffixGuide.MistakeEntryIds(mistakeBook.List(MistakeBookStore.CategoryMorpheme));
+            mistakeBook == null ? [] : RootAffixGuide.MistakeEntryIds(
+                mistakeBook.List(MistakeBookStore.CategoryMorpheme).Where(i => !i.IsReviewedToday()));
 
         void SaveQuizProgress()
         {

@@ -109,6 +109,9 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => { if (WindowState != WindowState.Minimized) {_restoreState = WindowState;QueuePendingUpdateNotice();} UpdateWindowChrome(); };
         PreviewKeyDown += Window_PreviewKeyDown;
         PreviewMouseDown += Window_PreviewMouseDown;
+        PreviewMouseLeftButtonUp += (_, _) => { if (_historyUpdateDeferred) UpdateHistory(); };
+        Deactivated += (_, _) => { if (_historyUpdateDeferred) UpdateHistory(); };
+        HistoryList.MouseLeave += (_, _) => { if (_historyUpdateDeferred && Mouse.LeftButton != MouseButtonState.Pressed) UpdateHistory(); };
         Closed += (_, _) =>
         {
             EndResizeSurface();
@@ -148,6 +151,7 @@ public partial class MainWindow : Window
     {
         base.OnClosing(e);
         if (e.Cancel || _exitRequested || !_desktopIntegration) return;
+        if (IsMandatoryUpdateLocked) { _exitRequested = true; return; }
         var closeToTray=ResolveCloseAction();
         if(closeToTray==null){e.Cancel=true;return;}
         if(!closeToTray.Value)return;
@@ -195,9 +199,9 @@ public partial class MainWindow : Window
         {
             Activate();
             new ForegroundWindow().Activate(new WindowInteropHelper(this).Handle,Topmost);
-            SearchBox.Focus();
+            if (!IsMandatoryUpdateLocked) SearchBox.Focus();
         }
-        SearchBox.SelectAll();
+        if (!IsMandatoryUpdateLocked) SearchBox.SelectAll();
         QueuePendingUpdateNotice();
     }
     internal void ExitApplication()
@@ -223,8 +227,11 @@ public partial class MainWindow : Window
             UpdateHistory();
             UpdateContextReviewButtons();
             SearchBox.Text = _preferences.History.FirstOrDefault() ?? "serendipity";
-            SearchBox.Focus();
-            SearchBox.SelectAll();
+            if (!IsMandatoryUpdateLocked)
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+            }
             await Task.WhenAll(SearchAsync(SearchBox.Text, recordHistory: false), RefreshNotepadsAsync());
         }
         catch (IOException)
@@ -723,8 +730,15 @@ public partial class MainWindow : Window
     private static Brush Brush(string color) => new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
     /// <summary>A colour chosen for the light theme, adapted for dark mode (see ThemeManager.Adapt).</summary>
     private static Brush Themed(string lightColor) => ThemeManager.Themed(lightColor);
+    private bool _historyUpdateDeferred;
     private void UpdateHistory()
     {
+        if (HistoryList.IsMouseOver && Mouse.LeftButton == MouseButtonState.Pressed)
+        {
+            _historyUpdateDeferred = true;
+            return;
+        }
+        _historyUpdateDeferred = false;
         _changingLists = true;
         HistoryList.ItemsSource = _preferences.SearchHistory.Take(20).ToList();
         HistoryEmptyText.Visibility = _preferences.SearchHistory.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -749,12 +763,20 @@ public partial class MainWindow : Window
         if(word==null)return;
         await LoadWordAsync(word, updateSearchBox: false);
     }
-    private async void HistoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void HistoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_changingLists || HistoryList.SelectedItem is not SearchHistoryEntry item) return;
         var word = item.Word;
-        SearchBox.Text = word;
-        await SearchAsync(word);
+        if (HistoryList.IsMouseCaptured) HistoryList.ReleaseMouseCapture();
+        _changingLists = true;
+        HistoryList.SelectedIndex = -1;
+        _changingLists = false;
+        _ = Dispatcher.InvokeAsync(async () =>
+        {
+            if (HistoryList.IsMouseCaptured) HistoryList.ReleaseMouseCapture();
+            SearchBox.Text = word;
+            await SearchAsync(word);
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
     private async void HistoryButton_Click(object sender, RoutedEventArgs e)
     {
@@ -902,6 +924,7 @@ public partial class MainWindow : Window
     private void SettingsButton_Click(object sender, RoutedEventArgs e)=>EditSettings("常规");
     private void EditSettings(string? initialPage=null)
     {
+        if (IsMandatoryUpdateLocked) { RestoreWindow(); return; }
         if (_adding || _refreshing) return;
         _editingSettings=true;ReleaseGlobalShortcut();
         try
@@ -943,6 +966,7 @@ public partial class MainWindow : Window
         UpdateThemeToggleIcon();
         ApplyCodeThemeColors();
         UpdatePinAppearance();
+        RebuildMandatoryUpdateGate();
         if (_lastDrawnDark == ThemeManager.IsDark || _redrawQueued) return;
         _redrawQueued = true;
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(async () =>
@@ -970,6 +994,7 @@ public partial class MainWindow : Window
     }
     private void OpenQuickLookupBar()
     {
+        if (IsMandatoryUpdateLocked) { RestoreWindow(); return; }
         if (!_ready) return;
         _quickLookupBar ??= new QuickLookupBar(
             _dictionary,
@@ -988,11 +1013,41 @@ public partial class MainWindow : Window
     }
     private void DashboardButton_Click(object sender, RoutedEventArgs e)
     {
+        if (IsMandatoryUpdateLocked) return;
         var accountId = (_tokens.ActiveAccount ?? _tokens.ExpiredAccount)?.Id ?? "default";
-        var progress = FlashcardProgressStore.Load(_tokens.ProfileDirectory, accountId);
+        var accountKey = MnemonicAccountKey;
+        var flashProgress = FlashcardProgressStore.Load(_tokens.ProfileDirectory, accountId);
+        var masteredCount = flashProgress == null ? 0 : Math.Max(0, flashProgress.Cursor - (flashProgress.Queue?.Length ?? 0));
+        var validSentenceIds = _contextSentences.List(null, accountKey)
+            .Select(s => s.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var contextQuizProgress = ContextQuizProgressStore.Load(_tokens.ProfileDirectory, accountKey, validSentenceIds);
+        var rootProgress = RootAffixQuizProgress.Load();
+        var historyStats = _preferences.SearchHistory
+            .Select(h => new SearchHistoryStatEntry(h.Word, h.LookupCount, h.LastSearched, h.DisplayTime))
+            .ToArray();
+
+        var snapshot = LearningStats.Build(
+            historyStats,
+            _mistakeBook,
+            _myConfusions,
+            _contextSentences,
+            contextQuizProgress,
+            _spellingMistakes,
+            _mnemonics,
+            rootProgress,
+            accountKey,
+            masteredCount,
+            _stubbornWords?.Total ?? 0);
+
         var dialog = LearningDashboardDialog.Build(
-            this, _preferences, progress, _stubbornWords?.Total ?? 0,
-            w => _ = LoadWordAsync(w));
+            this,
+            _preferences,
+            snapshot,
+            lookupWord: w => _ = LoadWordAsync(w),
+            openMistakeBook: OpenMistakeBookDialog,
+            openMyConfusions: OpenMyConfusions,
+            openSentences: OpenMySentencesDialog);
         dialog.ShowDialog();
         UpdateContextReviewButtons();
     }
@@ -1070,6 +1125,7 @@ public partial class MainWindow : Window
     }
     private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (IsMandatoryUpdateLocked) return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (HandleOnboardingKey(key)) { e.Handled = true; return; }
         if(_recallModeActive&&_viewTarget==ViewTarget.Word&&!SearchBox.IsKeyboardFocusWithin&&Keyboard.Modifiers==ModifierKeys.None&&key is Key.Space or Key.Enter)
@@ -1104,7 +1160,7 @@ public partial class MainWindow : Window
         if (message == 0x0312 && GlobalShortcuts.FirstOrDefault(item=>item.Id==wParam.ToInt32()).Command is { } command)
         {
             handled = true;
-            if(_editingSettings||_screenTranslating)return IntPtr.Zero;
+            if(IsMandatoryUpdateLocked||_editingSettings||_screenTranslating)return IntPtr.Zero;
             Dispatcher.BeginInvoke(new Action(async () =>
             {
                 if(command=="screenshot"){await StartScreenshotTranslationAsync();return;}

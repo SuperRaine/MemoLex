@@ -12,6 +12,9 @@ public sealed class DictionaryEntry
     private static readonly Regex ListPartOfSpeech = new(
         $@"^{PartOfSpeech}(?:(?:\s*[/&,]\s*|\s+){PartOfSpeech})*(?![a-z])",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex NumberedPartOfSpeech = new(
+        $@"^\d+\s*[.、]\s*(?={PartOfSpeech})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex MeaningWhitespace = new(@"\s+");
     // Preserve lexical periods, decimal points and omission marks while removing full stops from the gloss.
     private static readonly Regex GlossPeriods = new(
@@ -61,8 +64,9 @@ public sealed class DictionaryEntry
         var result = new StringBuilder();
         string? partOfSpeech = null;
         string? displayedPartOfSpeech = null;
-        foreach (var sense in senses)
+        foreach (var rawSense in senses)
         {
+            var sense = NumberedPartOfSpeech.Replace(rawSense, "");
             var label = ListPartOfSpeech.Match(sense);
             if (label.Success) partOfSpeech = MeaningWhitespace.Replace(label.Value, " ");
             var gloss = sense[label.Length..];
@@ -316,10 +320,20 @@ public sealed class LocalDictionary : IDisposable
         }
         return prev[m];
     }
+    internal static bool ContainsCjk(string text)
+    {
+        foreach (var ch in text)
+        {
+            if (ch is (>= '\u2E80' and <= '\u9FFF') or (>= '\uF900' and <= '\uFAFF') or (>= '\uFF00' and <= '\uFFEF'))
+                return true;
+        }
+        return false;
+    }
+
     public IReadOnlyList<string> Suggest(string prefix, int count = 20)
     {
         prefix = prefix.Trim();
-        if (prefix.Length == 0 || count <= 0 || _keys.Length == 0) return Array.Empty<string>();
+        if (prefix.Length == 0 || count <= 0 || _keys.Length == 0 || ContainsCjk(prefix)) return Array.Empty<string>();
         var index = Array.BinarySearch(_keys, prefix, StringComparer.OrdinalIgnoreCase);
         if (index < 0) index = ~index;
         var end = index;
@@ -327,6 +341,7 @@ public sealed class LocalDictionary : IDisposable
 
         // The keys already supply the alphabetical tie-break for equal or missing ranks.
         return _keys.Skip(index).Take(end - index)
+            .Where(word => !ContainsCjk(word))
             .OrderBy(word => word.Length != prefix.Length)
             .ThenBy(word => word.Any(character => !char.IsLetterOrDigit(character) && character is not ('-' or '\'' or '\u2019')))
             .ThenBy(word => _frequencyRanks.GetValueOrDefault(word, int.MaxValue))

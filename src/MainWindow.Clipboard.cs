@@ -12,14 +12,14 @@ public partial class MainWindow
     {
         _doubleCopy?.Dispose();_doubleCopy=null;
         _clipboardCts?.Cancel();
-        if(!_desktopIntegration||!_preferences.DoubleCopyEnabled)return;
+        if(!_desktopIntegration||!_preferences.DoubleCopyEnabled||IsMandatoryUpdateLocked)return;
         // The hook calls back on its own thread; the work happens on the UI thread, queued behind whatever it is doing.
         try{_doubleCopy=new DoubleCopyMonitor(signal=>Dispatcher.BeginInvoke(new Action(()=>DoubleCopyAsync(signal))));}
         catch{StatusText.Text="连按两次 Ctrl+C 暂时不可用，请使用剪贴板查词快捷键。";}
     }
     private async void DoubleCopyAsync(DoubleCopySignal signal)
     {
-        if(_editingSettings||_screenTranslating||!_ready||OwnedWindows.Cast<Window>().Any(window=>window.IsVisible))return;
+        if(IsMandatoryUpdateLocked||_editingSettings||_screenTranslating||!_ready||OwnedWindows.Cast<Window>().Any(window=>window.IsVisible))return;
         DoubleCopyMonitor.GetWindowThreadProcessId(signal.Foreground,out var process);
         if(process==Environment.ProcessId)return;
         _clipboardCts?.Cancel();_clipboardCts?.Dispose();_clipboardCts=new();var cancellation=_clipboardCts.Token;

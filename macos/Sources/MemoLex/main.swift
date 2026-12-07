@@ -71,10 +71,12 @@ private final class MemoLexWindow: NSWindow {
         model.openHaici = { [weak self] word in self?.openHaici(word) }
         model.applySystemPreferences = { [weak self] in self?.applyPreferences() }
         model.presentNotice = { [weak self] in DispatchQueue.main.async { self?.presentNotice() } }
+        model.quitApplication = { [weak self] in self?.quit() }
         integration = SystemIntegration(model: model)
         model.captureScreen = { [weak self] in self?.integration.screenshot.start() }
         makeStatusItem(); applyPreferences()
         model.updates.onAvailable = { [weak self] in self?.updatePending = true; self?.promptUpdate() }
+        model.updates.onMandatoryRequired = { [weak self] in self?.engageMandatoryUpdateLock() }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in Task { @MainActor in self?.promptUpdate() } }
         show()
         MacUpdateInstaller.confirmLaunch()
@@ -82,6 +84,7 @@ private final class MemoLexWindow: NSWindow {
             model.updates.status = message
             model.notice = .init(title: "软件更新未完成", message: message)
         }
+        if model.updates.isMandatoryUpdateRequired { engageMandatoryUpdateLock() }
         model.updates.start()
         Task { await model.initialize() }
     }
@@ -215,6 +218,7 @@ private final class MemoLexWindow: NSWindow {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard sender === window else { return true }
         if forceQuit { return true }
+        if model.updates.isMandatoryUpdateRequired { quit(); return false }
         if model.preferences.rememberClose { if model.preferences.closeToTray { hideMainWindow(sender) } else { quit() }; return false }
         let alert = NSAlert(); alert.messageText = "关闭墨墨搜词"; alert.informativeText = "你希望退出软件，还是收起到菜单栏？"
         alert.addButton(withTitle: "退出软件"); alert.addButton(withTitle: "收起到菜单栏"); alert.addButton(withTitle: "取消")
@@ -222,6 +226,16 @@ private final class MemoLexWindow: NSWindow {
         let choice = alert.runModal(); guard choice != .alertThirdButtonReturn else { return false }
         model.preferences.closeToTray = choice == .alertSecondButtonReturn; model.preferences.rememberClose = remember.state == .on; model.preferences.save()
         if model.preferences.closeToTray { hideMainWindow(sender) } else { quit() }; return false
+    }
+    private func engageMandatoryUpdateLock() {
+        updatePending = false
+        model.tourIndex = nil
+        model.notice = nil
+        if model.sheet != nil { model.sheet = nil; syncSettingsWindow() }
+        quickLookup?.hide()
+        haiciWindow?.close()
+        integration?.configure()
+        show()
     }
     private func hideMainWindow(_ sender: NSWindow) {
         if model.sheet == .settings { model.sheet = nil; syncSettingsWindow() }
@@ -232,16 +246,16 @@ private final class MemoLexWindow: NSWindow {
         if model.sheet == .settings { model.sheet = nil; syncSettingsWindow() }
         NSApp.terminate(nil)
     }
-    @objc func showMain() { show(); model.focusSearch?() }
-    @objc func toggleQuickLookup() { quickLookup?.toggle() }
-    @objc func settings() { show(); model.sheet = .settings }
-    @objc func history() { show(); model.sheet = .history }
-    @objc func clipboard() { show(); integration.clipboard() }
-    @objc func screenshot() { integration.screenshot.start() }
-    @objc func translate() { show(); model.enterTranslation() }
-    @objc func back() { model.move(-1) }
-    @objc func forward() { model.move(1) }
-    @objc func primaryAction() { guard model.sheet == nil, model.tourIndex == nil else { return }; if model.page == .translation { Task { await model.translate() } } else { Task { await model.toggleMembership() } } }
+    @objc func showMain() { show(); if !model.updates.isMandatoryUpdateRequired { model.focusSearch?() } }
+    @objc func toggleQuickLookup() { if model.updates.isMandatoryUpdateRequired { show(); return }; quickLookup?.toggle() }
+    @objc func settings() { show(); if model.updates.isMandatoryUpdateRequired { return }; model.sheet = .settings }
+    @objc func history() { show(); if model.updates.isMandatoryUpdateRequired { return }; model.sheet = .history }
+    @objc func clipboard() { show(); if model.updates.isMandatoryUpdateRequired { return }; integration.clipboard() }
+    @objc func screenshot() { if model.updates.isMandatoryUpdateRequired { show(); return }; integration.screenshot.start() }
+    @objc func translate() { show(); if model.updates.isMandatoryUpdateRequired { return }; model.enterTranslation() }
+    @objc func back() { guard !model.updates.isMandatoryUpdateRequired else { return }; model.move(-1) }
+    @objc func forward() { guard !model.updates.isMandatoryUpdateRequired else { return }; model.move(1) }
+    @objc func primaryAction() { guard !model.updates.isMandatoryUpdateRequired, model.sheet == nil, model.tourIndex == nil else { return }; if model.page == .translation { Task { await model.translate() } } else { Task { await model.toggleMembership() } } }
     private func makeMenu() {
         let menu = NSMenu(); NSApp.mainMenu = menu
         let app = NSMenu(); let appItem = NSMenuItem(); appItem.submenu = app; menu.addItem(appItem)
@@ -259,13 +273,14 @@ private final class MemoLexWindow: NSWindow {
         NSApp.windowsMenu = windowMenu
     }
     private func add(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String, modifiers: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) { let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.keyEquivalentModifierMask = modifiers; item.target = target ?? self; menu.addItem(item) }
-    @objc func about() { show(); model.settingsPage = "关于与赞助"; model.sheet = .settings }
+    @objc func about() { show(); if model.updates.isMandatoryUpdateRequired { return }; model.settingsPage = "关于与赞助"; model.sheet = .settings }
     private func makeStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let image = NSImage(contentsOf: AppPaths.resources.appendingPathComponent("owl-logo.png")) { image.size = NSSize(width: 21, height: 21); statusItem.button?.image = image } else { statusItem.button?.title = "墨" }
         let menu = NSMenu(); add(menu, "打开墨墨搜词", #selector(showMain), ""); add(menu, "悬浮快查条", #selector(toggleQuickLookup), ""); add(menu, "查询剪贴板", #selector(clipboard), ""); add(menu, "截图翻译", #selector(screenshot), ""); add(menu, "设置…", #selector(settings), ""); menu.addItem(.separator()); add(menu, "退出", #selector(quit), ""); statusItem.menu = menu
     }
     private func openHaici(_ word: String) {
+        if model.updates.isMandatoryUpdateRequired { show(); return }
         if let haiciWindow, let haici { haici.navigate(word: word); haiciWindow.makeKeyAndOrderFront(nil); return }
         let browser = HaiciBrowser(word: word); let browserWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         browserWindow.title = "海词词典"
@@ -275,6 +290,7 @@ private final class MemoLexWindow: NSWindow {
         browserWindow.center(); browserWindow.makeKeyAndOrderFront(nil); haici = browser; haiciWindow = browserWindow
     }
     private func promptUpdate() {
+        if model.updates.isMandatoryUpdateRequired { updatePending = false; return }
         guard updatePending, window?.isVisible == true, model.sheet == nil, model.tourIndex == nil, model.notice == nil, NSApp.modalWindow == nil else { return }
         updatePending = false
         let alert = NSAlert()
@@ -283,11 +299,15 @@ private final class MemoLexWindow: NSWindow {
         let action = !model.updates.hasUpdate ? "前往下载页面" : model.updates.busy ? "查看更新" : model.updates.downloaded != nil ? "更新并重启" : "下载并安装"
         alert.addButton(withTitle: action)
         alert.addButton(withTitle: "稍后")
-        alert.accessoryView = NSHostingView(rootView: UpdatePromptOptions(preferences: model.preferences).frame(width: 290, height: 32))
+        let options = UpdatePromptAccessoryView(isOn: model.preferences.automaticDownloads)
+        alert.accessoryView = options
         alert.beginSheetModal(for: window) { [weak self] response in
+            let autoDownload = options.isOn
             Task { @MainActor in
                 guard let self else { return }
-                self.model.preferences.save()
+                self.model.preferences.automaticDownloads = autoDownload
+                if autoDownload { self.model.preferences.automaticUpdates = true }
+                self.model.updates.preferencesChanged()
                 guard response == .alertFirstButtonReturn else { return }
                 if !self.model.updates.hasUpdate {
                     if let url = URL(string: AppPaths.repository + "/releases/latest") { NSWorkspace.shared.open(url) }
@@ -313,7 +333,41 @@ private final class MemoLexWindow: NSWindow {
         } }
     }
 }
-private struct UpdatePromptOptions: View { @ObservedObject var preferences: Preferences; var body: some View { Toggle("以后发现新版时自动下载", isOn: $preferences.automaticDownloads).toggleStyle(.switch).controlSize(.small).noFocusRing() } }
+private final class UpdatePromptAccessoryView: NSView {
+    private let toggle = NSSwitch()
+
+    var isOn: Bool { toggle.state == .on }
+
+    init(isOn: Bool) {
+        let label = NSTextField(labelWithString: "以后发现新版时自动下载")
+        label.font = NSFont.systemFont(ofSize: 13)
+        label.textColor = .labelColor
+        label.sizeToFit()
+
+        toggle.controlSize = .small
+        toggle.state = isOn ? .on : .off
+        toggle.sizeToFit()
+
+        let gap: CGFloat = 12
+        let width = max(230, label.frame.width + gap + toggle.frame.width)
+        let height = max(26, max(label.frame.height, toggle.frame.height) + 4)
+        super.init(frame: NSRect(x: 0, y: 0, width: width, height: height))
+
+        label.frame.origin = NSPoint(x: 0, y: floor((height - label.frame.height) / 2))
+        toggle.frame.origin = NSPoint(x: label.frame.maxX + gap, y: floor((height - toggle.frame.height) / 2))
+        addSubview(label)
+        addSubview(toggle)
+
+        let click = NSClickGestureRecognizer(target: self, action: #selector(toggleFromLabel))
+        label.addGestureRecognizer(click)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    @objc private func toggleFromLabel() {
+        toggle.state = toggle.state == .on ? .off : .on
+    }
+}
 
 MainActor.assumeIsolated {
     let application = NSApplication.shared

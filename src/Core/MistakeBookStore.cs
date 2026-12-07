@@ -20,7 +20,12 @@ public sealed record MistakeBookItem(
     IReadOnlyList<string>? QuizOptions = null,
     string? QuizAnswer = null,
     // "word": English words of a family; "text": the handbook quiz's meaning options.
-    string? QuizKind = null);
+    string? QuizKind = null,
+    DateTimeOffset? LastReviewedAt = null)
+{
+    public bool IsReviewedToday(DateTimeOffset? now = null) =>
+        LastReviewedAt is { } reviewed && reviewed.ToLocalTime().Date == (now ?? DateTimeOffset.Now).ToLocalTime().Date;
+}
 
 public sealed record MistakeRightResult(
     bool WasInBook,
@@ -44,8 +49,54 @@ public sealed class MistakeBookStore
     public const int RightDelta = 1;
     public const int MaxWeight = 99;
     public const int MaxWords = 1000;
+    public const int CriticalWeightThreshold = 12;
+    public const int VeryHighWeightThreshold = 9;
+    public const int HighWeightThreshold = 6;
+    public const int MediumWeightThreshold = 3;
 
-    public static string LevelLabel(int weight) => weight >= 6 ? "重点易错" : weight >= 3 ? "待巩固" : "快掌握";
+    public static string LevelLabel(int weight) =>
+        weight >= CriticalWeightThreshold ? "极易错"
+        : weight >= VeryHighWeightThreshold ? "高频易错"
+        : weight >= HighWeightThreshold ? "重点易错"
+        : weight >= MediumWeightThreshold ? "待巩固"
+        : "快掌握";
+
+    public static string LevelKey(int weight) =>
+        weight >= CriticalWeightThreshold ? "critical"
+        : weight >= VeryHighWeightThreshold ? "veryhigh"
+        : weight >= HighWeightThreshold ? "high"
+        : weight >= MediumWeightThreshold ? "medium"
+        : "low";
+
+    public static string LevelTooltip(int weight) =>
+        weight >= CriticalWeightThreshold ? "屡次答错（最高优先级），抽测时最优先出现，连续答对后将逐步降级并自动移出"
+        : weight >= VeryHighWeightThreshold ? "高频答错，抽测时会最先安排巩固，多次答对后将逐步降级并自动移出"
+        : weight >= HighWeightThreshold ? "多次答错，抽测时会优先出现，多次答对后将自动移出"
+        : weight >= MediumWeightThreshold ? "抽测时会优先巩固，连续答对后将自动移出"
+        : "已经快掌握了，再答对几次即可自动移出";
+
+    /// <summary>
+    /// Orders items strictly by highest Weight first (random tie-break within equal weight),
+    /// skipping items already reviewed today when <paramref name="excludeReviewedToday"/> is true.
+    /// </summary>
+    public static IReadOnlyList<MistakeBookItem> PickPriorityItems(
+        IEnumerable<MistakeBookItem> source,
+        int maxCount = 0,
+        bool excludeReviewedToday = true,
+        DateTimeOffset? now = null,
+        Random? random = null)
+    {
+        random ??= Random.Shared;
+        var current = now ?? DateTimeOffset.Now;
+        var pool = excludeReviewedToday
+            ? source.Where(i => !i.IsReviewedToday(current))
+            : source;
+        var ordered = pool
+            .OrderByDescending(i => i.Weight)
+            .ThenBy(_ => random.Next())
+            .ToArray();
+        return maxCount > 0 && ordered.Length > maxCount ? ordered[..maxCount] : ordered;
+    }
 
     /// <summary>
     /// Resolves sentence-quiz mistake entries into playable ContextSentenceItems for 4-choice review,
@@ -242,12 +293,12 @@ public sealed class MistakeBookStore
     }
 
     /// <summary>
-    /// Returns words ordered by weighted random sampling (Efraimidis-Spirakis):
-    /// higher weight words surface earlier with higher probability while remaining randomized.
+    /// Returns words strictly prioritizing highest weight first (random within equal weight),
+    /// skipping items already reviewed on the same local calendar day.
     /// </summary>
-    public IReadOnlyList<string> PickWeightedRandom(IReadOnlyList<string>? filterWords = null, int maxCount = 0, string? category = null)
+    public IReadOnlyList<string> PickWeightedRandom(IReadOnlyList<string>? filterWords = null, int maxCount = 0, string? category = null, bool excludeReviewedToday = true, DateTimeOffset? now = null, Random? random = null)
     {
-        var items = PickWeightedRandomItems(category, filterWords, maxCount);
+        var items = PickWeightedRandomItems(category, filterWords, maxCount, excludeReviewedToday, now, random);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var words = new List<string>(items.Count);
         foreach (var it in items)
@@ -255,7 +306,7 @@ public sealed class MistakeBookStore
         return words;
     }
 
-    public IReadOnlyList<MistakeBookItem> PickWeightedRandomItems(string? category = null, IReadOnlyList<string>? filterWords = null, int maxCount = 0)
+    public IReadOnlyList<MistakeBookItem> PickWeightedRandomItems(string? category = null, IReadOnlyList<string>? filterWords = null, int maxCount = 0, bool excludeReviewedToday = true, DateTimeOffset? now = null, Random? random = null)
     {
         var cat = NormalizeCategory(category);
         lock (_gate)
@@ -269,22 +320,7 @@ public sealed class MistakeBookStore
                 var set = new HashSet<string>(filterWords.Select(w => w.Trim()), StringComparer.OrdinalIgnoreCase);
                 pool = pool.Where(i => set.Contains(i.Word));
             }
-            var list = pool.ToList();
-            if (list.Count == 0) return [];
-
-            // Efraimidis-Spirakis key: u^(1 / weight), larger key = higher priority.
-            var ordered = list
-                .Select(item =>
-                {
-                    var u = Math.Max(1e-9, Random.Shared.NextDouble());
-                    var w = Math.Max(1, item.Weight);
-                    var key = Math.Pow(u, 1.0 / w);
-                    return (Item: item, Key: key);
-                })
-                .OrderByDescending(x => x.Key)
-                .Select(x => x.Item);
-
-            return maxCount > 0 ? ordered.Take(maxCount).ToArray() : ordered.ToArray();
+            return PickPriorityItems(pool, maxCount, excludeReviewedToday, now, random);
         }
     }
 
@@ -340,7 +376,8 @@ public sealed class MistakeBookStore
                     QuizOptions = hasQuiz ? options : existing.QuizOptions,
                     QuizAnswer = hasQuiz ? quizAnswer!.Trim() : existing.QuizAnswer,
                     QuizKind = hasQuiz ? quizKind ?? "text" : existing.QuizKind,
-                    UpdatedAt = now
+                    UpdatedAt = now,
+                    LastReviewedAt = now
                 };
             }
             else
@@ -360,7 +397,8 @@ public sealed class MistakeBookStore
                     ContextItemId: cleanItemId,
                     QuizOptions: hasQuiz ? options : null,
                     QuizAnswer: hasQuiz ? quizAnswer!.Trim() : null,
-                    QuizKind: hasQuiz ? quizKind ?? "text" : null);
+                    QuizKind: hasQuiz ? quizKind ?? "text" : null,
+                    LastReviewedAt: null);
             }
             _items[key] = updated;
             _lastWrongAt = now >= _lastWrongAt ? now : _lastWrongAt.AddTicks(1);
@@ -392,11 +430,13 @@ public sealed class MistakeBookStore
                 return new MistakeRightResult(true, 0, true);
             }
 
+            var now = DateTimeOffset.UtcNow;
             _items[key] = existing with
             {
                 Weight = nextWeight,
                 RightCount = existing.RightCount + 1,
-                UpdatedAt = DateTimeOffset.UtcNow
+                UpdatedAt = now,
+                LastReviewedAt = now
             };
             PersistLocked();
             return new MistakeRightResult(true, nextWeight, false);

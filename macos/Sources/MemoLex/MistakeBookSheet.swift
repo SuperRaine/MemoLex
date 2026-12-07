@@ -97,8 +97,6 @@ struct MistakeBookSheet: View {
         return parts.count == 2 ? (parts[0], parts[1]) : nil
     }
 
-    private var guideMistakeCount: Int { morphemeItems.filter { guideID($0) != nil }.count }
-
     private var highWeightCount: Int {
         currentBookItems.filter { $0["weight"].integer >= 6 }.count
     }
@@ -113,6 +111,18 @@ struct MistakeBookSheet: View {
             if item["lastWrongInput"].text.localizedCaseInsensitiveContains(query) { return true }
             return item["contextSentence"].text.localizedCaseInsensitiveContains(query)
         }
+    }
+
+    private var candidateItems: [J] {
+        activeTab == .morpheme ? filteredItems.filter { guideID($0) != nil } : filteredItems
+    }
+
+    private var todayPendingItems: [J] {
+        candidateItems.filter { !$0["reviewedToday"].flag }
+    }
+
+    private var allDoneToday: Bool {
+        !candidateItems.isEmpty && todayPendingItems.isEmpty
     }
 
     private var isFiltered: Bool {
@@ -154,10 +164,12 @@ struct MistakeBookSheet: View {
                             .filter { retrySet.contains($0["itemId"].text.lowercased()) }
                             .map { $0["answerBaseWord"].text }
                             .filter { !$0.isEmpty }
-                        return await model.buildSentenceMistakeQuiz(words: retryWords.isEmpty ? filterWords : retryWords)
+                        return await model.buildSentenceMistakeQuiz(
+                            words: retryWords.isEmpty ? filterWords : retryWords,
+                            includeReviewedToday: !retryWords.isEmpty)
                     },
                     onRebuildFreshAll: {
-                        await model.buildSentenceMistakeQuiz(words: filterWords)
+                        await model.buildSentenceMistakeQuiz(words: filterWords, limit: sentenceLimit)
                     }
                 ) {
                     activePractice = nil
@@ -221,14 +233,16 @@ struct MistakeBookSheet: View {
                     Task { await startCurrentBookPractice() }
                 }
                 .buttonStyle(MemoButtonStyle(accent: true))
-                .disabled(activeTab == .morpheme ? guideMistakeCount == 0 : (filteredItems.isEmpty || buildingQuiz))
-                .help(activeTab == .morpheme
-                      ? "每题从一个答错的词根词缀的词族中出题，选项也来自同一词族"
+                .disabled(todayPendingItems.isEmpty || buildingQuiz)
+                .help(allDoneToday
+                      ? "当前列表中的错题今天已全部抽测过，同一天内不重复抽取，明天会自动恢复"
+                      : activeTab == .morpheme
+                      ? "优先抽高频易错词根词缀，同一天内做过的不重复抽取"
                       : activeTab == .group
-                      ? "优先抽错得多的单词，最多 10 个，每题从它所在的词族中出选项"
+                      ? "优先抽高频易错单词，同一天内做过的不重复抽取，每题从所在词族出选项"
                       : activeTab == .sentence
-                      ? "以四选一语境选择题形式抽测这些例句错题，答对自动巩固并逐步移出"
-                      : "直接进入拼写默写模式随机抽测这些拼写错题，常错词优先出现")
+                      ? "优先抽高频易错例句题，同一天内做过的不重复抽取，答对自动巩固并逐步移出"
+                      : "优先抽高频易错拼写词，同一天内做过的不重复抽取，多次拼对后自动移出")
             }
 
             HStack(spacing: 4) {
@@ -244,12 +258,12 @@ struct MistakeBookSheet: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(Palette.deep)
                 Text(activeTab == .group
-                     ? "「练这组」中答错的单词会自动收录到这里；点击「随机错题抽测」混合练习，或点单词旁的「练这组」练整组，多次答对后自动移出。"
+                     ? "「练这组」中答错的单词会自动收录到这里；抽测优先抽高频易错词且当天做过的不重复抽，或点单词旁的「练这组」练整组，多次答对后自动移出。"
                      : activeTab == .morpheme
-                     ? "词根词缀入门小测中答错的题目会自动收录到这里；点击「随机错题抽测」按答错时的选项重做，或点「练这组」先重做这道题再练它的词族，多次答对后自动移出。"
+                     ? "词根词缀入门小测中答错的题目会自动收录到这里；抽测优先抽高频易错题且当天做过的不重复抽，或点「练这组」重做并练词族，多次答对后自动移出。"
                      : activeTab == .sentence
-                     ? "例句四选一自测中答错的题目会自动收录到这里；点击「例句选择题抽测」继续做四选一选择题，多次答对后自动移出。"
-                     : "拼写默写中拼错的单词会自动收录到这里；点击「拼写抽测」集中默写，常错词优先出现，多次拼对后自动移出。")
+                     ? "例句四选一自测中答错的题目会自动收录到这里；抽测优先抽高频易错题且当天做过的不重复抽，多次答对后自动移出。"
+                     : "拼写默写中拼错的单词会自动收录到这里；点击「拼写抽测」集中默写，优先抽高频易错词且当天做过的不重复抽，多次拼对后自动移出。")
                     .font(.system(size: 11.5))
                     .foregroundStyle(Palette.deep)
                     .fixedSize(horizontal: false, vertical: true)
@@ -352,17 +366,19 @@ struct MistakeBookSheet: View {
     }
 
     private var primaryPracticeTitle: String {
+        if activeTab == .sentence && buildingQuiz { return "正在出题…" }
+        if allDoneToday { return "今日已测完" }
+        let available = todayPendingItems.count
         if activeTab == .morpheme {
-            return guideMistakeCount > 0 ? "随机错题抽测 (\(limited(guideMistakeCount)))" : "随机错题抽测"
+            return available > 0 ? "随机错题抽测 (\(limited(available)))" : "随机错题抽测"
         }
         if activeTab == .group {
-            return filteredItems.isEmpty ? "随机错题抽测" : "随机错题抽测 (\(limited(filteredItems.count)))"
+            return available > 0 ? "随机错题抽测 (\(limited(available)))" : "随机错题抽测"
         }
         if activeTab == .sentence {
-            if buildingQuiz { return "正在出题…" }
-            return filteredItems.isEmpty ? "例句选择题抽测" : "例句选择题抽测 (\(limited(filteredItems.count)))"
+            return available > 0 ? "例句选择题抽测 (\(limited(available)))" : "例句选择题抽测"
         }
-        return filteredItems.isEmpty ? "拼写抽测" : "拼写抽测 (\(limited(filteredItems.count)))"
+        return available > 0 ? "拼写抽测 (\(limited(available)))" : "拼写抽测"
     }
 
     private func bookTabButton(_ tab: BookTab, title: String) -> some View {
@@ -398,6 +414,20 @@ struct MistakeBookSheet: View {
     }
 
     private func weightPalette(_ weight: Int) -> (bg: Color, border: Color, fg: Color) {
+        if weight >= 12 {
+            return (
+                Color(red: 0.78, green: 0.12, blue: 0.42).opacity(0.16),
+                Color(red: 0.78, green: 0.12, blue: 0.42).opacity(0.46),
+                Color(red: 0.62, green: 0.09, blue: 0.30)
+            )
+        }
+        if weight >= 9 {
+            return (
+                Color(red: 0.88, green: 0.28, blue: 0.12).opacity(0.15),
+                Color(red: 0.88, green: 0.28, blue: 0.12).opacity(0.44),
+                Color(red: 0.72, green: 0.17, blue: 0.06)
+            )
+        }
         if weight >= 6 {
             return (
                 Color(red: 0.90, green: 0.22, blue: 0.32).opacity(0.14),
@@ -413,9 +443,9 @@ struct MistakeBookSheet: View {
             )
         }
         return (
-            Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.14),
-            Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.42),
-            Color(red: 0.05, green: 0.56, blue: 0.36)
+            Color(red: 0.06, green: 0.56, blue: 0.82).opacity(0.14),
+            Color(red: 0.06, green: 0.56, blue: 0.82).opacity(0.42),
+            Color(red: 0.04, green: 0.45, blue: 0.68)
         )
     }
 
@@ -434,10 +464,15 @@ struct MistakeBookSheet: View {
         let guide = activeTab == .morpheme ? guideID(item) : nil
         let group = activeTab == .group ? practiceGroup(item) : nil
         let wColors = weightPalette(weight)
-        let levelLabel = weight >= 6 ? "重点易错" : weight >= 3 ? "待巩固" : "快掌握"
-        let levelTip = weight >= 6
-            ? "多次答错，抽测时会优先出现，多次答对后将自动移出"
+        let fallbackLabel = weight >= 12 ? "极易错" : weight >= 9 ? "高频易错" : weight >= 6 ? "重点易错" : weight >= 3 ? "待巩固" : "快掌握"
+        let levelLabel = item["levelLabel"].text.isEmpty ? fallbackLabel : item["levelLabel"].text
+        let fallbackTip = weight >= 12
+            ? "屡次答错（最高优先级），抽测时最优先出现，连续答对后将逐步降级并自动移出"
+            : weight >= 9 ? "高频答错，抽测时会最先安排巩固，多次答对后将逐步降级并自动移出"
+            : weight >= 6 ? "多次答错，抽测时会优先出现，多次答对后将自动移出"
             : weight >= 3 ? "抽测时会优先巩固，连续答对后将自动移出" : "已经快掌握了，再答对几次即可自动移出"
+        let levelTip = item["levelTip"].text.isEmpty ? fallbackTip : item["levelTip"].text
+        let reviewedToday = item["reviewedToday"].flag
         let statsLabel = rightCount > 0 ? "错 \(wrongCount) · 对 \(rightCount)" : "错 \(wrongCount) 次"
 
         return VStack(alignment: .leading, spacing: 6) {
@@ -473,6 +508,16 @@ struct MistakeBookSheet: View {
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Palette.paper, in: Capsule())
                     .overlay(Capsule().strokeBorder(Palette.border, lineWidth: 0.7))
+
+                if reviewedToday {
+                    Text("今日已测")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(Color(red: 0.05, green: 0.56, blue: 0.36))
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.14), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color(red: 0.08, green: 0.72, blue: 0.48).opacity(0.42), lineWidth: 0.7))
+                        .help("今天已抽测过，同一天内不会重复抽取，明天自动恢复")
+                }
 
                 Spacer(minLength: 4)
 
@@ -553,13 +598,17 @@ struct MistakeBookSheet: View {
     }
 
     private func startCurrentBookPractice() async {
+        guard !todayPendingItems.isEmpty else {
+            noticeText = "当前列表中的错题今天已全部抽测过，同一天内不重复抽取。"
+            return
+        }
         if activeTab == .morpheme {
-            let guideWords = filteredItems.filter { guideID($0) != nil }.map { $0["word"].text }
+            let guideWords = todayPendingItems.map { $0["word"].text }.filter { !$0.isEmpty }
             model.openGuideMistakeQuiz(words: isFiltered ? guideWords : nil, limit: morphemeLimit)
             return
         }
         if activeTab == .group {
-            model.openGroupMistakeQuiz(words: isFiltered ? filteredItems.map { $0["word"].text } : nil, limit: groupLimit)
+            model.openGroupMistakeQuiz(words: isFiltered ? todayPendingItems.map { $0["word"].text } : nil, limit: groupLimit)
             return
         }
         let filterWords = filteredItems.map { $0["word"].text }.filter { !$0.isEmpty }
@@ -569,19 +618,24 @@ struct MistakeBookSheet: View {
         if activeTab == .sentence {
             buildingQuiz = true
             defer { buildingQuiz = false }
-            // Weighted draw up to the limit, often-missed sentences first.
-            let sampled = await model.sampleMistakeWords(filterWords: filterWords, limit: sentenceLimit, category: "sentence")
-            let targetFilter: [String]? = sentenceLimit > 0 ? (sampled.isEmpty ? Array(filterWords.prefix(sentenceLimit)) : sampled) : (isFiltered ? filterWords : nil)
-            let questions = await model.buildSentenceMistakeQuiz(words: targetFilter)
+            let sampled = await model.sampleMistakeWords(filterWords: isFiltered ? filterWords : nil, limit: sentenceLimit, category: "sentence")
+            if sampled.isEmpty {
+                noticeText = "当前列表中的例句错题今天已全部抽测过，同一天内不重复抽取。"
+                return
+            }
+            let questions = await model.buildSentenceMistakeQuiz(words: sampled)
             if questions.isEmpty {
                 noticeText = "这些例句错题缺少对应例句，请先在「我的例句」中补充例句。"
                 return
             }
-            activePractice = .sentence(questions: questions, filterWords: targetFilter)
+            activePractice = .sentence(questions: questions, filterWords: isFiltered ? filterWords : nil)
         } else {
             let sampled = await model.sampleMistakeWords(filterWords: isFiltered ? filterWords : nil, limit: spellingLimit, category: "spelling")
-            let finalWords = sampled.isEmpty ? Array(filterWords.shuffled().prefix(spellingLimit > 0 ? spellingLimit : filterWords.count)) : sampled
-            activePractice = .spelling(finalWords)
+            if sampled.isEmpty {
+                noticeText = "当前列表中的拼写错题今天已全部抽测过，同一天内不重复抽取。"
+                return
+            }
+            activePractice = .spelling(sampled)
         }
     }
 

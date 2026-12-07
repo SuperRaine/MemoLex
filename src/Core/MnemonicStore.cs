@@ -19,6 +19,19 @@ public sealed class MnemonicStore(string? userPath=null,string? bundledPath=null
     private bool _loaded,_writeBlocked;
     public string? LoadWarning {get;private set;}
     public int BundledCount=>_bundled.Count;
+    public (int NoteCount,int WordCount) SavedNoteStats(string? accountKey)
+    {
+        lock(_gate)
+        {
+            var words=0;var notes=0;
+            foreach(var kv in _saved)
+            {
+                var relevant=kv.Value.Where(n=>n.Origin!="cloud"||(accountKey!=null&&n.AccountKey==accountKey)).ToArray();
+                if(relevant.Length>0){words++;notes+=relevant.Length;}
+            }
+            return (notes,words);
+        }
+    }
     // Every count, drawer, quick reference and practice round reads the same rows.
     // Senses: a form with several handbook entries (in- 否定 / in- 向内) splits by entry;
     // any other form splits by the glosses its notes give (port: 搬运 / 携带 / 港口 / 份额),

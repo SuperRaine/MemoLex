@@ -10,10 +10,35 @@ public sealed class SidebarWordList : ListBox
     private ScrollViewer? _scroll;
     private int _wheelRemainder;
 
+    public SidebarWordList()
+    {
+        FocusVisualStyle = null;
+    }
+
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
         _scroll = FindScrollViewer(this);
+    }
+
+    protected override void OnGotMouseCapture(MouseEventArgs e)
+    {
+        // Sidebar word lists are single-click navigation lists, never drag-select lists.
+        // Release ListBox's mouse capture immediately so replacing ItemsSource after clicking
+        // an item (e.g. moving the clicked word to the top of 最近查词) cannot drag-select the
+        // word that shifted underneath the cursor before MouseUp.
+        ReleaseMouseCapture();
+        base.OnGotMouseCapture(e);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed)
+        {
+            if (IsMouseCaptured) ReleaseMouseCapture();
+            return;
+        }
+        base.OnMouseMove(e);
     }
 
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)

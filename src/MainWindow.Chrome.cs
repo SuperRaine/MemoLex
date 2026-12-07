@@ -42,6 +42,7 @@ public partial class MainWindow
             SidebarPrimaryToolsGrid.Margin = new Thickness(0, shortWindow ? 5 : 8, 0, 0);
             SidebarPrimaryToolsGrid.Resources["SidebarToolPadding"] = shortWindow ? new Thickness(3, 3.5, 3, 3.5) : new Thickness(3, 6, 3, 6);
             SidebarSecondaryToolsGrid.Margin = new Thickness(0, shortWindow ? 4 : 5, 0, shortWindow ? 2 : 4);
+            SidebarSecondaryRowGap.Height = new GridLength(shortWindow ? 4 : 5);
             SidebarSecondaryToolsGrid.Resources["SidebarSecondaryToolPadding"] = shortWindow ? new Thickness(3, 3.5, 3, 3.5) : new Thickness(3, 5.5, 3, 5.5);
 
             SidebarListsGrid.Margin = new Thickness(0, shortWindow ? 2 : 4, 0, 0);

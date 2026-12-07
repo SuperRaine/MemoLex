@@ -5,7 +5,7 @@
         xmlns:core="clr-namespace:MemoLex.Core"
         xmlns:local="clr-namespace:MemoLex"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
-        Title="墨墨搜词 · MemoLex" Width="1160" Height="800" MinWidth="760" MinHeight="520"
+        Title="墨墨搜词 · MemoLex" Width="1160" Height="800" MinWidth="760" MinHeight="572"
         WindowStyle="None" ResizeMode="CanResize" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource InkBrush}"
         FontFamily="Microsoft YaHei UI" FontSize="13" Icon="app.ico" UseLayoutRounding="True">
@@ -13,7 +13,6 @@
         <shell:WindowChrome CaptionHeight="56" ResizeBorderThickness="7" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
     <Window.Resources>
-        <DataTemplate DataType="{x:Type core:ChineseSearchResult}"><StackPanel><TextBlock Text="{Binding Word}" FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" LineHeight="22" Padding="0,0,0,2" FontWeight="SemiBold" Foreground="{DynamicResource AccentDeepBrush}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding DisplayMatchedMeaning}" FontFamily="Microsoft YaHei UI" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/></StackPanel></DataTemplate>
         <Style x:Key="StubbornWordButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
                 <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
@@ -37,7 +36,7 @@
                         <Image x:Name="BrandLogo" Source="Assets/owl-logo.png" Width="34" Height="34" Margin="0,0,9,0" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                         <StackPanel x:Name="BrandTitlePanel" VerticalAlignment="Center"><TextBlock x:Name="BrandTitleText" Text="墨墨搜词" FontSize="16.5" FontWeight="Bold" Foreground="{DynamicResource InkStrongBrush}"/><TextBlock Text="MemoLex" FontFamily="Segoe UI" FontSize="9.5" FontWeight="SemiBold" Foreground="{DynamicResource SubtleBrush}" Margin="1,0,0,0"/></StackPanel>
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel x:Name="TitleNavPanel" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <Border x:Name="NavSeparator" Width="1" Height="20" Background="{DynamicResource RuleBrush}" Margin="0,0,12,0"/>
                         <Button x:Name="BackButton" Style="{StaticResource TitleButton}" Click="BackButton_Click" IsEnabled="False" ToolTip="后退（Alt+←）" AutomationProperties.Name="后退"><TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="14.5"/></Button>
                         <Button x:Name="ForwardButton" Style="{StaticResource TitleButton}" Click="ForwardButton_Click" IsEnabled="False" ToolTip="前进（Alt+→）" AutomationProperties.Name="前进" Margin="2,0,0,0"><TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="14.5"/></Button>
@@ -140,7 +139,8 @@
                                 <Button x:Name="TodayPlanButton" Grid.Column="4" Content="今日学习" Click="TodayPlanButton_Click"/>
                             </Grid>
                             <Grid x:Name="SidebarSecondaryToolsGrid" Margin="0,5,0,4">
-                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition x:Name="SidebarSecondaryRowGap" Height="5"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <Grid.Resources>
                                     <Thickness x:Key="SidebarSecondaryToolPadding">3,5.5</Thickness>
                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -153,13 +153,14 @@
                                     </Style>
                                 </Grid.Resources>
                                 <Button x:Name="MySentencesButton" Content="我的例句" Click="MySentencesButton_Click" ToolTip="我的例句（浏览、编辑与例句自测）" AutomationProperties.Name="我的例句"/>
-                                <Button x:Name="MistakeBookButton" Grid.Column="2" Click="MistakeBookButton_Click" ToolTip="错题本（拼写错题 / 例句错题分类巩固）" AutomationProperties.Name="错题本">
+                                <Button x:Name="MyConfusionsButton" Grid.Column="2" Content="我的形近词" Click="MyConfusionsButton_Click" ToolTip="我的形近词（管理与形近词抽测）" AutomationProperties.Name="我的形近词"/>
+                                <Button x:Name="MistakeBookButton" Grid.Row="2" Click="MistakeBookButton_Click" ToolTip="错题本（拼写错题 / 例句错题分类巩固）" AutomationProperties.Name="错题本">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                         <TextBlock Text="错题本" VerticalAlignment="Center"/>
                                         <Ellipse x:Name="MistakeBookDot" Width="6" Height="6" Fill="{DynamicResource Auto.EF4444}" Margin="4,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="DashboardButton" Grid.Column="4" Content="学习统计" Click="DashboardButton_Click" ToolTip="学习统计看板" AutomationProperties.Name="学习统计看板"/>
+                                <Button x:Name="DashboardButton" Grid.Row="2" Grid.Column="2" Content="学习统计" Click="DashboardButton_Click" ToolTip="学习统计看板" AutomationProperties.Name="学习统计看板"/>
                             </Grid>
                         </StackPanel>
                         <Grid x:Name="SidebarListsGrid" Grid.Row="1" Margin="0,4,0,0" ClipToBounds="True">
@@ -200,7 +201,7 @@
                                 </local:SidebarWordList>
                             </Grid>
                             <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                          ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Cursor="SizeNS"
+                                          ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Cursor="SizeNS" FocusVisualStyle="{x:Null}"
                                           ToolTip="上下拖动，调整单词建议和最近查词的高度" AutomationProperties.Name="调整单词建议和最近查词的高度">
                                 <GridSplitter.Template>
                                     <ControlTemplate TargetType="GridSplitter">
@@ -325,7 +326,7 @@
                                         </WrapPanel>
                                         <Border Style="{StaticResource RelationDetails}" IsVisibleChanged="RelationDetails_IsVisibleChanged" DataContext="{Binding ElementName=SynonymsToggle}"><StackPanel><DockPanel Margin="0,0,0,4"><Button x:Name="SynonymContrastButton" DockPanel.Dock="Right" Content="近义辨析" Style="{StaticResource PillButton}" Click="SynonymContrastButton_Click" FontSize="11" Padding="9,2.5" Visibility="Collapsed" ToolTip="对比各近义词的词性边界、语义侧重与常见搭配"/><TextBlock Text="近义词" Style="{StaticResource RelationGroupTitle}" VerticalAlignment="Center" Margin="0"/></DockPanel><StackPanel x:Name="SynonymsPanel"/></StackPanel></Border>
                                         <Border Style="{StaticResource RelationDetails}" IsVisibleChanged="RelationDetails_IsVisibleChanged" DataContext="{Binding ElementName=SimilarToggle}"><StackPanel><DockPanel Margin="0,0,0,4"><Button x:Name="SimilarContrastButton" DockPanel.Dock="Right" Content="形近区分" Style="{StaticResource PillButton}" Click="SimilarContrastButton_Click" FontSize="11" Padding="9,2.5" Visibility="Collapsed" ToolTip="逐字母高亮标出拼写差异，并对比读音、词性与助记"/><TextBlock Text="形近词" Style="{StaticResource RelationGroupTitle}" VerticalAlignment="Center" Margin="0"/></DockPanel><StackPanel x:Name="SimilarPanel"/></StackPanel></Border>
-                                        <Border Style="{StaticResource RelationDetails}" IsVisibleChanged="RelationDetails_IsVisibleChanged" DataContext="{Binding ElementName=DerivativesToggle}"><StackPanel><TextBlock Text="派生词" Style="{StaticResource RelationGroupTitle}"/><StackPanel x:Name="DerivativesPanel"/></StackPanel></Border>
+                                        <Border Style="{StaticResource RelationDetails}" IsVisibleChanged="RelationDetails_IsVisibleChanged" DataContext="{Binding ElementName=DerivativesToggle}"><StackPanel><DockPanel Margin="0,0,0,4"><Button x:Name="DerivativeContrastButton" DockPanel.Dock="Right" Content="派生辨析" Style="{StaticResource PillButton}" Click="DerivativeContrastButton_Click" FontSize="11" Padding="9,2.5" Visibility="Collapsed" ToolTip="对比派生词的词缀变化、词性与释义差异，并可加入形近词列表强化记忆"/><TextBlock Text="派生词" Style="{StaticResource RelationGroupTitle}" VerticalAlignment="Center" Margin="0"/></DockPanel><StackPanel x:Name="DerivativesPanel"/></StackPanel></Border>
                                         <Border Style="{StaticResource RelationDetails}" IsVisibleChanged="RelationDetails_IsVisibleChanged" DataContext="{Binding ElementName=PhrasesToggle}"><StackPanel><TextBlock Text="常用短语" Style="{StaticResource RelationGroupTitle}"/><StackPanel x:Name="PhrasesPanel"/></StackPanel></Border>
                                     </StackPanel>
                                     </StackPanel>
@@ -425,6 +426,7 @@
             </Grid>
             <Border Grid.Row="2" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,11"><Grid Margin="18,0,20,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><local:StatusLabel x:Name="StatusText" Text="正在准备词典…" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,15,0"/><TextBlock x:Name="DictionaryCountText" Grid.Column="1" Text="内置词库" FontSize="10.5" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center"/></Grid></Border>
             <Grid x:Name="OnboardingHost" Grid.RowSpan="3" Panel.ZIndex="900" Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+            <Grid x:Name="MandatoryUpdateHost" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="950" Visibility="Collapsed"/>
         </Grid>
     </Border>
 </Window>

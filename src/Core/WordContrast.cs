@@ -45,8 +45,13 @@ public sealed record WordContrastReport(
     string TargetMemoryHook = "",
     LetterSpan[]? TargetOverviewSpans = null)
 {
-    /// <summary>「形近区分」 or 「近义辨析」, the window title in both apps.</summary>
-    public string ModeTitle => string.Equals(Mode, "similar", StringComparison.OrdinalIgnoreCase) ? UserConfusionText.Compare : "近义辨析";
+    /// <summary>「形近区分」、「派生辨析」 or 「近义辨析」, the window title in both apps.</summary>
+    public string ModeTitle => Mode.ToLowerInvariant() switch
+    {
+        "similar" => UserConfusionText.Compare,
+        "derivative" => "派生辨析",
+        _ => "近义辨析"
+    };
 }
 
 public static partial class WordContrast
@@ -90,9 +95,10 @@ public static partial class WordContrast
         ("ful", "充满…的"), ("ous", "充满…的"), ("ive", "具有…性质的"),
         ("ary", "相关属性/场所"), ("ery", "场所/集合/性质"), ("ory", "场所/属性"),
         ("ist", "从事…的人"), ("ism", "主义、现象"), ("ity", "性质、状态"),
+        ("ant", "…的 / 做…的人"), ("ent", "…的 / 做…的人"), ("ing", "令人…的 / 行为过程"),
         ("tic", "…的、属于…的"), ("ic", "…的、相关的"), ("al", "…的（形容词）"),
         ("ed", "感到/已…的"), ("er", "做…的人或物"), ("or", "做…的人或物"),
-        ("ly", "…地（副词）"), ("y", "多…的、有…特征的")
+        ("ee", "承受动作的人"), ("ly", "…地（副词）"), ("y", "多…的、有…特征的")
     ];
 
     public static async Task<WordContrastReport?> BuildAsync(
@@ -108,7 +114,12 @@ public static partial class WordContrast
         var cleanWord = (word ?? "").Trim();
         if (cleanWord.Length == 0) return null;
 
-        var normalizedMode = string.Equals(mode, "similar", StringComparison.OrdinalIgnoreCase) ? "similar" : "synonym";
+        var normalizedMode = (mode ?? "").Trim().ToLowerInvariant() switch
+        {
+            "similar" => "similar",
+            "derivative" => "derivative",
+            _ => "synonym"
+        };
         var relations = await relatedWords.LookupAsync(cleanWord, cancellationToken);
         var targetEntry = dictionary.Lookup(cleanWord);
         var targetWord = targetEntry?.word ?? cleanWord;
@@ -126,9 +137,12 @@ public static partial class WordContrast
             .Take(3)
             .ToArray();
 
-        var sourceList = normalizedMode == "similar"
-            ? relations.Similar.ToList()
-            : relations.Synonyms.ToList();
+        var sourceList = normalizedMode switch
+        {
+            "similar" => relations.Similar.ToList(),
+            "derivative" => relations.Derivatives.ToList(),
+            _ => relations.Synonyms.ToList()
+        };
 
         if (!string.IsNullOrWhiteSpace(focusWord))
         {
@@ -147,8 +161,9 @@ public static partial class WordContrast
             }
         }
 
-        var targetCuratedGroup = normalizedMode == "similar" ? WordConfusionBank.FindGroup(targetWord) : null;
-        var targetMemoryHook = normalizedMode == "similar"
+        var wantsHook = normalizedMode is "similar" or "derivative";
+        var targetCuratedGroup = wantsHook ? WordConfusionBank.FindGroup(targetWord) : null;
+        var targetMemoryHook = wantsHook
             ? BuildMemoryHook(targetWord, targetCore, targetPrimaryPos, targetMnemonic, targetCuratedGroup)
             : "";
 
@@ -210,10 +225,10 @@ public static partial class WordContrast
             var candMnemonic = ReadMnemonicSummary(mnemonics, candWord, accountKey);
 
             // Pairwise spelling diff: strictly between targetWord and THIS specific candWord!
-            var sharedConfGroup = normalizedMode == "similar" ? FindSharedConfusionGroup(targetWord, candWord) : null;
+            var sharedConfGroup = wantsHook ? FindSharedConfusionGroup(targetWord, candWord) : null;
             var (targetSpans, candSpans, spellingDiff) = BuildPairwiseSpellingComparison(targetWord, candWord, sharedConfGroup);
 
-            var memoryHook = normalizedMode == "similar"
+            var memoryHook = wantsHook
                 ? BuildMemoryHook(candWord, candCore, candPrimaryPos, candMnemonic, sharedConfGroup ?? WordConfusionBank.FindGroup(candWord))
                 : "";
 
@@ -225,6 +240,13 @@ public static partial class WordContrast
             if (normalizedMode == "similar")
             {
                 verdict = "";
+            }
+            else if (normalizedMode == "derivative")
+            {
+                (verdict, targetUsageNote, candUsageNote) = BuildDerivativeVerdict(
+                    targetWord, targetPrimaryPos, targetPosGroup, targetCore,
+                    candWord, candPrimaryPos, candPosGroup, candCore,
+                    sharedConfGroup);
             }
             else
             {
@@ -268,7 +290,7 @@ public static partial class WordContrast
                 targetUsageNote,
                 candUsageNote)
             {
-                PairSource = normalizedMode == "similar" ? WordConfusionBank.PairSource(targetWord, candWord) : ""
+                PairSource = wantsHook ? WordConfusionBank.PairSource(targetWord, candWord) : ""
             });
         }
 
@@ -289,6 +311,147 @@ public static partial class WordContrast
 
     private static ConfusionGroup? FindSharedConfusionGroup(string a, string b) =>
         WordConfusionBank.FindSharedGroup(a, b);
+
+    private static (string Verdict, string TargetUsage, string CandUsage) BuildDerivativeVerdict(
+        string targetWord, string targetPos, string targetGroup, string targetCore,
+        string candWord, string candPos, string candGroup, string candCore,
+        ConfusionGroup? sharedConfGroup)
+    {
+        var tName = PosName(targetGroup);
+        var cName = PosName(candGroup);
+        var tRole = tName.Length > 0 ? $"{tName}（{targetPos}）" : (targetPos.Length > 0 ? targetPos : "原词");
+        var cRole = cName.Length > 0 ? $"{cName}（{candPos}）" : (candPos.Length > 0 ? candPos : "派生词");
+        var tSummary = string.IsNullOrWhiteSpace(targetCore) ? tRole : $"{tRole}，侧重「{targetCore}」";
+        var cSummary = string.IsNullOrWhiteSpace(candCore) ? cRole : $"{cRole}，侧重「{candCore}」";
+
+        if (sharedConfGroup != null)
+        {
+            var tHook = sharedConfGroup.Members.FirstOrDefault(m => m.Word.Equals(targetWord, StringComparison.OrdinalIgnoreCase))?.Hook;
+            var cHook = sharedConfGroup.Members.FirstOrDefault(m => m.Word.Equals(candWord, StringComparison.OrdinalIgnoreCase))?.Hook;
+            if (!string.IsNullOrWhiteSpace(tHook) && !string.IsNullOrWhiteSpace(cHook))
+            {
+                return ($"同源易混派生词：{targetWord}（{tHook}）；{candWord}（{cHook}）。", tSummary, cSummary);
+            }
+        }
+
+        var (tAffix, cAffix) = DescribeAffixShift(targetWord, targetGroup, candWord, candGroup);
+        if (tAffix != null && cAffix != null)
+        {
+            var posNote = targetGroup.Length > 0 && candGroup.Length > 0 && targetGroup == candGroup
+                ? $"同为{tName}但词缀含义不同"
+                : "同源词缀变化带来词性与语义差异";
+            return ($"{posNote}：{targetWord} 带{tAffix}，表示「{targetCore}」；{candWord} 带{cAffix}，表示「{candCore}」。",
+                $"{tRole} · {tAffix}", $"{cRole} · {cAffix}");
+        }
+        if (cAffix != null)
+        {
+            var change = targetGroup.Length > 0 && candGroup.Length > 0 && targetGroup != candGroup
+                ? $"由{tName}转为{cName}"
+                : "在原词基础上派生新义";
+            return ($"由 {targetWord} 加上{cAffix}构成，{change}：{targetWord} 表示「{targetCore}」，{candWord} 表示「{candCore}」。",
+                tSummary, $"{cRole} · {cAffix}");
+        }
+        if (tAffix != null)
+        {
+            var change = targetGroup.Length > 0 && candGroup.Length > 0 && targetGroup != candGroup
+                ? $"词性由{cName}转为{tName}"
+                : "词缀带来语义延伸";
+            return ($"{targetWord} 在 {candWord} 基础上带有{tAffix}，{change}：{targetWord} 表示「{targetCore}」，{candWord} 表示「{candCore}」。",
+                $"{tRole} · {tAffix}", cSummary);
+        }
+
+        if (targetGroup.Length > 0 && candGroup.Length > 0 && targetGroup != candGroup)
+        {
+            return ($"同源跨词性派生：{targetWord} 主作{tName}（{targetCore}），{candWord} 主作{cName}（{candCore}），注意句中词性分工。",
+                tSummary, cSummary);
+        }
+        return ($"同源派生词：{targetWord} 表示「{targetCore}」，{candWord} 表示「{candCore}」，可结合高亮字母差异与词缀规律区分。",
+            tSummary, cSummary);
+    }
+
+    private static (string? TargetAffix, string? CandAffix) DescribeAffixShift(string targetWord, string targetGroup, string candWord, string candGroup)
+    {
+        var a = targetWord.ToLowerInvariant();
+        var b = candWord.ToLowerInvariant();
+
+        // Check differing prefixes when the trailing stems match.
+        (string Prefix, string Meaning)? pA = MatchDistinctPrefix(a, b);
+        (string Prefix, string Meaning)? pB = MatchDistinctPrefix(b, a);
+        if (pA != null || pB != null)
+        {
+            return (
+                pA is { } x ? $"前缀 {x.Prefix}-（{x.Meaning}）" : null,
+                pB is { } y ? $"前缀 {y.Prefix}-（{y.Meaning}）" : null);
+        }
+
+        // Check differing suffixes when the leading stems share a root.
+        (string Suffix, string Meaning)? sA = MatchDistinctSuffix(a, targetGroup, b);
+        (string Suffix, string Meaning)? sB = MatchDistinctSuffix(b, candGroup, a);
+        if (sA != null || sB != null)
+        {
+            return (
+                sA is { } x ? $"后缀 -{x.Suffix}（{x.Meaning}）" : null,
+                sB is { } y ? $"后缀 -{y.Suffix}（{y.Meaning}）" : null);
+        }
+        return (null, null);
+    }
+
+    private static (string Prefix, string Meaning)? MatchDistinctPrefix(string word, string other)
+    {
+        foreach (var (prefix, meaning) in CommonPrefixes)
+        {
+            if (word.Length >= prefix.Length + 3 && word.StartsWith(prefix, StringComparison.Ordinal) &&
+                !other.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                var stem = word[prefix.Length..];
+                if (other.EndsWith(stem, StringComparison.Ordinal) ||
+                    (stem.Length >= 4 && other.Contains(stem[..Math.Min(4, stem.Length)], StringComparison.Ordinal)))
+                    return (prefix, meaning);
+            }
+        }
+        return null;
+    }
+
+    private static (string Suffix, string Meaning)? MatchDistinctSuffix(string word, string posGroup, string other)
+    {
+        var sharedPrefix = CommonPrefixLen(word, other);
+        if (sharedPrefix < 3) return null;
+        foreach (var (suffix, meaning) in CommonSuffixes)
+        {
+            if (word.Length >= suffix.Length + 3 && word.EndsWith(suffix, StringComparison.Ordinal) &&
+                !other.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                // Avoid matching a suffix that is completely inside the shared stem prefix.
+                if (word.Length - suffix.Length <= sharedPrefix + 2)
+                    return (suffix, RefineSuffixMeaningByPos(suffix, posGroup, meaning));
+            }
+        }
+        return null;
+    }
+
+    private static string RefineSuffixMeaningByPos(string suffix, string posGroup, string fallback) => (suffix, posGroup) switch
+    {
+        ("y", "n") => "名词后缀，表状态、性质或领域",
+        ("y", "adj") => "形容词后缀，表多…的、有…特征的",
+        ("al", "n") => "名词后缀，表行为或结果",
+        ("al", "adj") => "形容词后缀，表…的、与…相关的",
+        ("ly", "adj") => "形容词后缀，表具有…性质的",
+        ("ly", "adv") => "副词后缀，表…地",
+        ("ic", "n") => "名词后缀，表…的人或事物",
+        ("ic", "adj") => "形容词后缀，表…的、与…相关的",
+        ("ing", "n") => "名词后缀，表行为、过程或事物",
+        ("ing", "adj") => "形容词后缀，表令人…的",
+        ("ed", "adj") => "形容词后缀，表感到…的、处于…状态的",
+        ("ant", "n") => "名词后缀，表从事…的人或物",
+        ("ant", "adj") => "形容词后缀，表…的",
+        ("ent", "n") => "名词后缀，表从事…的人或物",
+        ("ent", "adj") => "形容词后缀，表…的",
+        ("ary", "n") => "名词后缀，表场所或人员",
+        ("ary", "adj") => "形容词后缀，表与…相关的",
+        ("ory", "n") => "名词后缀，表场所或事物",
+        ("ory", "adj") => "形容词后缀，表具有…性质的",
+        _ => fallback.Replace("（名词）", "").Replace("（形容词）", "").Replace("（副词）", "").Replace("（动词）", "")
+    };
 
     private static string BuildMemoryHook(
         string word,
@@ -471,6 +634,18 @@ public static partial class WordContrast
         var midA = target.Substring(prefix, target.Length - prefix - suffix);
         var midB = candidate.Substring(prefix, candidate.Length - prefix - suffix);
 
+        // When both differing middles are long enough to share an internal skeleton (e.g. scrape vs strip -> s_r_p),
+        // align them on their LCS so shared interior letters stay unhighlighted instead of lighting up the whole tail.
+        if (midA.Length >= 3 && midB.Length >= 3)
+        {
+            var midLcs = ComputeBestLcs(midA, midB);
+            if (midLcs.Length >= 2 && midLcs.Length * 10 >= Math.Min(midA.Length, midB.Length) * 4)
+            {
+                var fullSkeleton = target[..prefix] + midLcs + target[(target.Length - suffix)..];
+                return (AlignWordToSkeleton(target, fullSkeleton), AlignWordToSkeleton(candidate, fullSkeleton), "");
+            }
+        }
+
         var tSpans = new List<LetterSpan>(3);
         var cSpans = new List<LetterSpan>(3);
 
@@ -488,6 +663,270 @@ public static partial class WordContrast
         }
 
         return (tSpans.ToArray(), cSpans.ToArray(), "");
+    }
+
+    /// <summary>
+    /// Computes multi-word diff highlights across an entire confusion group (2..N words).
+    /// Aligns every member against the group's longest common ordered letter skeleton (e.g. scrape/stripe/strip/scrap -> s_r_p)
+    /// so every differing letter stands out cleanly; if an outlier drags the shared skeleton too short, falls back per-word
+    /// to each word's closest neighbor in the group.
+    /// </summary>
+    public static LetterSpan[][] BuildGroupSpellingSpans(IReadOnlyList<string> words, ConfusionGroup? sharedGroup = null)
+    {
+        if (words == null || words.Count == 0) return [];
+        if (words.Count == 1) return [[new LetterSpan(words[0], false)]];
+        if (words.Count == 2)
+        {
+            var (sA, sB, _) = BuildPairwiseSpellingComparison(words[0], words[1], sharedGroup);
+            return [sA, sB];
+        }
+
+        var ordered = words.OrderBy(w => w.Length).ThenBy(w => w, StringComparer.OrdinalIgnoreCase).ToArray();
+        var minLen = ordered[0].Length;
+        var seedSkeletons = ComputeTopLcsCandidates(ordered[0], ordered[1], maxCandidates: 6);
+        if (seedSkeletons.Count == 0) seedSkeletons.Add("");
+
+        var bestSkeleton = "";
+        var bestScore = int.MinValue;
+        foreach (var initial in seedSkeletons)
+        {
+            var current = initial;
+            for (var i = 2; i < ordered.Length && current.Length > 0; i++)
+                current = ComputeBestLcs(current, ordered[i]);
+            if (current.Length == 0) continue;
+            var score = current.Length * 1000 + words.Sum(w => ScoreSkeletonAlignment(w, current));
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestSkeleton = current;
+            }
+        }
+
+        var minRequired = minLen <= 3 ? 1 : 2;
+        if (bestSkeleton.Length >= minRequired && bestSkeleton.Length * 10 >= minLen * 4)
+        {
+            var aligned = new LetterSpan[words.Count][];
+            for (var i = 0; i < words.Count; i++)
+                aligned[i] = AlignWordToSkeleton(words[i], bestSkeleton);
+            return aligned;
+        }
+
+        // Mixed/outlier group fallback: compare each word against its closest neighbor in the group.
+        var fallback = new LetterSpan[words.Count][];
+        for (var i = 0; i < words.Count; i++)
+        {
+            var bestNeighbor = i == 0 ? 1 : 0;
+            var bestRatio = -1.0;
+            for (var j = 0; j < words.Count; j++)
+            {
+                if (j == i) continue;
+                var lcsLen = ComputeBestLcs(words[i], words[j]).Length;
+                var ratio = (2.0 * lcsLen) / Math.Max(1, words[i].Length + words[j].Length);
+                if (ratio > bestRatio)
+                {
+                    bestRatio = ratio;
+                    bestNeighbor = j;
+                }
+            }
+            var (spans, _, _) = BuildPairwiseSpellingComparison(words[i], words[bestNeighbor], sharedGroup);
+            fallback[i] = spans;
+        }
+        return fallback;
+    }
+
+    private static string ComputeBestLcs(string a, string b)
+    {
+        var la = a.ToLowerInvariant();
+        var lb = b.ToLowerInvariant();
+        int m = la.Length, n = lb.Length;
+        if (m == 0 || n == 0) return "";
+
+        var dp = new int[m + 1, n + 1];
+        for (var i = m - 1; i >= 0; i--)
+        {
+            for (var j = n - 1; j >= 0; j--)
+            {
+                dp[i, j] = la[i] == lb[j]
+                    ? dp[i + 1, j + 1] + 1
+                    : Math.Max(dp[i + 1, j], dp[i, j + 1]);
+            }
+        }
+        var len = dp[0, 0];
+        if (len == 0) return "";
+
+        var chars = new char[len];
+        int x = 0, y = 0, pos = 0;
+        while (x < m && y < n && pos < len)
+        {
+            if (la[x] == lb[y])
+            {
+                chars[pos++] = la[x];
+                x++;
+                y++;
+            }
+            else if (dp[x + 1, y] >= dp[x, y + 1])
+            {
+                x++;
+            }
+            else
+            {
+                y++;
+            }
+        }
+        return new string(chars);
+    }
+
+    private static List<string> ComputeTopLcsCandidates(string a, string b, int maxCandidates)
+    {
+        var la = a.ToLowerInvariant();
+        var lb = b.ToLowerInvariant();
+        int m = la.Length, n = lb.Length;
+        var results = new List<string>();
+        if (m == 0 || n == 0) return results;
+
+        var dp = new int[m + 1, n + 1];
+        for (var i = m - 1; i >= 0; i--)
+            for (var j = n - 1; j >= 0; j--)
+                dp[i, j] = la[i] == lb[j] ? dp[i + 1, j + 1] + 1 : Math.Max(dp[i + 1, j], dp[i, j + 1]);
+
+        var targetLen = dp[0, 0];
+        if (targetLen == 0) return results;
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var buf = new char[targetLen];
+        var budget = 256;
+
+        void Dfs(int i, int j, int k)
+        {
+            if (results.Count >= maxCandidates || budget-- <= 0) return;
+            if (k == targetLen)
+            {
+                var s = new string(buf);
+                if (seen.Add(s)) results.Add(s);
+                return;
+            }
+            if (i >= m || j >= n || dp[i, j] < targetLen - k) return;
+            if (la[i] == lb[j])
+            {
+                buf[k] = la[i];
+                Dfs(i + 1, j + 1, k + 1);
+            }
+            else
+            {
+                if (dp[i + 1, j] == dp[i, j]) Dfs(i + 1, j, k);
+                if (dp[i, j + 1] == dp[i, j]) Dfs(i, j + 1, k);
+            }
+        }
+
+        Dfs(0, 0, 0);
+        if (results.Count == 0) results.Add(ComputeBestLcs(a, b));
+        return results;
+    }
+
+    private static int ScoreSkeletonAlignment(string word, string skeleton)
+    {
+        var (_, score) = ComputeOptimalSkeletonPositions(word, skeleton);
+        return score;
+    }
+
+    private static LetterSpan[] AlignWordToSkeleton(string word, string skeleton)
+    {
+        if (word.Length == 0) return [];
+        if (skeleton.Length == 0) return [new LetterSpan(word, true)];
+        var (positions, _) = ComputeOptimalSkeletonPositions(word, skeleton);
+        if (positions == null) return [new LetterSpan(word, true)];
+
+        var isShared = new bool[word.Length];
+        foreach (var idx in positions) isShared[idx] = true;
+
+        var spans = new List<LetterSpan>();
+        var runStart = 0;
+        var runHighlight = !isShared[0];
+        for (var i = 1; i < word.Length; i++)
+        {
+            var hl = !isShared[i];
+            if (hl != runHighlight)
+            {
+                spans.Add(new LetterSpan(word[runStart..i], runHighlight));
+                runStart = i;
+                runHighlight = hl;
+            }
+        }
+        spans.Add(new LetterSpan(word[runStart..], runHighlight));
+        return spans.ToArray();
+    }
+
+    /// <summary>
+    /// Finds the occurrence indices of <paramref name="skeleton"/> inside <paramref name="word"/> that maximize
+    /// contiguous matched runs and start/end anchoring (e.g. "fect" inside "affect" matches [2,3,4,5] -> [af]fect).
+    /// </summary>
+    private static (int[]? Positions, int Score) ComputeOptimalSkeletonPositions(string word, string skeleton)
+    {
+        var w = word.ToLowerInvariant();
+        var s = skeleton.ToLowerInvariant();
+        int n = w.Length, m = s.Length;
+        if (m == 0 || m > n) return (null, int.MinValue / 4);
+
+        const int NegInf = int.MinValue / 4;
+        var dp = new int[m, n];
+        var prev = new int[m, n];
+        for (var j = 0; j < m; j++)
+            for (var i = 0; i < n; i++)
+            {
+                dp[j, i] = NegInf;
+                prev[j, i] = -1;
+            }
+
+        for (var i = 0; i < n; i++)
+        {
+            if (w[i] == s[0])
+                dp[0, i] = (i == 0 ? 3 : 0) + (m == 1 && i == n - 1 ? 3 : 0);
+        }
+
+        for (var j = 1; j < m; j++)
+        {
+            for (var i = j; i < n; i++)
+            {
+                if (w[i] != s[j]) continue;
+                var bestVal = NegInf;
+                var bestPrev = -1;
+                for (var p = j - 1; p < i; p++)
+                {
+                    if (dp[j - 1, p] <= NegInf / 2) continue;
+                    var gain = p == i - 1 ? 10 : 0;
+                    if (j == m - 1 && i == n - 1) gain += 3;
+                    var cand = dp[j - 1, p] + gain;
+                    if (cand > bestVal)
+                    {
+                        bestVal = cand;
+                        bestPrev = p;
+                    }
+                }
+                dp[j, i] = bestVal;
+                prev[j, i] = bestPrev;
+            }
+        }
+
+        var endBest = NegInf;
+        var endIdx = -1;
+        for (var i = m - 1; i < n; i++)
+        {
+            if (dp[m - 1, i] > endBest)
+            {
+                endBest = dp[m - 1, i];
+                endIdx = i;
+            }
+        }
+        if (endIdx < 0) return (null, NegInf);
+
+        var positions = new int[m];
+        var cur = endIdx;
+        for (var j = m - 1; j >= 0; j--)
+        {
+            positions[j] = cur;
+            cur = prev[j, cur];
+        }
+        return (positions, endBest);
     }
 
     private static bool UnhighlightedContextMatches(LetterSpan[] a, LetterSpan[] b)

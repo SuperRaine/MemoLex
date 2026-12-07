@@ -10,7 +10,7 @@ public partial class MainWindow
 
     internal void StartOnboarding()
     {
-        if (IsOnboardingOpen || !_ready || _adding || _refreshing) return;
+        if (IsMandatoryUpdateLocked || IsOnboardingOpen || !_ready || _adding || _refreshing) return;
 
         if (_viewTarget != ViewTarget.Word)
         {

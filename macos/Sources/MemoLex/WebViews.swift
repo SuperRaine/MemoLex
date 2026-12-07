@@ -11,7 +11,12 @@ import WebKit
     private var identity = ""
     private var submittedLogin: RememberedLogin?
     private var passwordSubmitted = false
+    private var consentSubmitted = false
+    private var manualRequested = false
+    private var backgroundRetries = 0
     private var deadline: Task<Void, Never>?
+    private var retryTask: Task<Void, Never>?
+    private var backgroundWindow: NSWindow?
     private var isCurrent: Bool {
         guard model.loginTarget?.id == target?.id, model.automaticPasswordID == automaticID else { return false }
         if let automaticID {
@@ -20,7 +25,20 @@ import WebKit
         return model.showLogin
     }
     private var background: Bool { automaticID != nil && isCurrent && !model.showLogin }
+    func detachBackgroundWindow() {
+        guard let host = backgroundWindow else { return }
+        backgroundWindow = nil
+        if host.contentView === browser {
+            browser.removeFromSuperview()
+            host.contentView = NSView(frame: .zero)
+        }
+        host.orderOut(nil)
+        host.close()
+    }
     private func requireInteraction() {
+        retryTask?.cancel()
+        retryTask = nil
+        detachBackgroundWindow()
         if background { model.revealAutomaticLogin(self) }
     }
     private let target: SavedAccount?
@@ -66,25 +84,48 @@ import WebKit
         controller.add(self, name: "MemoLexPassword")
         controller.add(self, name: "MemoLexAuthorization")
         browser.navigationDelegate = self
-        browser.load(URLRequest(url: startURL))
         if automaticID != nil {
+            // Host the background WKWebView in a hidden, off-screen, non-activating NSWindow
+            // so WebKit does not throttle or suspend the login redirects before completion.
+            let host = NSWindow(
+                contentRect: NSRect(x: -16000, y: -16000, width: 720, height: 720),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            host.isOpaque = false
+            host.alphaValue = 0
+            host.ignoresMouseEvents = true
+            host.isReleasedWhenClosed = false
+            host.isExcludedFromWindowsMenu = true
+            host.hidesOnDeactivate = false
+            host.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+            host.contentView = browser
+            host.orderBack(nil)
+            backgroundWindow = host
             deadline = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 if !Task.isCancelled { self?.requireInteraction() }
             }
         }
+        browser.load(URLRequest(url: startURL))
     }
     func retry() {
-        restartAuthorization()
+        restartAuthorization(resetRetries: true)
     }
-    private func restartAuthorization() {
+    private func restartAuthorization(resetRetries: Bool = true) {
         guard completion == nil else { return }
+        retryTask?.cancel()
+        retryTask = nil
         browser.stopLoading()
         identity = ""
         submittedLogin = nil
         passwordSubmitted = false
+        consentSubmitted = false
+        manualRequested = false
+        if resetRetries { backgroundRetries = 0 }
         showsLoginForm = false
-        status = "正在打开墨墨官方登录页…"
+        status = background ? "正在后台自动登录墨墨账号…" : "正在打开墨墨官方登录页…"
         browser.configuration.websiteDataStore.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { [weak self] in
             Task { @MainActor in
                 guard let self, self.isCurrent else { return }
@@ -100,11 +141,18 @@ import WebKit
         if message.name == "MemoLexPassword", origin.host == "accounts.maimemo.com", url.path.hasPrefix("/interaction/"),
            let fields = message.body as? [String: String] {
             guard isCurrent else { return }
-            if fields["kind"] == "memolex-manual" { requireInteraction(); return }
+            if fields["kind"] == "memolex-manual" { manualRequested = true; requireInteraction(); return }
             let page = fields["page"] ?? ""
             if fields["kind"] == "memolex-ready", UUID(uuidString: page) != nil {
                 let frame = message.frameInfo
                 Task { await configureLogin(page: page, frame: frame) }
+            } else if fields["kind"] == "memolex-consent-ready", UUID(uuidString: page) != nil {
+                let autoConsent = background && !consentSubmitted && !manualRequested
+                if autoConsent { consentSubmitted = true }
+                browser.callAsyncJavaScript("window.memoLexConfirmConsent?.(page, automatic)", arguments: [
+                    "page": page, "automatic": autoConsent
+                ], in: message.frameInfo, in: .page, completionHandler: nil)
+                if !autoConsent { requireInteraction() }
             } else if fields["kind"] == "memolex-password", let user = fields["identity"], user.count <= 200,
                       let password = fields["password"], password.count <= 1024 {
                 submittedLogin = background ? nil : RememberedLogin(identity: user, password: password)
@@ -134,8 +182,8 @@ import WebKit
         let login = target?.passwordID.flatMap { try? PasswordStore.read($0) }
         guard isCurrent else { return }
         let saved: Any = login.map { ["identity": $0.identity, "password": $0.password] } ?? NSNull()
-        // An automatic re-login stays automatic after the window was shown (for a slow page).
-        let automatic = automaticID != nil && !passwordSubmitted && login != nil
+        // Only auto-submit silently in the background; once revealed for user action, avoid submitting in front of the user.
+        let automatic = background && !passwordSubmitted && !manualRequested && login != nil
         browser.callAsyncJavaScript("window.memoLexConfigureLogin?.(page, saved, automatic, suggested)", arguments: [
             "page": page, "saved": saved, "automatic": automatic,
             "suggested": target?.identity ?? ""
@@ -215,8 +263,33 @@ import WebKit
             }
         }
     }
+    private static func isIgnoredNavigationError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled { return true }
+        if nsError.domain == "WebKitErrorDomain" && nsError.code == 102 { return true }
+        return false
+    }
+    private static func isTransientNetworkError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        guard nsError.domain == NSURLErrorDomain else { return false }
+        return [
+            NSURLErrorTimedOut, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost,
+            NSURLErrorNetworkConnectionLost, NSURLErrorDNSLookupFailed, NSURLErrorNotConnectedToInternet
+        ].contains(nsError.code)
+    }
     private func navigationFailed(_ error: Error) {
-        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        guard !Self.isIgnoredNavigationError(error) else { return }
+        if background && Self.isTransientNetworkError(error) && backgroundRetries < 2 {
+            backgroundRetries += 1
+            let delay = UInt64(backgroundRetries * 2) * 1_000_000_000
+            retryTask?.cancel()
+            retryTask = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: delay)
+                guard let self, !Task.isCancelled, self.background, self.completion == nil else { return }
+                self.restartAuthorization(resetRetries: false)
+            }
+            return
+        }
         status = "暂时无法连接墨墨登录页，请检查网络或点击重新打开。"
         requireInteraction()
     }
@@ -224,10 +297,13 @@ import WebKit
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { navigationFailed(error) }
     func stop() {
         deadline?.cancel()
+        retryTask?.cancel()
+        retryTask = nil
         finishedCapture = nil
         completion?.cancel()
         submittedLogin = nil
         browser.stopLoading()
+        detachBackgroundWindow()
         let controller = browser.configuration.userContentController
         controller.removeScriptMessageHandler(forName: "MemoLexIdentity")
         controller.removeScriptMessageHandler(forName: "MemoLexPassword")
@@ -238,7 +314,11 @@ import WebKit
 struct BrowserHost: NSViewRepresentable {
     let browser: WKWebView
     var hidden = false
-    func makeNSView(context: Context) -> WKWebView { browser.isHidden = hidden; return browser }
+    func makeNSView(context: Context) -> WKWebView {
+        if browser.superview != nil { browser.removeFromSuperview() }
+        browser.isHidden = hidden
+        return browser
+    }
     func updateNSView(_ browser: WKWebView, context: Context) { browser.isHidden = hidden }
 }
 

@@ -259,12 +259,6 @@ private struct CacheSettings: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
-                    if item.canView {
-                        // 「查看」 swaps the settings for the list.
-                        Button(text["view"].text) { model.sheet = .myConfusions }
-                            .buttonStyle(PillButtonStyle())
-                            .disabled(!item.hasData)
-                    }
                     Button("清除") {
                         guard confirm("清除\(item.title)", item.confirmMessage, action: "清除") else { return }
                         Task {

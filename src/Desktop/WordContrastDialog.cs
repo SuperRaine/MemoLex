@@ -20,6 +20,8 @@ internal static class WordContrastDialog
         Action? openMyConfusions = null)
     {
         var isSimilar = string.Equals(report.Mode, "similar", StringComparison.OrdinalIgnoreCase);
+        var isDerivative = string.Equals(report.Mode, "derivative", StringComparison.OrdinalIgnoreCase);
+        var allowConfusionPair = isSimilar || isDerivative;
         var modeTitle = report.ModeTitle;
         var dialog = InputDialog.Shell(owner, $"{modeTitle} · {report.TargetWord}", out _);
         dialog.Width = 780;
@@ -62,7 +64,7 @@ internal static class WordContrastDialog
         };
         if (pillStyle != null) usBtn.Style = pillStyle;
         usBtn.Click += async (_, _) => await speakWord(report.TargetWord, EnglishAccent.American);
-        if (isSimilar && openMyConfusions != null)
+        if (allowConfusionPair && openMyConfusions != null)
         {
             var myListBtn = new Button
             {
@@ -132,7 +134,9 @@ internal static class WordContrastDialog
             {
                 Text = isSimilar
                     ? $"共 {report.Items.Count} 个形近词 · 逐组高亮拼写差异并对比释义与巧记（点击单词跳转查词）"
-                    : $"共 {report.Items.Count} 个近义词 · 对比同义下的用法方向、语域、词性与搭配（点击单词跳转查词）",
+                    : isDerivative
+                        ? $"共 {report.Items.Count} 个派生词 · 高亮词缀与拼写变化、对比词性释义，易混词对可加入{UserConfusionText.ListTitle}（点击单词跳转查词）"
+                        : $"共 {report.Items.Count} 个近义词 · 对比同义下的用法方向、语域、词性与搭配（点击单词跳转查词）",
                 FontSize = 12,
                 Margin = new Thickness(0, 3, 0, 0)
             };
@@ -204,7 +208,7 @@ internal static class WordContrastDialog
             {
                 var empty = new TextBlock
                 {
-                    Text = isSimilar ? "暂未收录该词的形近词。" : "暂未收录该词的近义词。",
+                    Text = isSimilar ? "暂未收录该词的形近词。" : isDerivative ? "暂未收录该词的派生词。" : "暂未收录该词的近义词。",
                     FontSize = 13,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 40, 0, 0)
@@ -222,8 +226,8 @@ internal static class WordContrastDialog
             {
                 var isFocused = !string.IsNullOrWhiteSpace(focusWord) &&
                     item.Word.Equals(focusWord.Trim(), StringComparison.OrdinalIgnoreCase);
-                var card = isSimilar
-                    ? BuildSimilarCard(report, item, isDark, isFocused, pillStyle,
+                var card = allowConfusionPair
+                    ? BuildSimilarCard(report, item, isDark, isFocused, isDerivative, pillStyle,
                         w => { dialog.Close(); lookupWord(w); }, speakWord, myConfusions)
                     : BuildSynonymCard(report, item, isDark, isFocused, pillStyle,
                         w => { dialog.Close(); lookupWord(w); }, speakWord);
@@ -252,6 +256,7 @@ internal static class WordContrastDialog
         WordContrastEntry item,
         bool isDark,
         bool isFocused,
+        bool isDerivative,
         Style? pillStyle,
         Action<string> onLookup,
         Func<string, EnglishAccent, Task> speakWord,
@@ -291,7 +296,7 @@ internal static class WordContrastDialog
         diffGrid.Children.Add(vs);
 
         var rightDiff = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var rightLabel = new TextBlock { Text = "形近词", FontSize = 10.5, Margin = new Thickness(0, 0, 0, 2) };
+        var rightLabel = new TextBlock { Text = isDerivative ? "派生词" : "形近词", FontSize = 10.5, Margin = new Thickness(0, 0, 0, 2) };
         rightLabel.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         rightDiff.Children.Add(rightLabel);
         rightDiff.Children.Add(BuildHighlightedWordElement(candSpans, isTarget: false, isDark));
@@ -310,6 +315,30 @@ internal static class WordContrastDialog
         };
         cardStack.Children.Add(diffBanner);
 
+        if (isDerivative && !string.IsNullOrWhiteSpace(item.Verdict))
+        {
+            var verdictTb = new TextBlock
+            {
+                Text = item.Verdict,
+                FontSize = 12.5,
+                LineHeight = 20,
+                TextWrapping = TextWrapping.Wrap
+            };
+            verdictTb.SetResourceReference(TextBlock.ForegroundProperty, "InkBrush");
+
+            var verdictBox = new Border
+            {
+                Child = verdictTb,
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(11, 8, 11, 8),
+                Margin = new Thickness(0, 0, 0, 9)
+            };
+            verdictBox.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+            verdictBox.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+            cardStack.Children.Add(verdictBox);
+        }
+
         // Side-by-side memory & meaning boxes for BOTH words
         var compareGrid = new Grid();
         compareGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -318,6 +347,7 @@ internal static class WordContrastDialog
 
         var leftCue = !string.IsNullOrWhiteSpace(report.TargetMemoryHook) ? report.TargetMemoryHook : report.TargetMnemonic;
         var rightCue = !string.IsNullOrWhiteSpace(item.MemoryHook) ? item.MemoryHook : item.CandidateMnemonic;
+        var cueLabel = isDerivative ? "构词/助记：" : "巧记：";
 
         var leftCol = BuildSideColumn(
             report.TargetWord,
@@ -325,7 +355,7 @@ internal static class WordContrastDialog
             null,
             [],
             leftCue,
-            mnemonicLabel: "巧记：",
+            mnemonicLabel: cueLabel,
             isDark,
             isTarget: true);
         Grid.SetColumn(leftCol, 0);
@@ -337,7 +367,7 @@ internal static class WordContrastDialog
             null,
             [],
             rightCue,
-            mnemonicLabel: "巧记：",
+            mnemonicLabel: cueLabel,
             isDark,
             isTarget: false);
         Grid.SetColumn(rightCol, 2);
@@ -434,12 +464,12 @@ internal static class WordContrastDialog
         return topDock;
     }
 
-    private static TextBlock BuildHighlightedWordElement(LetterSpan[] spans, bool isTarget, bool isDark)
+    internal static TextBlock BuildHighlightedWordElement(LetterSpan[] spans, bool isTarget, bool isDark, double fontSize = 17)
     {
         var wordTb = new TextBlock
         {
             FontFamily = new FontFamily("Consolas, Segoe UI"),
-            FontSize = 17,
+            FontSize = fontSize,
             FontWeight = FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -460,13 +490,13 @@ internal static class WordContrastDialog
                 {
                     Background = hlBg,
                     CornerRadius = new CornerRadius(4),
-                    Padding = new Thickness(3, 0, 3, 0),
-                    Margin = new Thickness(1, 0, 1, 0),
+                    Padding = span.Text.Length <= 1 ? new Thickness(2.2, 0, 2.2, 0) : new Thickness(3, 0, 3, 0),
+                    Margin = new Thickness(0.6, 0, 0.6, 0),
                     Child = new TextBlock
                     {
                         Text = span.Text,
                         FontFamily = new FontFamily("Consolas, Segoe UI"),
-                        FontSize = 17,
+                        FontSize = fontSize,
                         FontWeight = FontWeights.Bold,
                         Foreground = hlFg
                     }

@@ -276,13 +276,9 @@ internal static class MistakeBookDialog
 
         int QuizLimit() => getQuizLimit?.Invoke(activeCategory) ?? 0;
         int LimitedCount(int available) => QuizLimit() is var n && n > 0 ? Math.Min(n, available) : available;
-        // Weighted draw: often-missed items first, with some shuffling among them.
-        IReadOnlyList<MistakeBookItem> Limited(IReadOnlyList<MistakeBookItem> items)
-        {
-            var n = QuizLimit();
-            return n <= 0 || items.Count <= n ? items
-                : items.OrderByDescending(i => i.Weight + Random.Shared.NextDouble() * 3).Take(n).ToArray();
-        }
+        // Strict priority draw: highest weight first (random tie-break within equal weight), skipping items reviewed today.
+        IReadOnlyList<MistakeBookItem> Limited(IReadOnlyList<MistakeBookItem> items) =>
+            MistakeBookStore.PickPriorityItems(items, QuizLimit(), excludeReviewedToday: true);
         limitBox.SelectionChanged += (_, _) =>
         {
             if (syncingLimit || limitBox.SelectedIndex < 0) return;
@@ -290,11 +286,16 @@ internal static class MistakeBookDialog
             Render();
         };
 
-        static (Brush Bg, Brush Border, Brush Fg) WeightColors(int weight, bool isDark) => weight >= 6
-            ? (ThemeManager.Hex(isDark ? "#401922" : "#FFEBEF"), ThemeManager.Hex(isDark ? "#9E3548" : "#F7A8B6"), ThemeManager.Hex(isDark ? "#FDA4AF" : "#B91C3B"))
-            : weight >= 3
-                ? (ThemeManager.Hex(isDark ? "#3B2814" : "#FFF6E5"), ThemeManager.Hex(isDark ? "#87571C" : "#F2CC82"), ThemeManager.Hex(isDark ? "#FBBF5C" : "#A65406"))
-                : (ThemeManager.Hex(isDark ? "#123447" : "#E6F6FF"), ThemeManager.Hex(isDark ? "#267099" : "#A8DCFA"), ThemeManager.Hex(isDark ? "#73D1FE" : "#0A76A8"));
+        static (Brush Bg, Brush Border, Brush Fg) WeightColors(int weight, bool isDark) =>
+            weight >= MistakeBookStore.CriticalWeightThreshold
+                ? (ThemeManager.Hex(isDark ? "#4A142D" : "#FDE8F0"), ThemeManager.Hex(isDark ? "#B83268" : "#EC8BAE"), ThemeManager.Hex(isDark ? "#F9A8D4" : "#9D174D"))
+                : weight >= MistakeBookStore.VeryHighWeightThreshold
+                    ? (ThemeManager.Hex(isDark ? "#471D12" : "#FFEAE4"), ThemeManager.Hex(isDark ? "#B54728" : "#F59E84"), ThemeManager.Hex(isDark ? "#FDBA9A" : "#B92B0E"))
+                    : weight >= MistakeBookStore.HighWeightThreshold
+                        ? (ThemeManager.Hex(isDark ? "#401922" : "#FFEBEF"), ThemeManager.Hex(isDark ? "#9E3548" : "#F7A8B6"), ThemeManager.Hex(isDark ? "#FDA4AF" : "#B91C3B"))
+                        : weight >= MistakeBookStore.MediumWeightThreshold
+                            ? (ThemeManager.Hex(isDark ? "#3B2814" : "#FFF6E5"), ThemeManager.Hex(isDark ? "#87571C" : "#F2CC82"), ThemeManager.Hex(isDark ? "#FBBF5C" : "#A65406"))
+                            : (ThemeManager.Hex(isDark ? "#123447" : "#E6F6FF"), ThemeManager.Hex(isDark ? "#267099" : "#A8DCFA"), ThemeManager.Hex(isDark ? "#73D1FE" : "#0A76A8"));
 
         void StyleTabButton(Button btn, bool selected)
         {
@@ -316,7 +317,7 @@ internal static class MistakeBookDialog
             // Both books list morpheme practice: shared layout, own actions.
             var isMorpheme = isRoot || isGroup;
             var bookItems = isGroup ? groupItems : isRoot ? morphemeItems : isSentence ? sentenceItems : spellingItems;
-            var highCount = bookItems.Count(i => i.Weight >= 6);
+            var highCount = bookItems.Count(i => i.Weight >= MistakeBookStore.HighWeightThreshold);
             var totalCount = spellingItems.Count + sentenceItems.Count + morphemeItems.Count + groupItems.Count;
 
             summaryText.Text = totalCount == 0
@@ -333,12 +334,12 @@ internal static class MistakeBookDialog
             StyleTabButton(groupTabBtn, isGroup);
 
             ruleStrip.Text = isGroup
-                ? "「练这组」中答错的单词会自动收录到这里；点击「随机错题抽测」混合练习，或点单词旁的「练这组」练整组，多次答对后自动移出。"
+                ? "「练这组」中答错的单词会自动收录到这里；抽测优先抽高频易错词且当天做过的不重复抽，或点单词旁的「练这组」练整组，多次答对后自动移出。"
                 : isRoot
-                ? "词根词缀入门小测中答错的题目会自动收录到这里；点击「随机错题抽测」按答错时的选项重做，或点「练这组」先重做这道题再练它的词族，多次答对后自动移出。"
+                ? "词根词缀入门小测中答错的题目会自动收录到这里；抽测优先抽高频易错题且当天做过的不重复抽，或点「练这组」重做并练词族，多次答对后自动移出。"
                 : isSentence
-                ? "例句四选一自测中答错的题目会自动收录到这里；点击「例句选择题抽测」继续做四选一选择题，多次答对后自动移出。"
-                : "拼写默写中拼错的单词会自动收录到这里；点击「拼写抽测」集中默写，常错词优先出现，多次拼对后自动移出。";
+                ? "例句四选一自测中答错的题目会自动收录到这里；抽测优先抽高频易错题且当天做过的不重复抽，多次答对后自动移出。"
+                : "拼写默写中拼错的单词会自动收录到这里；点击「拼写抽测」集中默写，优先抽高频易错词且当天做过的不重复抽，多次拼对后自动移出。";
 
             syncingLimit = true;
             var limitIndex = Array.IndexOf(limitChoices, QuizLimit());
@@ -360,7 +361,7 @@ internal static class MistakeBookDialog
             searchOverlay.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             IEnumerable<MistakeBookItem> filtered = activeSubFilter == SubFilterKind.HighWeight
-                ? bookItems.Where(i => i.Weight >= 6)
+                ? bookItems.Where(i => i.Weight >= MistakeBookStore.HighWeightThreshold)
                 : bookItems;
 
             if (query.Length > 0)
@@ -377,31 +378,42 @@ internal static class MistakeBookDialog
 
             currentFiltered = filtered.ToArray();
             var hasFiltered = currentFiltered.Count > 0;
-            practiceBtn.IsEnabled = hasFiltered && !launchingQuiz;
-            if (isRoot)
+            var candidatePool = isRoot ? currentFiltered.Where(i => GuideId(i) != null).ToArray() : currentFiltered;
+            var todayPending = candidatePool.Where(i => !i.IsReviewedToday()).ToArray();
+            var allDoneToday = candidatePool.Count > 0 && todayPending.Length == 0;
+            const string doneTodayTip = "当前列表中的错题今天已全部抽测过，同一天内不重复抽取，明天会自动恢复";
+
+            if (allDoneToday && !launchingQuiz)
             {
-                var guideCount = bookItems.Count(i => GuideId(i) != null);
-                practiceBtn.IsEnabled = guideCount > 0 && (startRootQuiz != null || openMorphemeQuiz != null);
-                practiceBtn.Content = guideCount > 0 ? $"随机错题抽测 ({LimitedCount(guideCount)})" : "随机错题抽测";
-                practiceBtn.ToolTip = "每题从一个答错的词根词缀的词族中出题，选项也来自同一词族";
+                practiceBtn.IsEnabled = false;
+                practiceBtn.Content = "今日已测完";
+                practiceBtn.ToolTip = doneTodayTip;
+            }
+            else if (isRoot)
+            {
+                practiceBtn.IsEnabled = todayPending.Length > 0 && (startRootQuiz != null || openMorphemeQuiz != null);
+                practiceBtn.Content = todayPending.Length > 0 ? $"随机错题抽测 ({LimitedCount(todayPending.Length)})" : "随机错题抽测";
+                practiceBtn.ToolTip = "优先抽高频易错词根词缀，同一天内做过的不重复抽取";
             }
             else if (isGroup)
             {
-                practiceBtn.IsEnabled = hasFiltered && startGroupQuiz != null;
-                practiceBtn.Content = hasFiltered ? $"随机错题抽测 ({LimitedCount(currentFiltered.Count)})" : "随机错题抽测";
-                practiceBtn.ToolTip = "优先抽错得多的单词，最多 10 个，每题从它所在的词族中出选项";
+                practiceBtn.IsEnabled = todayPending.Length > 0 && startGroupQuiz != null;
+                practiceBtn.Content = todayPending.Length > 0 ? $"随机错题抽测 ({LimitedCount(todayPending.Length)})" : "随机错题抽测";
+                practiceBtn.ToolTip = "优先抽高频易错单词，同一天内做过的不重复抽取，每题从所在词族出选项";
             }
             else if (isSentence)
             {
+                practiceBtn.IsEnabled = todayPending.Length > 0 && !launchingQuiz;
                 practiceBtn.Content = launchingQuiz
                     ? "正在出题…"
-                    : hasFiltered ? $"例句选择题抽测 ({LimitedCount(currentFiltered.Count)})" : "例句选择题抽测";
-                practiceBtn.ToolTip = "以四选一语境选择题形式抽测这些例句错题，答对自动巩固并逐步移出";
+                    : todayPending.Length > 0 ? $"例句选择题抽测 ({LimitedCount(todayPending.Length)})" : "例句选择题抽测";
+                practiceBtn.ToolTip = "优先抽高频易错例句题，同一天内做过的不重复抽取，答对自动巩固并逐步移出";
             }
             else
             {
-                practiceBtn.Content = hasFiltered ? $"拼写抽测 ({LimitedCount(currentFiltered.Count)})" : "拼写抽测";
-                practiceBtn.ToolTip = "直接进入拼写默写模式随机抽测这些拼写错题，常错词优先出现";
+                practiceBtn.IsEnabled = todayPending.Length > 0 && !launchingQuiz;
+                practiceBtn.Content = todayPending.Length > 0 ? $"拼写抽测 ({LimitedCount(todayPending.Length)})" : "拼写抽测";
+                practiceBtn.ToolTip = "优先抽高频易错拼写词，同一天内做过的不重复抽取，多次拼对后自动移出";
             }
             if (cloudAddBtn != null) cloudAddBtn.IsEnabled = hasFiltered;
 
@@ -558,11 +570,7 @@ internal static class MistakeBookDialog
 
                 var (wBg, wBd, wFg) = WeightColors(captured.Weight, isDark);
                 var levelLabel = MistakeBookStore.LevelLabel(captured.Weight);
-                var levelTip = captured.Weight >= 6
-                    ? "多次答错，抽测时会优先出现，多次答对后将自动移出"
-                    : captured.Weight >= 3
-                        ? "抽测时会优先巩固，连续答对后将自动移出"
-                        : "已经快掌握了，再答对几次即可自动移出";
+                var levelTip = MistakeBookStore.LevelTooltip(captured.Weight);
                 var levelBadge = new Border
                 {
                     Background = wBg,
@@ -629,6 +637,23 @@ internal static class MistakeBookDialog
                 statBadge.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
                 ((TextBlock)statBadge.Child).SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
                 leftRow.Children.Add(statBadge);
+
+                if (captured.IsReviewedToday())
+                {
+                    var doneBadge = new Border
+                    {
+                        CornerRadius = new CornerRadius(8),
+                        BorderThickness = new Thickness(1),
+                        Padding = new Thickness(7, 1.5, 7, 1.5),
+                        Margin = new Thickness(0, 1, 6, 1),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Background = ThemeManager.Hex(isDark ? "#0D2B24" : "#ECFDF5"),
+                        BorderBrush = ThemeManager.Hex(isDark ? "#1B5E4E" : "#6EE7B7"),
+                        ToolTip = "今天已抽测过，同一天内不会重复抽取，明天自动恢复",
+                        Child = new TextBlock { Text = "今日已测", FontSize = 10.5, Foreground = ThemeManager.Hex(isDark ? "#34D399" : "#047857") }
+                    };
+                    leftRow.Children.Add(doneBadge);
+                }
 
                 if (!string.IsNullOrWhiteSpace(captured.LastWrongInput))
                 {
@@ -759,9 +784,15 @@ internal static class MistakeBookDialog
             if (currentFiltered.Count == 0 || launchingQuiz) return;
             if (activeCategory == MistakeBookStore.CategoryMorpheme)
             {
+                var selected = Limited(currentFiltered.Where(i => GuideId(i) != null).ToArray());
+                if (selected.Count == 0)
+                {
+                    Render("当前列表中的错题今天已全部抽测过，同一天内不重复抽取。");
+                    return;
+                }
                 if (startRootQuiz != null)
                 {
-                    startRootQuiz(dialog, Limited(currentFiltered.Where(i => GuideId(i) != null).ToArray()));
+                    startRootQuiz(dialog, selected);
                     Render();
                 }
                 else
@@ -773,17 +804,29 @@ internal static class MistakeBookDialog
             }
             if (activeCategory == MistakeBookStore.CategoryGroup)
             {
-                startGroupQuiz?.Invoke(dialog, Limited(currentFiltered));
+                var selected = Limited(currentFiltered);
+                if (selected.Count == 0)
+                {
+                    Render("当前列表中的错题今天已全部抽测过，同一天内不重复抽取。");
+                    return;
+                }
+                startGroupQuiz?.Invoke(dialog, selected);
                 Render();
                 return;
             }
             if (activeCategory == MistakeBookStore.CategorySentence)
             {
+                var selected = Limited(currentFiltered);
+                if (selected.Count == 0)
+                {
+                    Render("当前列表中的例句错题今天已全部抽测过，同一天内不重复抽取。");
+                    return;
+                }
                 launchingQuiz = true;
                 Render("正在生成例句四选一选择题…");
                 try
                 {
-                    var notice = await startSentenceQuiz(dialog, Limited(currentFiltered));
+                    var notice = await startSentenceQuiz(dialog, selected);
                     launchingQuiz = false;
                     Render(notice);
                 }
@@ -795,7 +838,13 @@ internal static class MistakeBookDialog
             }
             else
             {
-                startSpellingQuiz(dialog, Limited(currentFiltered).Select(i => i.Word).ToArray());
+                var selected = Limited(currentFiltered);
+                if (selected.Count == 0)
+                {
+                    Render("当前列表中的拼写错题今天已全部抽测过，同一天内不重复抽取。");
+                    return;
+                }
+                startSpellingQuiz(dialog, selected.Select(i => i.Word).ToArray());
                 Render();
             }
         };

@@ -708,7 +708,7 @@ struct StubbornFlashcardView: View {
     private var progressLineText: String {
         var parts = ["第 \(practice.groupNumber) / \(practice.groupCount) 组", "剩余 \(practice.queue.count) / \(practice.groupWordCount) 词", "已掌握 \(practice.masteredCount) / \(practice.totalWordCount)"]
         if spellingMode, let weight = currentMistakeWeight, weight > 0 {
-            let level = weight >= 6 ? "重点易错" : weight >= 3 ? "待巩固" : "快掌握"
+            let level = weight >= 12 ? "极易错" : weight >= 9 ? "高频易错" : weight >= 6 ? "重点易错" : weight >= 3 ? "待巩固" : "快掌握"
             parts.append(level)
         }
         if !mistakeNotice.isEmpty {

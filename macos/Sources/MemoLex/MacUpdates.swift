@@ -38,10 +38,17 @@ struct MacUpdatePackage: Equatable {
 }
 
 enum MacUpdateSource: String, CaseIterable {
-    case fast = "ghfast", automatic = "auto", proxy = "gh-proxy", github = "official"
+    case cnb = "cnb", site = "site", automatic = "auto", proxy = "gh-proxy", fast = "ghfast", github = "official"
+
+    private static let githubDownloadPrefix = AppPaths.repository + "/releases/download/"
+    private static let cnbDownloadPrefix = "https://cnb.cool/SuperRaine/MemoLex/-/releases/download/"
+    private static let siteDownloadPrefix = "https://memolex.de5.net/dl/releases/"
+    private static let fallbackOrder: [Self] = [.cnb, .site, .proxy, .fast, .github]
 
     var label: String {
         switch self {
+        case .cnb: return "CNB 国内源（推荐）"
+        case .site: return "官网通道"
         case .automatic: return "自动选择"
         case .proxy: return "GH-Proxy"
         case .fast: return "GHFast"
@@ -56,19 +63,29 @@ enum MacUpdateSource: String, CaseIterable {
         }
     }
     func url(for asset: URL) -> URL {
-        guard let mirror else { return asset }
-        return URL(string: mirror.absoluteString + asset.absoluteString)!
+        let absolute = asset.absoluteString
+        switch self {
+        case .cnb:
+            guard absolute.hasPrefix(Self.githubDownloadPrefix) else { return asset }
+            return URL(string: Self.cnbDownloadPrefix + absolute.dropFirst(Self.githubDownloadPrefix.count)) ?? asset
+        case .site:
+            guard absolute.hasPrefix(Self.githubDownloadPrefix) else { return asset }
+            return URL(string: Self.siteDownloadPrefix + absolute.dropFirst(Self.githubDownloadPrefix.count)) ?? asset
+        case .proxy, .fast:
+            guard let mirror else { return asset }
+            return URL(string: mirror.absoluteString + absolute) ?? asset
+        case .automatic, .github:
+            return asset
+        }
     }
     func label(for response: URL?) -> String {
         guard let mirror, let host = response?.host, host != mirror.host else { return label }
         return label + " → " + (UpdateRedirects.isGitHubDownload(response) ? Self.github.label : host)
     }
     func candidates(verified: Bool) -> [Self] {
-        switch self {
-        case .automatic: return verified ? [.fast, .proxy, .github] : [.github]
-        case .github: return [.github]
-        default: return verified ? [self] : []
-        }
+        guard verified else { return [.github] }
+        if self == .automatic { return Self.fallbackOrder }
+        return [self] + Self.fallbackOrder.filter { $0 != self }
     }
 }
 
@@ -83,13 +100,16 @@ enum MacUpdateSource: String, CaseIterable {
     @Published private(set) var receivedBytes: Int64?
     @Published var release = J.null
     @Published var downloaded: URL?
+    @Published private(set) var mandatoryTargetVersion: String?
     let preferences: Preferences
     var onAvailable: (() -> Void)?
+    var onMandatoryRequired: (() -> Void)?
     private var timer: Timer?
     private var operation: Task<Bool, Never>?
     private var operationID: UUID?
     private var automaticDownloading = false
     private var notified: Set<String> = []
+    private var lastMandatoryProbe: Date?
     private let session = URLSession(configuration: .ephemeral)
     private var package: MacUpdatePackage?
     private var officialMetadata = false
@@ -98,16 +118,64 @@ enum MacUpdateSource: String, CaseIterable {
     var downloadSize: Int64 { Int64(package?.size ?? 0) }
     var canCancel: Bool { busy && phase != .applying && !cancelling }
     var hasUpdate: Bool { package != nil }
+    var isMandatoryUpdateRequired: Bool {
+        guard let target = mandatoryTargetVersion else { return false }
+        return Self.isMandatoryUpdate(current: AppPaths.version, latest: target)
+    }
     var latestVersion: String {
         let tag = release["tag_name"].text
         return tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
     }
     static let sources = MacUpdateSource.allCases.map { ($0.rawValue, $0.label) }
-    init(preferences: Preferences) { self.preferences = preferences }
+    static func majorVersion(of text: String) -> Int? {
+        let clean = text.hasPrefix("v") ? String(text.dropFirst()) : text
+        guard clean.range(of: #"^[0-9]+(\.[0-9]+){1,3}$"#, options: .regularExpression) != nil,
+              let first = clean.split(separator: ".").first,
+              let major = Int(first) else { return nil }
+        return major
+    }
+    static func isMandatoryUpdate(current: String, latest: String) -> Bool {
+        guard let currentMajor = majorVersion(of: current),
+              let latestMajor = majorVersion(of: latest) else { return false }
+        return latestMajor > currentMajor
+    }
+    init(preferences: Preferences) {
+        self.preferences = preferences
+        if let saved = UserDefaults.standard.string(forKey: "lastPublicVersion"),
+           Self.isMandatoryUpdate(current: AppPaths.version, latest: saved) {
+            mandatoryTargetVersion = saved
+            status = "发现大版本 v\(saved)，当前版本 v\(AppPaths.version) 已停止支持，必须更新后才能继续使用。"
+        }
+    }
     func start() {
         guard timer == nil else { return }
-        Task { await check(automatic: true) }
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in Task { @MainActor in guard let self, self.preferences.updateFrequency != "startup" else { return }; await self.check(automatic: true) } }
+        if isMandatoryUpdateRequired { onMandatoryRequired?() }
+        Task { await checkScheduled(startup: true) }
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.checkScheduled(startup: false) }
+        }
+    }
+    private func checkScheduled(startup: Bool) async {
+        guard !busy else { return }
+        let now = Date()
+        if isMandatoryUpdateRequired {
+            let shouldRefresh = startup || (package == nil && (lastMandatoryProbe == nil || now.timeIntervalSince(lastMandatoryProbe!) >= 900))
+            if shouldRefresh {
+                lastMandatoryProbe = now
+                await check(automatic: true, mandatoryOnly: true)
+            }
+            return
+        }
+        if due && (startup || preferences.updateFrequency != "startup") {
+            lastMandatoryProbe = now
+            await check(automatic: true, mandatoryOnly: false)
+            return
+        }
+        // Even if automatic updates are disabled or on a longer interval, probe for major (X.0.0) mandatory updates on startup and every 6 hours.
+        if startup || lastMandatoryProbe == nil || now.timeIntervalSince(lastMandatoryProbe!) >= 21600 {
+            lastMandatoryProbe = now
+            await check(automatic: true, mandatoryOnly: true)
+        }
     }
     private var due: Bool {
         guard preferences.automaticUpdates else { return false }
@@ -116,28 +184,67 @@ enum MacUpdateSource: String, CaseIterable {
         let seconds: TimeInterval = preferences.updateFrequency == "6h" ? 21600 : preferences.updateFrequency == "weekly" ? 604800 : 86400
         return Date().timeIntervalSince(last) >= seconds
     }
-    func check(automatic: Bool = false) async {
-        guard !busy, !automatic || due else { return }
-        let checked = await perform(.checking, message: "正在检查更新…") { [self] _ in
+    func check(automatic: Bool = false, mandatoryOnly: Bool = false) async {
+        guard !busy else { return }
+        if automatic && !mandatoryOnly && !due { return }
+        let quietProbe = mandatoryOnly && !isMandatoryUpdateRequired
+        let previousStatus = status
+        let checked = await perform(.checking, message: quietProbe ? previousStatus : "正在检查更新…") { [self] _ in
             let (value, official) = try await Self.metadata(session)
             try Task.checkCancellation()
-            UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck")
+            if !mandatoryOnly { UserDefaults.standard.set(Date(), forKey: "lastUpdateCheck") }
             let next = MacUpdatePackage.select(from: value)
+            let tag = value["tag_name"].text
+            let nextVersion = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+            if !nextVersion.isEmpty { UserDefaults.standard.set(nextVersion, forKey: "lastPublicVersion") }
+            guard nextVersion.compare(AppPaths.version, options: .numeric) == .orderedDescending else {
+                mandatoryTargetVersion = nil
+                package = nil
+                downloaded = nil
+                release = value
+                officialMetadata = official
+                status = quietProbe ? previousStatus : "当前版本 \(AppPaths.version) 无需更新。"
+                return
+            }
+            let mandatory = Self.isMandatoryUpdate(current: AppPaths.version, latest: nextVersion)
+            if mandatory { mandatoryTargetVersion = nextVersion }
+            if !mandatory && mandatoryOnly {
+                status = previousStatus
+                return
+            }
             if package != next { downloaded = nil }
             release = value
             officialMetadata = official
-            guard latestVersion.compare(AppPaths.version, options: .numeric) == .orderedDescending else {
-                package = nil
-                downloaded = nil
-                status = "当前版本 \(AppPaths.version) 无需更新。"
-                return
-            }
             package = next
-            if downloaded != nil { status = "新版已下载，可更新并重启。" }
-            else if next != nil { status = "发现新版 \(latestVersion)，可以下载更新。" }
-            else { status = "发现新版 \(latestVersion)，请前往下载页面查看 Mac 版。" }
+            if mandatory {
+                if downloaded != nil { status = "大版本 v\(nextVersion) 已下载，点击「立即更新并重启」即可安装。" }
+                else if next != nil { status = "发现大版本 v\(nextVersion)，当前版本 v\(AppPaths.version) 必须更新后才能继续使用。" }
+                else { status = "发现大版本 v\(nextVersion)（强制更新），请通过下方下载通道手动安装 Mac 版。" }
+            } else {
+                if downloaded != nil { status = "新版已下载，可更新并重启。" }
+                else if next != nil { status = "发现新版 \(nextVersion)，可以下载更新。" }
+                else { status = "发现新版 \(nextVersion)，请前往下载页面查看 Mac 版。" }
+            }
         }
-        guard checked, automatic, latestVersion.compare(AppPaths.version, options: .numeric) == .orderedDescending else { return }
+        if !checked {
+            if isMandatoryUpdateRequired {
+                status = "当前无法连接更新服务，请检查网络后点击「重新检查更新」，或通过下方下载通道手动安装大版本 v\(mandatoryTargetVersion ?? "")。"
+            } else if quietProbe {
+                status = previousStatus
+            }
+            return
+        }
+        guard latestVersion.compare(AppPaths.version, options: .numeric) == .orderedDescending else { return }
+        if isMandatoryUpdateRequired {
+            onMandatoryRequired?()
+            if automatic && hasUpdate && downloaded == nil && preferences.automaticUpdates && preferences.automaticDownloads {
+                automaticDownloading = true
+                defer { automaticDownloading = false }
+                _ = await download()
+            }
+            return
+        }
+        guard automatic && !mandatoryOnly else { return }
         if notified.insert(latestVersion).inserted { onAvailable?() }
         if hasUpdate && downloaded == nil && preferences.automaticUpdates && preferences.automaticDownloads {
             automaticDownloading = true
@@ -147,18 +254,21 @@ enum MacUpdateSource: String, CaseIterable {
     }
     @discardableResult func download() async -> Bool {
         guard !busy, let package else { return false }
-        let selected = MacUpdateSource(rawValue: preferences.updateSource) ?? .fast
+        let selected = MacUpdateSource(rawValue: preferences.updateSource) ?? .cnb
         return await perform(.downloading, message: "正在准备下载…") { [self] id in
             try await download(package, selected: selected, operation: id)
         }
     }
 
     private func download(_ package: MacUpdatePackage, selected: MacUpdateSource, operation id: UUID) async throws {
-        // A mirror can serve the file when its hash was confirmed independently on GitHub.
+        // A mirror can serve the file when its hash was confirmed on GitHub or the official site proxy.
         var trusted = officialMetadata
         if !trusted && selected != .github {
             status = "正在核对更新文件…"
             if let official = await Self.fetchMetadata(Self.latestRelease, session), MacUpdatePackage.select(from: official) == package {
+                trusted = true
+                officialMetadata = true
+            } else if let site = await Self.fetchMetadata(Self.siteLatestRelease, session), MacUpdatePackage.select(from: site) == package {
                 trusted = true
                 officialMetadata = true
             }
@@ -166,14 +276,14 @@ enum MacUpdateSource: String, CaseIterable {
         try Task.checkCancellation()
         let sources = selected.candidates(verified: trusted)
         guard !sources.isEmpty else {
-            throw CoreFailure(code: "updates", message: "暂时无法从 GitHub 核对 \(selected.label) 的更新文件，请稍后重试或切换下载源。")
+            throw CoreFailure(code: "updates", message: "暂时无法核对 \(selected.label) 的更新文件，请稍后重试或切换下载源。")
         }
         let manager = FileManager.default
         let folder = AppPaths.profile.appendingPathComponent("updates", isDirectory: true)
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         let destination = folder.appendingPathComponent(package.name)
         let expectedBytes = Int64(package.size)
-        for source in sources {
+        for (index, source) in sources.enumerated() {
             receivedBytes = nil
             status = "正在连接 \(source.label)…"
             let temporary = folder.appendingPathComponent(".\(UUID().uuidString).part")
@@ -205,13 +315,14 @@ enum MacUpdateSource: String, CaseIterable {
                 return
             } catch {
                 try Task.checkCancellation()
-                if selected != .automatic {
-                    if let failure = error as? CoreFailure { throw failure }
-                    throw CoreFailure(code: "updates", message: "\(source.label) 下载未完成，可重试或切换下载源。")
+                if index + 1 < sources.count {
+                    status = "\(source.label) 暂不可用，正在切换备用源…"
+                    continue
                 }
+                if let failure = error as? CoreFailure { throw failure }
             }
         }
-        throw CoreFailure(code: "updates", message: "下载未完成，可更换下载源后重试或前往下载页面。")
+        throw CoreFailure(code: "updates", message: "下载未完成，已尝试所有下载源，请稍后重试或前往下载页面。")
     }
 
     private func perform(_ phase: Phase, message: String, action: @escaping @MainActor (UUID) async throws -> Void) async -> Bool {
@@ -263,6 +374,7 @@ enum MacUpdateSource: String, CaseIterable {
         }
     }
     nonisolated private static let latestRelease = "https://api.github.com/repos/SuperRaine/MemoLex/releases/latest"
+    nonisolated private static let siteLatestRelease = "https://memolex.de5.net/dl/latest"
     nonisolated private static func fetchMetadata(_ address: String, _ session: URLSession) async -> J? {
         guard let url = URL(string: address) else { return nil }
         do {
@@ -272,7 +384,8 @@ enum MacUpdateSource: String, CaseIterable {
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             let (data, response) = try await session.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.scheme == "https", data.count <= 2_000_000,
-                  address != latestRelease || response.url?.host == "api.github.com" else { return nil }
+                  address != latestRelease || response.url?.host == "api.github.com",
+                  address != siteLatestRelease || response.url?.host == "memolex.de5.net" else { return nil }
             let value = try JSONDecoder().decode(J.self, from: data)
             let tag = value["tag_name"].text
             guard tag.range(of: #"^v?[0-9]+(\.[0-9]+){1,3}$"#, options: .regularExpression) != nil,
@@ -283,12 +396,12 @@ enum MacUpdateSource: String, CaseIterable {
     }
 
     nonisolated private static func metadata(_ session: URLSession) async throws -> (J, Bool) {
-        let sources = [latestRelease, "https://gh-proxy.com/" + latestRelease, "https://ghfast.top/" + latestRelease]
+        let sources = [latestRelease, siteLatestRelease, "https://gh-proxy.com/" + latestRelease, "https://ghfast.top/" + latestRelease]
         return try await withThrowingTaskGroup(of: (J, Bool)?.self) { group in
             for (index, source) in sources.enumerated() { group.addTask {
                 if index > 0 { try? await Task.sleep(nanoseconds: UInt64(index) * 350_000_000) }
                 guard !Task.isCancelled, let release = await fetchMetadata(source, session) else { return nil }
-                return (release, index == 0)
+                return (release, index <= 1)
             } }
             for try await result in group { if let result { group.cancelAll(); return result } }
             throw CoreFailure(code: "updates", message: "暂时无法检查更新，请稍后重试。")
@@ -415,11 +528,11 @@ struct UpdatesSettings: View {
                     }
                     GridRow {
                         Text("下载源").foregroundStyle(Palette.muted)
-                        MemoPicker(title: "下载源", selection: $preferences.updateSource, options: MacUpdates.sources).frame(width: 155)
+                        MemoPicker(title: "下载源", selection: $preferences.updateSource, options: MacUpdates.sources).frame(width: 178)
                             .disabled(updates.downloading)
                     }
                 }
-                Text("自动选择会在连接失败时切换下载源。").font(.footnote).foregroundStyle(Palette.muted)
+                Text("优先使用所选下载源，连接失败时会自动切换备用源；遇到大版本升级（X.0.0）时需更新后才能继续使用。").font(.footnote).foregroundStyle(Palette.muted)
             }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
@@ -478,7 +591,7 @@ struct UpdatesSettings: View {
                     }.padding(.top, 8).disabled(updates.busy)
                 }
             }
-        }.onChange(of: preferences.automaticUpdates) { _ in updates.preferencesChanged() }.onChange(of: preferences.automaticDownloads) { _ in updates.preferencesChanged() }.onChange(of: preferences.updateFrequency) { _ in preferences.save() }.onChange(of: preferences.updateSource) { _ in preferences.save() }
+        }.onChange(of: preferences.automaticUpdates) { _ in updates.preferencesChanged() }.onChange(of: preferences.automaticDownloads) { _ in updates.preferencesChanged() }.onChange(of: preferences.updateFrequency) { _ in preferences.save() }.onChange(of: preferences.updateSource) { _ in preferences.save(); Task { await model.configureTranslation() } }
     }
 
     private func confirmUninstall() {
@@ -498,6 +611,140 @@ struct UpdatesSettings: View {
         Button(updates.downloaded == nil ? "下载并安装" : "更新并重启") { Task { await updates.install() } }
             .buttonStyle(MemoButtonStyle(accent: updates.downloaded != nil, compact: true))
             .disabled(updates.busy || !updates.hasUpdate)
+    }
+}
+
+struct MandatoryUpdateOverlay: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var updates: MacUpdates
+    @ObservedObject var preferences: Preferences
+    let onQuit: () -> Void
+
+    private var targetVersion: String {
+        let latest = updates.latestVersion
+        if !latest.isEmpty && MacUpdates.isMandatoryUpdate(current: AppPaths.version, latest: latest) {
+            return latest
+        }
+        return updates.mandatoryTargetVersion ?? AppPaths.version
+    }
+
+    private var primaryTitle: String {
+        if updates.downloaded != nil { return "立即更新并重启" }
+        if updates.hasUpdate { return "立即下载并安装" }
+        if updates.busy { return "正在处理…" }
+        return "重新检查更新"
+    }
+
+    var body: some View {
+        ZStack {
+            Palette.canvas.ignoresSafeArea()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 8) {
+                        Text("大版本强制更新")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .foregroundStyle(Color(red: 0.62, green: 0.34, blue: 0.03))
+                            .padding(.horizontal, 10).padding(.vertical, 3.5)
+                            .background(Color(red: 0.96, green: 0.62, blue: 0.04).opacity(0.16), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Color(red: 0.92, green: 0.58, blue: 0.06).opacity(0.45), lineWidth: 0.8))
+                        Text("v\(AppPaths.version)  →  v\(targetVersion)")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Palette.deep)
+                            .padding(.horizontal, 10).padding(.vertical, 3.5)
+                            .background(Palette.wash, in: Capsule())
+                            .overlay(Capsule().strokeBorder(Palette.accent.opacity(0.35), lineWidth: 0.8))
+                        Spacer(minLength: 0)
+                    }
+
+                    Text("需要升级到大版本 v\(targetVersion)")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(Palette.ink)
+
+                    Text("墨墨搜词已发布大版本 v\(targetVersion)，当前版本 v\(AppPaths.version) 已停止兼容支持，必须更新后才能继续使用。升级过程会自动保留你的云词本、学习记录与各项设置。")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Palette.muted)
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    let notes = updates.release["body"].text.trimmed
+                    if !notes.isEmpty {
+                        ScrollView {
+                            Text(notes)
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(Palette.ink.opacity(0.9))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                        }
+                        .frame(maxHeight: 150)
+                        .padding(12)
+                        .background(Palette.wash.opacity(0.55), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.9))
+                    }
+
+                    Text(updates.status.statusMessage)
+                        .font(.callout)
+                        .foregroundStyle(Palette.ink.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if updates.downloading, let received = updates.receivedBytes, updates.downloadSize > 0 {
+                        HStack(spacing: 10) {
+                            ProgressView(value: Double(received), total: Double(updates.downloadSize)).tint(Palette.accent)
+                            Text((Double(received) / Double(updates.downloadSize)).formatted(.percent.precision(.fractionLength(0))))
+                                .font(.caption.monospacedDigit()).foregroundStyle(Palette.muted)
+                        }
+                    } else if updates.busy {
+                        ProgressView().controlSize(.small)
+                    }
+
+                    HStack(spacing: 10) {
+                        Text("下载源")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(Palette.muted)
+                        MemoPicker(title: "下载源", selection: $preferences.updateSource, options: MacUpdates.sources)
+                            .frame(width: 190)
+                            .disabled(updates.busy)
+                        Spacer(minLength: 0)
+                    }
+
+                    Divider().overlay(Palette.border.opacity(0.85))
+
+                    HStack(spacing: 8) {
+                        Button("夸克网盘下载") { NSWorkspace.shared.open(URL(string: AppPaths.quarkDownload)!) }
+                            .buttonStyle(PillButtonStyle())
+                        Button("GitHub 发布页") {
+                            let target = updates.release["html_url"].text
+                            let url = URL(string: target.isEmpty ? AppPaths.repository + "/releases/latest" : target)!
+                            NSWorkspace.shared.open(url)
+                        }
+                        .buttonStyle(PillButtonStyle())
+                        Spacer(minLength: 8)
+                        if updates.canCancel || updates.cancelling {
+                            Button(updates.cancelling ? "正在取消…" : "取消") { updates.cancelCurrentOperation() }
+                                .buttonStyle(MemoButtonStyle(compact: true))
+                                .disabled(updates.cancelling)
+                        }
+                        Button("退出软件", action: onQuit)
+                            .buttonStyle(MemoButtonStyle(compact: true))
+                        Button(primaryTitle) {
+                            Task {
+                                if updates.hasUpdate { await updates.install() }
+                                else { await updates.check(automatic: false) }
+                            }
+                        }
+                        .buttonStyle(MemoButtonStyle(accent: true, compact: true))
+                        .disabled(updates.busy)
+                    }
+                }
+                .padding(26)
+                .frame(maxWidth: 590, alignment: .leading)
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color(red: 0.92, green: 0.58, blue: 0.06).opacity(0.45), lineWidth: 1))
+                .padding(.horizontal, 28)
+                .padding(.vertical, 36)
+                .frame(maxWidth: .infinity)
+            }
+            .onChange(of: preferences.updateSource) { _ in preferences.save() }
+        }
     }
 }
 

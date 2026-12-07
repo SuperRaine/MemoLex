@@ -15,6 +15,7 @@ public partial class MainWindow
         SynonymsToggle.Content="近义词…";SimilarToggle.Content="形近词…";DerivativesToggle.Content="派生词…";PhrasesToggle.Content="常用短语…";
         SynonymContrastButton.Visibility = Visibility.Collapsed;
         SimilarContrastButton.Visibility = Visibility.Collapsed;
+        DerivativeContrastButton.Visibility = Visibility.Collapsed;
 
         WordRelations? related;
         try { related = await _related.LookupAsync(word, cancellation); }
@@ -24,10 +25,11 @@ public partial class MainWindow
 
         SynonymContrastButton.Visibility = related?.Synonyms.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SimilarContrastButton.Visibility = related?.Similar.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DerivativeContrastButton.Visibility = related?.Derivatives.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         Render(SynonymsPanel, SynonymsToggle, "近义词", related?.Synonyms, contrastMode: "synonym");
         Render(SimilarPanel, SimilarToggle, "形近词", related?.Similar, contrastMode: "similar");
-        Render(DerivativesPanel, DerivativesToggle, "派生词", related?.Derivatives, contrastMode: null);
+        Render(DerivativesPanel, DerivativesToggle, "派生词", related?.Derivatives, contrastMode: "derivative");
         Render(PhrasesPanel, PhrasesToggle, "常用短语", related?.Phrases, contrastMode: null);
 
         void Render(StackPanel panel, ToggleButton toggle, string title, IReadOnlyList<RelatedWord>? items, string? contrastMode)
@@ -93,9 +95,12 @@ public partial class MainWindow
                         Padding = new Thickness(8, 2, 8, 2),
                         Margin = new Thickness(8, 0, 0, 0),
                         VerticalAlignment = VerticalAlignment.Top,
-                        ToolTip = capturedMode == "similar"
-                            ? $"将 {word} 与 {capturedWord} 进行形近区分"
-                            : $"将 {word} 与 {capturedWord} 进行近义辨析"
+                        ToolTip = capturedMode switch
+                        {
+                            "similar" => $"将 {word} 与 {capturedWord} 进行形近区分",
+                            "derivative" => $"将 {word} 与 {capturedWord} 进行派生辨析",
+                            _ => $"将 {word} 与 {capturedWord} 进行近义辨析"
+                        }
                     };
                     if (TryFindResource("PillButton") is Style pillStyle) contrastBtn.Style = pillStyle;
                     contrastBtn.Click += async (_, _) => await OpenWordContrastAsync(word, capturedMode, capturedWord);
@@ -119,6 +124,11 @@ public partial class MainWindow
         if (ValidWord(_word)) await OpenWordContrastAsync(_word, "similar");
     }
 
+    private async void DerivativeContrastButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (ValidWord(_word)) await OpenWordContrastAsync(_word, "derivative");
+    }
+
     private async Task OpenWordContrastAsync(string word, string mode, string? focusWord = null)
     {
         if (!_ready || !ValidWord(word)) return;
@@ -133,6 +143,7 @@ public partial class MainWindow
             myConfusions: _myConfusions,
             openMyConfusions: OpenMyConfusions);
         dialog.ShowDialog();
+        UpdateContextReviewButtons();
     }
     private void RelationsExpansion_Changed(object sender,RoutedEventArgs e)=>RememberCurrentView();
 

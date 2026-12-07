@@ -11,14 +11,11 @@ internal sealed record CacheCategoryItem(
     bool HasData,
     string ConfirmMessage)
 {
-    /// <summary>Opens the data itself (「查看」), for the categories that have a list of their own.</summary>
-    public Action? Open { get; init; }
-
-    public static CacheCategoryItem Of(string id, int count, long bytes, Action? open = null)
+    public static CacheCategoryItem Of(string id, int count, long bytes)
     {
         var text = LocalDataText.For(id);
         return new CacheCategoryItem(id, text.Title, text.Description, LocalDataText.Summary(id, count, bytes),
-            count > 0 || bytes > 0, text.Confirm) { Open = open };
+            count > 0 || bytes > 0, text.Confirm);
     }
 }
 

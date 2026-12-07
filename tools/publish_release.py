@@ -3,9 +3,11 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -13,6 +15,8 @@ from pathlib import Path, PurePosixPath
 
 
 REPOSITORY = "SuperRaine/MemoLex"
+CNB_REPOSITORY = "SuperRaine/MemoLex"
+DEFAULT_CNB_TOKEN_FILE = Path(os.environ.get("LOCALAPPDATA", "")) / "MemoLexBuild" / "cnb.token"
 QUARK_FOLDER = "墨墨搜词"
 QUARK_LATEST = "最新版"
 QUARK_HISTORY = "历史版本"
@@ -515,6 +519,62 @@ def sync_portable_to_dir(
     return export_portable_package(source_zip, export_dir, version, portable_asset)
 
 
+def sync_cnb_release(args, tag, version, release_body, assets, scratch):
+    if args.skip_cnb:
+        print("已按参数跳过 CNB.cool 国内镜像同步。", flush=True)
+        return
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import cnb_release
+
+    token_file = args.cnb_token_file if args.cnb_token_file and args.cnb_token_file.is_file() else None
+    try:
+        token = cnb_release.read_token(str(token_file) if token_file else None)
+    except SystemExit as err:
+        raise RuntimeError(f"{err}（如本次不需要同步 CNB.cool，可加 --skip-cnb）") from None
+
+    client = cnb_release.CnbClient(args.cnb_repo, token)
+    existing_release = client.get_release_by_tag(tag)
+    existing_assets = {item.get("name"): item.get("size") for item in (existing_release or {}).get("assets", [])}
+
+    to_upload = []
+    for name, asset in assets.items():
+        url = client.download_url(tag, name)
+        if existing_assets.get(name) == asset[0]:
+            try:
+                cnb_release.verify_anonymous_download(url, asset[0])
+                print(f"CNB.cool 已存在且校验通过：{name}", flush=True)
+                continue
+            except RuntimeError:
+                pass
+        path = args.packages / name if args.packages else scratch / name
+        if not matches(path, asset):
+            path = scratch / name
+            if not matches(path, asset):
+                print(f"下载 GitHub 附件用于同步 CNB.cool：{name}", flush=True)
+                github(args.gh, ["download", tag, "--pattern", name, "--dir", str(scratch)])
+        if not matches(path, asset):
+            raise RuntimeError(f"附件「{name}」与 GitHub 提供的校验值不同，未上传到 CNB.cool。")
+        to_upload.append(path.resolve())
+
+    if to_upload:
+        print(f"同步 {len(to_upload)} 个软件包到 CNB.cool（{args.cnb_repo} {tag}）...", flush=True)
+        results = cnb_release.sync_release(
+            args.cnb_repo,
+            token,
+            tag=tag,
+            title=f"墨墨搜词 {tag}",
+            files=to_upload,
+            body=release_body or "",
+            make_latest="true",
+        )
+        for item in results:
+            probe = item["probe"]
+            print(f"已同步 CNB.cool：{item['name']}（HTTP {probe['status']} · {probe['final_host']}）", flush=True)
+    print(f"已核对 CNB.cool 国内镜像：https://cnb.cool/{args.cnb_repo}/-/releases/tag/{tag}", flush=True)
+
+
 def export_portable_only(args):
     tag = args.tag if args.tag.startswith("v") else "v" + args.tag
     if not VERSION_TAG.fullmatch(tag):
@@ -587,6 +647,8 @@ def publish(args):
         quark.verify_share(share_url, version, assets)
         print(f"已核对夸克「{QUARK_FOLDER}/{QUARK_LATEST}/{version}」的三个软件包和公开链接。", flush=True)
 
+        sync_cnb_release(args, tag, version, release["body"], assets, scratch)
+
         prepare_site(site, args.node, version, share_url, release["body"], assets)
         current, current_assets = release_snapshot(args.gh, tag, names)
         if current_assets != assets or current["targetCommitish"] != release["targetCommitish"]:
@@ -630,6 +692,14 @@ def main():
     parser.add_argument("--site", type=Path, help="已打开的墨墨搜词 Sites 源码目录")
     parser.add_argument("--gh", default="gh", help="GitHub CLI 路径")
     parser.add_argument("--node", default="node", help="Node.js 路径")
+    parser.add_argument("--cnb-repo", default=CNB_REPOSITORY, help=f"CNB.cool 国内镜像仓库（默认 {CNB_REPOSITORY}）")
+    parser.add_argument(
+        "--cnb-token-file",
+        type=Path,
+        default=DEFAULT_CNB_TOKEN_FILE,
+        help=f"CNB.cool 访问令牌文件（默认 {DEFAULT_CNB_TOKEN_FILE}，也可通过环境变量 CNB_TOKEN 提供）",
+    )
+    parser.add_argument("--skip-cnb", action="store_true", help="发布时跳过同步到 CNB.cool 国内镜像")
     parser.add_argument(
         "--portable-export-dir",
         type=Path,

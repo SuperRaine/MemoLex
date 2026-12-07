@@ -10,18 +10,21 @@ struct TitlebarMetrics: Equatable {
 }
 
 struct MainView: View {
-    static let minimumSize = NSSize(width: 760, height: 520)
+    static let minimumSize = NSSize(width: 760, height: 572)
     @ObservedObject var model: AppModel
     @ObservedObject private var preferences: Preferences
+    @ObservedObject private var updates: MacUpdates
     @FocusState private var searchFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
         self.model = model
         self.preferences = model.preferences
+        self.updates = model.updates
     }
 
     var body: some View {
+        ZStack {
         GeometryReader { geometry in
             let compact = geometry.size.width < 920
             VStack(spacing: 0) {
@@ -52,8 +55,18 @@ struct MainView: View {
                     Text(dictionarySummary)
                 }.font(.caption).foregroundStyle(Palette.muted).padding(.horizontal, 18).frame(height: 27).background(Palette.chrome)
             }.background(Palette.canvas).foregroundStyle(Palette.ink)
-                .accessibilityHidden(model.tourIndex != nil)
+                .accessibilityHidden(model.tourIndex != nil || updates.isMandatoryUpdateRequired)
                 .overlayPreferenceValue(TourTargets.self) { anchors in TourOverlay(model: model, anchors: anchors) }
+        }
+        .disabled(updates.isMandatoryUpdateRequired)
+        .allowsHitTesting(!updates.isMandatoryUpdateRequired)
+        if updates.isMandatoryUpdateRequired {
+            MandatoryUpdateOverlay(model: model, updates: updates, preferences: preferences) {
+                if let quit = model.quitApplication { quit() }
+                else { NSApp.terminate(nil) }
+            }
+            .transition(.opacity)
+        }
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         .ignoresSafeArea(.container, edges: .top)
@@ -79,6 +92,12 @@ struct MainView: View {
             case .wordContrast: WordContrastSheet(model: model)
             case .rootAffixGuide: RootAffixGuideView(model: model)
             case .myConfusions: MyConfusionsSheet(model: model)
+            case .confusionQuiz:
+                if let round = model.confusionQuizRound {
+                    ConfusionQuizView(model: model, initialRound: round)
+                } else {
+                    EmptyView()
+                }
             case .morphemePractice:
                 if let group = model.morphemePracticeGroup {
                     MorphemeGroupPracticeView(model: model, group: group)
@@ -150,32 +169,38 @@ struct MainView: View {
                         .help("查词").accessibilityLabel("查词")
                     }
                 }.tourTarget(.search)
-                HStack(spacing: 7) {
-                    Button("段落翻译") { model.enterTranslation() }
-                    Button("截图翻译") { model.captureScreen?() }
-                    Button("今日学习") {
-                        if model.loggedIn { model.sheet = .todayPlan }
-                        else { model.openAccountSettings() }
-                    }
-                }.buttonStyle(LookupButtonStyle(small: true, expands: true))
-                HStack(spacing: 7) {
-                    Button("我的例句") { model.openMySentences() }
-                        .tourTarget(.sentences)
-                        .help(model.contextSentences.isEmpty ? "我的例句（浏览、编辑与例句自测）" : "我的例句（共 \(model.contextSentences.count) 条）")
-                    Button { model.openMistakeBook() } label: {
-                        HStack(spacing: 4) {
-                            Text("错题本")
-                            if model.mistakeHasUnread {
-                                Circle()
-                                    .fill(Color(red: 0.90, green: 0.22, blue: 0.32))
-                                    .frame(width: 5.5, height: 5.5)
+                VStack(spacing: short ? 4 : 6) {
+                    HStack(spacing: 7) {
+                        Button("段落翻译") { model.enterTranslation() }
+                        Button("截图翻译") { model.captureScreen?() }
+                        Button("今日学习") {
+                            if model.loggedIn { model.sheet = .todayPlan }
+                            else { model.openAccountSettings() }
+                        }
+                    }.buttonStyle(LookupButtonStyle(small: true, expands: true))
+                    HStack(spacing: 7) {
+                        Button("我的例句") { model.openMySentences() }
+                            .tourTarget(.sentences)
+                            .help(model.contextSentences.isEmpty ? "我的例句（浏览、编辑与例句自测）" : "我的例句（共 \(model.contextSentences.count) 条）")
+                        Button("我的形近词") { model.openMyConfusions() }
+                            .help(model.myConfusionPairCount == 0 ? "我的形近词（管理与形近词抽测）" : "我的形近词（共 \(model.myConfusionPairCount) 对 · 管理与形近词抽测）")
+                    }.buttonStyle(LookupButtonStyle(small: true, expands: true))
+                    HStack(spacing: 7) {
+                        Button { model.openMistakeBook() } label: {
+                            HStack(spacing: 4) {
+                                Text("错题本")
+                                if model.mistakeHasUnread {
+                                    Circle()
+                                        .fill(Color(red: 0.90, green: 0.22, blue: 0.32))
+                                        .frame(width: 5.5, height: 5.5)
+                                }
                             }
                         }
-                    }
-                    .help(model.mistakeItems.isEmpty ? "错题本（答错自动收录与随机抽测）" : "错题本（待巩固 \(model.mistakeItems.count) 词）")
-                    Button("学习统计") { model.sheet = .dashboard }
-                        .help("学习统计看板")
-                }.buttonStyle(LookupButtonStyle(small: true, expands: true))
+                        .help(model.mistakeItems.isEmpty ? "错题本（答错自动收录与随机抽测）" : "错题本（待巩固 \(model.mistakeItems.count) 词）")
+                        Button("学习统计") { model.sheet = .dashboard }
+                            .help("学习统计看板")
+                    }.buttonStyle(LookupButtonStyle(small: true, expands: true))
+                }
             }
             SidebarSplit(short: short) {
                 VStack(alignment: .leading, spacing: short ? 4 : 7) {
@@ -1025,13 +1050,19 @@ private struct RelationsView: View {
                     HStack(spacing: 8) {
                         Text(title).font(.system(size: 11, weight: .semibold))
                         Spacer()
-                        if !rows.isEmpty && (key == "synonyms" || key == "similar") {
-                            let mode = key == "similar" ? "similar" : "synonym"
-                            Button(key == "similar" ? "形近区分" : "近义辨析") {
+                        if !rows.isEmpty && (key == "synonyms" || key == "similar" || key == "derivatives") {
+                            let mode = key == "similar" ? "similar" : (key == "derivatives" ? "derivative" : "synonym")
+                            let label = key == "similar" ? "形近区分" : (key == "derivatives" ? "派生辨析" : "近义辨析")
+                            let tip = key == "similar"
+                                ? "逐字母高亮标出拼写差异，并对比读音、词性与助记"
+                                : (key == "derivatives"
+                                   ? "对比派生词的词缀变化、词性与释义差异，并可加入形近词列表强化记忆"
+                                   : "对比各近义词的词性边界、语义侧重与常见搭配")
+                            Button(label) {
                                 model.openWordContrast(word: model.word, mode: mode)
                             }
                             .buttonStyle(PillButtonStyle())
-                            .help(key == "similar" ? "逐字母高亮标出拼写差异，并对比读音、词性与助记" : "对比各近义词的词性边界、语义侧重与常见搭配")
+                            .help(tip)
                         }
                     }
                     if rows.isEmpty {
@@ -1047,7 +1078,7 @@ private struct RelationsView: View {
     }
     private func relatedEntries(_ rows: [J], kind: String) -> some View {
         let hasLabels = rows.contains { $0["senses"].list.contains { !$0["partOfSpeech"].text.isEmpty } }
-        let contrastMode: String? = kind == "synonyms" ? "synonym" : (kind == "similar" ? "similar" : nil)
+        let contrastMode: String? = kind == "synonyms" ? "synonym" : (kind == "similar" ? "similar" : (kind == "derivatives" ? "derivative" : nil))
         return Grid(alignment: .topLeading, horizontalSpacing: 15, verticalSpacing: 7) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, related in
                 if index > 0 { Divider().overlay(Palette.border).gridCellUnsizedAxes(.horizontal) }
@@ -1073,11 +1104,16 @@ private struct RelationsView: View {
                         }
                     }
                     if let contrastMode {
+                        let helpText = contrastMode == "similar"
+                            ? "将 \(model.word) 与 \(related.wordText) 进行形近区分"
+                            : (contrastMode == "derivative"
+                               ? "将 \(model.word) 与 \(related.wordText) 进行派生辨析"
+                               : "将 \(model.word) 与 \(related.wordText) 进行近义辨析")
                         Button(contrastMode == "similar" ? "区分" : "辨析") {
                             model.openWordContrast(word: model.word, mode: contrastMode, focusWord: related.wordText)
                         }
                         .buttonStyle(PillButtonStyle())
-                        .help(contrastMode == "similar" ? "将 \(model.word) 与 \(related.wordText) 进行形近区分" : "将 \(model.word) 与 \(related.wordText) 进行近义辨析")
+                        .help(helpText)
                     }
                 }
             }

@@ -8,7 +8,17 @@ namespace MemoLex.Services;
 
 internal sealed record UpdateDownloadSource(string Id,string Label,string Prefix)
 {
-    internal Uri Address(Uri original)=>Prefix.Length==0?original:new Uri(Prefix+original.AbsoluteUri);
+    private const string GitHubReleasePrefix="https://github.com/SuperRaine/MemoLex/releases/download/";
+    internal const string CnbReleasePrefix="https://cnb.cool/SuperRaine/MemoLex/-/releases/download/";
+    internal const string SiteReleasePrefix="https://memolex.de5.net/dl/releases/";
+    internal Uri Address(Uri original)
+    {
+        if(Id=="cnb"&&original.AbsoluteUri.StartsWith(GitHubReleasePrefix,StringComparison.Ordinal))
+            return new Uri(CnbReleasePrefix+original.AbsoluteUri[GitHubReleasePrefix.Length..]);
+        if(Id=="site"&&original.AbsoluteUri.StartsWith(GitHubReleasePrefix,StringComparison.Ordinal))
+            return new Uri(SiteReleasePrefix+original.AbsoluteUri[GitHubReleasePrefix.Length..]);
+        return Prefix.Length==0?original:new Uri(Prefix+original.AbsoluteUri);
+    }
     public override string ToString()=>Label;
 }
 
@@ -16,18 +26,23 @@ public sealed partial class GitHubUpdateClient
 {
     internal static IReadOnlyList<UpdateDownloadSource> DownloadSources {get;}=System.Array.AsReadOnly(new[]
     {
-        new UpdateDownloadSource("ghfast","GHFast","https://ghfast.top/"),
+        new UpdateDownloadSource("cnb","CNB 国内源（推荐）",""),
+        new UpdateDownloadSource("site","官网通道",""),
         new UpdateDownloadSource("auto","自动选择",""),
         new UpdateDownloadSource("ghproxy","GH-Proxy","https://gh-proxy.com/"),
+        new UpdateDownloadSource("ghfast","GHFast","https://ghfast.top/"),
         new UpdateDownloadSource("github","GitHub 官方","")
     });
     internal TimeSpan ConnectionTimeout {get;init;}=TimeSpan.FromSeconds(8);
     internal TimeSpan DownloadIdleTimeout {get;init;}=TimeSpan.FromSeconds(20);
 
-    private static bool AllowedUpdateUri(Uri uri)
+    internal static bool AllowedUpdateUri(Uri uri)
     {
         if(uri.Scheme!="https"||!uri.IsDefaultPort||uri.UserInfo.Length>0)return false;
         if(uri.Host is "api.github.com" or "github.com"||uri.Host.EndsWith(".githubusercontent.com",StringComparison.OrdinalIgnoreCase))return true;
+        if(uri.Host.Equals("cnb.cool",StringComparison.OrdinalIgnoreCase)&&uri.AbsolutePath.StartsWith("/SuperRaine/MemoLex/-/releases/download/",StringComparison.Ordinal))return true;
+        if(uri.Host.EndsWith(".cnb.cool",StringComparison.OrdinalIgnoreCase))return true;
+        if(uri.Host.Equals("memolex.de5.net",StringComparison.OrdinalIgnoreCase)&&(uri.AbsolutePath=="/dl/latest"||uri.AbsolutePath.StartsWith("/dl/releases/",StringComparison.Ordinal)))return true;
         return uri.Host is "gh-proxy.com" or "ghfast.top"
             &&uri.AbsolutePath.StartsWith("/https://github.com/SuperRaine/MemoLex/releases/download/",StringComparison.Ordinal);
     }
@@ -140,7 +155,7 @@ public sealed partial class GitHubUpdateClient
         return fastest==null?sources:new[]{fastest}.Concat(sources.Where(s=>s.Id!=fastest.Id)).ToArray();
     }
 
-    public async Task<string> DownloadAsync(UpdateAsset asset,string directory,IProgress<DownloadProgress>? progress=null,CancellationToken token=default,string source="ghfast",IProgress<string>? status=null)
+    public async Task<string> DownloadAsync(UpdateAsset asset,string directory,IProgress<DownloadProgress>? progress=null,CancellationToken token=default,string source="cnb",IProgress<string>? status=null)
     {
         if(!Regex.IsMatch(asset.Sha256,"^[0-9a-fA-F]{64}$")||Path.GetFileName(asset.Name)!=asset.Name
             ||asset.Name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||asset.Size is <=0 or >MaxPackage||!CanonicalDownload(asset))

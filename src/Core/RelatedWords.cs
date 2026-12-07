@@ -93,8 +93,24 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
         catch(Exception error) when(error is IOException or JsonException or ObjectDisposedException){return [];}
     }
     private static readonly Regex ProperNameGloss = new(
-        @"(?:（|\()[^）)]{0,24}(?:男子名|女子名|人名|姓氏|地名|城市|港市|港口|首府|首都|州名|省名|郡名|男名|女名|澳大利亚|英格兰|苏格兰)[^）)]{0,16}(?:）|\))|^(?:\s*n\.\s*)?(?:男子名|女子名|人名|姓氏|地名)",
+        @"(?:（|\(|\[)[^）)\]]{0,24}(?:男子名|女子名|人名|姓氏|地名|城市|港市|港口|首府|首都|州名|省名|郡名|男名|女名|澳大利亚|英格兰|苏格兰)[^）)\]]{0,16}(?:）|\)|\])|^(?:\s*n\.\s*)?(?:男子名|女子名|人名|姓氏|地名)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private static readonly HashSet<char> DerivativeStopHan =
+    [
+        .. "的了是在有和与或之不无一二三大小多人中上下来去出入为以于成作做使让把被给向对将就也都很更最可应能要会想用着过等某种个件位名点面体物事性化度感力者员师家品具器学论法式型态状发开合分动行定立得受生"
+    ];
+
+    private static readonly string[] ProductivePrefixes =
+    [
+        "un", "dis", "mis", "re", "non", "pre", "over", "under", "sub",
+        "anti", "out", "co", "en", "em", "im", "in", "il", "ir"
+    ];
+
+    private static readonly HashSet<string> ShortEnDoublingBases = new(StringComparer.Ordinal)
+    {
+        "red", "sad", "mad", "fat", "wet"
+    };
 
     public async Task<WordRelations> LookupAsync(string word,CancellationToken cancellationToken=default)
     {
@@ -106,6 +122,8 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
             var curatedSiblings = WordConfusionBank.GetSiblings(word);
             var curatedSet = new HashSet<string>(curatedSiblings, StringComparer.OrdinalIgnoreCase);
 
+            var expandedDerivatives = ExpandDerivatives(word, baseEntry, rec, cancellationToken);
+
             var excludedInflections = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { word };
             if (!string.IsNullOrWhiteSpace(baseEntry?.exchange))
             {
@@ -115,110 +133,385 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
                     if (colon > 0 && colon < piece.Length - 1) excludedInflections.Add(piece[(colon + 1)..].Trim());
                 }
             }
-            if (rec?.derivatives != null)
+            foreach (var d in expandedDerivatives)
             {
-                foreach (var d in rec.derivatives)
-                {
-                    if (!curatedSet.Contains(d)) excludedInflections.Add(d);
-                }
+                if (!curatedSet.Contains(d)) excludedInflections.Add(d);
             }
 
-            var nearby = new List<(string Word, int Tier, int Distance, int Rank)>();
-            var normalized = word.ToLowerInvariant();
-            if (word.Length is >= 3 and <= 24 && word.All(char.IsAsciiLetter))
-            {
-                var allowExtended = normalized.Length >= 5;
-                var maxLenDiff = allowExtended ? 3 : 2;
-                foreach (var item in _spellings)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (excludedInflections.Contains(item.Word) || curatedSet.Contains(item.Word)) continue;
-                    var cand = item.Word;
-                    var lenDiff = Math.Abs(cand.Length - normalized.Length);
-                    if (lenDiff > maxLenDiff) continue;
-
-                    var sameFirst = cand[0] == normalized[0];
-                    var sameLast = cand[^1] == normalized[^1];
-                    var prefixLen = CommonPrefixLength(normalized, cand);
-                    var suffixLen = CommonSuffixLength(normalized, cand);
-
-                    var distance = SpellingDistance(normalized, cand, 2);
-                    if (distance <= 2)
-                    {
-                        if (distance == 2 && normalized.Length <= 5 && item.Rank > 15000) continue;
-                        var tier = distance == 1 ? 1 : (sameFirst || prefixLen >= 2 ? 2 : 3);
-                        nearby.Add((cand, tier, distance, item.Rank));
-                        continue;
-                    }
-
-                    if (!allowExtended || item.Rank > 24000) continue;
-
-                    // Signal B: shared 3+ letter stem/prefix (e.g. statue ↔ station / static, kidnap ↔ kindle / kindred)
-                    // or same initial + shared 3+ letter suffix
-                    if (prefixLen >= 3 || (sameFirst && suffixLen >= 3 && lenDiff <= 2))
-                    {
-                        var d3 = SpellingDistance(normalized, cand, 3);
-                        if (d3 <= 3)
-                        {
-                            var tier = prefixLen >= 4 ? 2 : 3;
-                            nearby.Add((cand, tier, d3, item.Rank));
-                            continue;
-                        }
-                    }
-
-                    // Signal C: visual-frame confusability (same first 2 letters + same ending letter + strong ordered letter overlap,
-                    // catching learner traps like kidnap ↔ kinship where edit distance is 4).
-                    if (prefixLen >= 2 && sameLast && lenDiff <= 2 && item.Rank <= 20000)
-                    {
-                        var d4 = SpellingDistance(normalized, cand, 4);
-                        if (d4 <= 4)
-                        {
-                            var lcs = LcsLength(normalized, cand);
-                            var minLen = Math.Min(normalized.Length, cand.Length);
-                            if (lcs * 10 >= minLen * 6)
-                                nearby.Add((cand, 4, d4, item.Rank));
-                        }
-                    }
-                }
-            }
-
-            var simList = new List<RelatedWord>(12);
-            var addedSim = new HashSet<string>(excludedInflections, StringComparer.OrdinalIgnoreCase);
-
-            void TryAddSimilar(string candidateWord, bool allowProper)
-            {
-                if (simList.Count >= 12 || !addedSim.Add(candidateWord)) return;
-                var entry = dictionary.Lookup(candidateWord);
-                if (entry == null || entry.HasHistoricalDefinition || NonstandardSpelling.IsMatch(entry.translation) ||
-                    !entry.translation.Any(c => c is >= '\u3400' and <= '\u9fff')) return;
-                if (!allowProper && LooksLikeProperName(entry)) return;
-                if (!allowProper && IsPureInflection(entry, word)) return;
-                var meaning = entry.DisplayMeaning;
-                if (meaning.Length == 0) return;
-                simList.Add(new RelatedWord(entry.word, meaning));
-            }
-
-            foreach (var sib in curatedSiblings)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                TryAddSimilar(sib, allowProper: true);
-            }
-
-            foreach (var candidate in nearby
-                .OrderBy(value => value.Tier)
-                .ThenBy(value => value.Distance)
-                .ThenBy(value => value.Rank)
-                .ThenBy(value => value.Word, StringComparer.OrdinalIgnoreCase))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                TryAddSimilar(candidate.Word, allowProper: false);
-                if (simList.Count >= 12) break;
-            }
-            return (rec, (IReadOnlyList<RelatedWord>)simList, DescribeWords(word, rec?.derivatives ?? [], supplementPartOfSpeech: true, preferFrequency: true), _phrases.Lookup(word, cancellationToken));
+            var simList = CollectSimilarWords(word, excludedInflections, curatedSiblings, maxCount: 12, cancellationToken);
+            return (rec, (IReadOnlyList<RelatedWord>)simList, DescribeWords(word, expandedDerivatives, supplementPartOfSpeech: true, preferFrequency: true), _phrases.Lookup(word, cancellationToken));
         }, cancellationToken);
 
         var synonyms = await BuildSynonymsAsync(word, record?.synonyms ?? [], cancellationToken);
         return new WordRelations(synonyms, similar, derivatives, phrases);
+    }
+
+    /// <summary>
+    /// Extended look-alike + derivative lookup used by 「我的形近词」 quick-pick so users can expand beyond the default 12 items.
+    /// </summary>
+    public Task<(IReadOnlyList<RelatedWord> Similar, IReadOnlyList<RelatedWord> Derivatives)> LookupQuickPickAsync(
+        string word,
+        int maxSimilar = 28,
+        int maxDerivatives = 16,
+        CancellationToken cancellationToken = default) => Task.Run(() =>
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var rec = Read(word);
+        var baseEntry = dictionary.Lookup(word);
+        var curatedSiblings = WordConfusionBank.GetSiblings(word);
+        var curatedSet = new HashSet<string>(curatedSiblings, StringComparer.OrdinalIgnoreCase);
+
+        var expandedDerivatives = ExpandDerivatives(word, baseEntry, rec, cancellationToken);
+        var excludedInflections = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { word };
+        if (!string.IsNullOrWhiteSpace(baseEntry?.exchange))
+        {
+            foreach (var piece in baseEntry.exchange.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var colon = piece.IndexOf(':');
+                if (colon > 0 && colon < piece.Length - 1) excludedInflections.Add(piece[(colon + 1)..].Trim());
+            }
+        }
+        foreach (var d in expandedDerivatives)
+            if (!curatedSet.Contains(d)) excludedInflections.Add(d);
+
+        var simList = CollectSimilarWords(word, excludedInflections, curatedSiblings, Math.Max(12, maxSimilar), cancellationToken);
+        var derivList = DescribeWords(word, expandedDerivatives, supplementPartOfSpeech: true, preferFrequency: true, maxItems: Math.Max(12, maxDerivatives));
+        return ((IReadOnlyList<RelatedWord>)simList, derivList);
+    }, cancellationToken);
+
+    private List<RelatedWord> CollectSimilarWords(
+        string word,
+        HashSet<string> excludedInflections,
+        IReadOnlyList<string> curatedSiblings,
+        int maxCount,
+        CancellationToken cancellationToken)
+    {
+        var curatedSet = new HashSet<string>(curatedSiblings, StringComparer.OrdinalIgnoreCase);
+        var nearby = new List<(string Word, int Tier, int Distance, int FrameBonus, int Rank)>();
+        var normalized = word.ToLowerInvariant();
+        if (word.Length is >= 3 and <= 24 && word.All(char.IsAsciiLetter))
+        {
+            var allowExtended = normalized.Length >= 5;
+            var maxLenDiff = allowExtended ? 3 : 2;
+            foreach (var item in _spellings)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (excludedInflections.Contains(item.Word) || curatedSet.Contains(item.Word)) continue;
+                var cand = item.Word;
+                var lenDiff = Math.Abs(cand.Length - normalized.Length);
+                if (lenDiff > maxLenDiff) continue;
+
+                var sameFirst = cand[0] == normalized[0];
+                var sameLast = cand[^1] == normalized[^1];
+                var prefixLen = CommonPrefixLength(normalized, cand);
+                var suffixLen = CommonSuffixLength(normalized, cand);
+                var strongFrame = prefixLen >= 2 && sameLast && lenDiff <= 1;
+
+                var distance = SpellingDistance(normalized, cand, 2);
+                if (distance <= 2)
+                {
+                    if (distance == 2 && normalized.Length <= 5 && item.Rank > 15000) continue;
+                    int tier;
+                    if (distance == 1)
+                    {
+                        // Obscure jargon (e.g. brock, buick, strep) drops to tier 2 so high-frequency learner look-alikes rank ahead.
+                        tier = item.Rank <= 20000 ? 1 : 2;
+                    }
+                    else if (strongFrame && item.Rank <= 8000)
+                    {
+                        // High-frequency strong frame twins (e.g. brick <-> break, brick <-> brook, scrape <-> stripe).
+                        tier = 1;
+                    }
+                    else
+                    {
+                        tier = sameFirst || prefixLen >= 2 ? 2 : 3;
+                    }
+                    var frameBonus = (strongFrame ? 2 : 0) + (prefixLen >= 2 ? 1 : 0) + (sameLast ? 1 : 0);
+                    nearby.Add((cand, tier, distance, frameBonus, item.Rank));
+                    continue;
+                }
+
+                if (!allowExtended || item.Rank > 24000) continue;
+
+                // Signal B: shared 3+ letter stem/prefix or same initial + shared 3+ letter suffix
+                if (prefixLen >= 3 || (sameFirst && suffixLen >= 3 && lenDiff <= 2))
+                {
+                    var d3 = SpellingDistance(normalized, cand, 3);
+                    if (d3 <= 3)
+                    {
+                        var tier = prefixLen >= 4 ? 2 : 3;
+                        nearby.Add((cand, tier, d3, strongFrame ? 2 : 0, item.Rank));
+                        continue;
+                    }
+                }
+
+                // Signal C: visual-frame confusability (same first 2 letters + same ending letter + strong ordered overlap)
+                if (prefixLen >= 2 && sameLast && lenDiff <= 2 && item.Rank <= 20000)
+                {
+                    var d4 = SpellingDistance(normalized, cand, 4);
+                    if (d4 <= 4)
+                    {
+                        var lcs = LcsLength(normalized, cand);
+                        var minLen = Math.Min(normalized.Length, cand.Length);
+                        if (lcs * 10 >= minLen * 6)
+                            nearby.Add((cand, 4, d4, 1, item.Rank));
+                    }
+                }
+            }
+        }
+
+        var simList = new List<RelatedWord>(maxCount);
+        var addedSim = new HashSet<string>(excludedInflections, StringComparer.OrdinalIgnoreCase);
+
+        void TryAddSimilar(string candidateWord, bool allowProper)
+        {
+            if (simList.Count >= maxCount || !addedSim.Add(candidateWord)) return;
+            var entry = dictionary.Lookup(candidateWord);
+            if (entry == null || entry.HasHistoricalDefinition || NonstandardSpelling.IsMatch(entry.translation) ||
+                !entry.translation.Any(c => c is >= '\u3400' and <= '\u9fff')) return;
+            if (!allowProper && LooksLikeProperName(entry)) return;
+            if (!allowProper && IsPureInflection(entry, word)) return;
+            var meaning = entry.DisplayMeaning;
+            if (meaning.Length == 0) return;
+            simList.Add(new RelatedWord(entry.word, meaning));
+        }
+
+        foreach (var sib in curatedSiblings)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            TryAddSimilar(sib, allowProper: true);
+        }
+
+        foreach (var candidate in nearby
+            .OrderBy(value => value.Tier)
+            .ThenBy(value => value.Distance)
+            .ThenByDescending(value => value.FrameBonus)
+            .ThenBy(value => value.Rank)
+            .ThenBy(value => value.Word, StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            TryAddSimilar(candidate.Word, allowProper: false);
+            if (simList.Count >= maxCount) break;
+        }
+        return simList;
+    }
+
+    /// <summary>
+    /// Enriches WordNet derivatives with bidirectional symmetry (when B already lists A) and
+    /// semantically verified productive English affix derivations (e.g. maid↔maiden, gold↔golden,
+    /// short↔shorten, king↔kingdom, free↔freedom, agree↔disagree) while rejecting inflections and false look-alikes.
+    /// </summary>
+    private List<string> ExpandDerivatives(string word, DictionaryEntry? baseEntry, Record? rec, CancellationToken cancellationToken)
+    {
+        var list = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { word };
+        if (rec?.derivatives != null)
+        {
+            foreach (var d in rec.derivatives)
+                if (!string.IsNullOrWhiteSpace(d) && seen.Add(d)) list.Add(d);
+        }
+
+        var lower = word.Trim().ToLowerInvariant();
+        if (lower.Length < 3 || lower.Length > 24 || !lower.All(char.IsAsciiLetter) || baseEntry == null)
+            return list;
+        if (baseEntry.HasHistoricalDefinition || NonstandardSpelling.IsMatch(baseEntry.translation))
+            return list;
+
+        var baseHan = ExtractSignificantHanChars(baseEntry.DisplayMeaning);
+        var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        CollectForwardMorphCandidates(lower, candidates);
+        CollectReverseMorphCandidates(lower, candidates);
+
+        foreach (var cand in candidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (seen.Contains(cand)) continue;
+            var candEntry = dictionary.Lookup(cand);
+            if (candEntry == null || candEntry.word.Length < 3 || candEntry.HasHistoricalDefinition
+                || NonstandardSpelling.IsMatch(candEntry.translation)
+                || !candEntry.translation.Any(c => c is >= '\u4e00' and <= '\u9fff')
+                || LooksLikeProperName(candEntry))
+                continue;
+            if (AreInflections(baseEntry, candEntry)) continue;
+
+            // Path 1: Certified symmetric link — WordNet already lists our word under cand's derivatives.
+            var candRec = Read(candEntry.word) ?? Read(cand);
+            var hasReverseLink = candRec?.derivatives != null
+                && candRec.derivatives.Any(d => d.Equals(word, StringComparison.OrdinalIgnoreCase));
+
+            if (hasReverseLink)
+            {
+                if (seen.Add(candEntry.word)) list.Add(candEntry.word);
+                continue;
+            }
+
+            // Path 2: Learner-vocabulary morphological pair confirmed by shared non-stop Chinese semantics.
+            if (baseHan.Count == 0 || !IsRecognizedLearnerWord(candEntry)) continue;
+            var candHan = ExtractSignificantHanChars(candEntry.DisplayMeaning);
+            if (candHan.Count > 0 && baseHan.Overlaps(candHan))
+            {
+                if (seen.Add(candEntry.word)) list.Add(candEntry.word);
+            }
+        }
+        return list;
+    }
+
+    private static HashSet<char> ExtractSignificantHanChars(string displayMeaning)
+    {
+        var set = new HashSet<char>();
+        if (string.IsNullOrWhiteSpace(displayMeaning)) return set;
+        var clean = AnnotationPattern.Replace(displayMeaning, "");
+        foreach (var c in clean)
+        {
+            if (c is >= '\u4e00' and <= '\u9fff' && !DerivativeStopHan.Contains(c))
+                set.Add(c);
+        }
+        return set;
+    }
+
+    private static bool AreInflections(DictionaryEntry a, DictionaryEntry b)
+    {
+        if (InflectionGlossPattern.IsMatch(a.translation) || InflectionGlossPattern.IsMatch(b.translation))
+            return true;
+        static bool LinksTo(DictionaryEntry source, string otherWord)
+        {
+            if (string.IsNullOrWhiteSpace(source.exchange)) return false;
+            foreach (var piece in source.exchange.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var colon = piece.IndexOf(':');
+                if (colon > 0 && colon < piece.Length - 1
+                    && piece[(colon + 1)..].Trim().Equals(otherWord, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+        return LinksTo(a, b.word) || LinksTo(b, a.word);
+    }
+
+    private static bool IsConsonantVowelConsonant(string b) =>
+        b.Length >= 3 && "bdgmnpt".Contains(b[^1]) && "aeiou".Contains(b[^2]) && !"aeiou".Contains(b[^3]);
+
+    private static void CollectForwardMorphCandidates(string b, HashSet<string> target)
+    {
+        void Add(string s) { if (s.Length is >= 3 and <= 26 && s != b) target.Add(s); }
+        var len = b.Length;
+        var endsE = b.EndsWith('e');
+        var endsY = b.EndsWith('y');
+        var stemE = endsE ? b[..^1] : "";
+        var stemY = endsY ? b[..^1] : "";
+
+        // Suffixes allowed from 3+ letter bases
+        if (len >= 3)
+        {
+            Add(b + "ness"); if (endsY) Add(stemY + "iness");
+            Add(b + "hood"); if (endsY) Add(stemY + "ihood");
+            Add(b + "ful"); if (endsY) Add(stemY + "iful");
+            Add(b + "less"); if (endsY) Add(stemY + "iless");
+            Add(b + "ish"); if (endsE) Add(stemE + "ish");
+            Add(b + "like");
+            Add(b + "ly"); if (endsY) Add(stemY + "ily"); if (b.EndsWith("le")) Add(b[..^1] + "y");
+            if (ShortEnDoublingBases.Contains(b)) Add(b + b[^1] + "en");
+            if (len == 3)
+            {
+                // Reverse-symmetry probes for 3-letter words like add -> addition/additive/addable, act -> active/action
+                Add(b + "ition"); Add(b + "itive"); Add(b + "ion"); Add(b + "ive"); Add(b + "al"); Add(b + "ic");
+            }
+        }
+
+        // Suffixes requiring 4+ letter bases to prevent accidental look-alike collisions (e.g. cap/capable, cat/cater)
+        if (len >= 4)
+        {
+            Add(b + "en"); if (endsE) Add(stemE + "en"); if (IsConsonantVowelConsonant(b)) Add(b + b[^1] + "en");
+            Add(b + "dom"); if (endsE) Add(stemE + "dom");
+            Add(b + "ship");
+            Add(b + "ward"); Add(b + "wards");
+            Add(b + "ment"); if (b.EndsWith("dge")) Add(stemE + "ment");
+            Add(b + "able"); if (endsE) Add(stemE + "able"); if (endsY) Add(stemY + "iable");
+            Add(b + "ible"); if (endsE) Add(stemE + "ible");
+            Add(b + "ize"); Add(b + "ise"); if (endsE) { Add(stemE + "ize"); Add(stemE + "ise"); }
+            Add(b + "ify"); if (endsE || endsY) Add(b[..^1] + "ify");
+            Add(b + "al"); if (endsE) Add(stemE + "al"); if (endsY) Add(stemY + "ial");
+            Add(b + "ic"); if (endsE || endsY) Add(b[..^1] + "ic");
+            Add(b + "ous"); if (endsE) Add(stemE + "ous"); if (endsY) Add(stemY + "ious");
+            Add(b + "ive"); if (endsE) Add(stemE + "ive");
+            Add(b + "ist"); Add(b + "ism"); if (endsE || endsY) { Add(b[..^1] + "ist"); Add(b[..^1] + "ism"); }
+            Add(b + "er"); if (endsE) Add(stemE + "er"); if (endsY) Add(stemY + "ier");
+            Add(b + "or"); if (endsE) Add(stemE + "or");
+            Add(b + "y"); if (endsE) Add(stemE + "y"); if (IsConsonantVowelConsonant(b)) Add(b + b[^1] + "y");
+            Add(b + "ion"); Add(b + "tion"); Add(b + "ation"); Add(b + "ition");
+            if (endsE) { Add(stemE + "ion"); Add(stemE + "ation"); }
+
+            foreach (var pre in ProductivePrefixes)
+                Add(pre + b);
+        }
+    }
+
+    private static void CollectReverseMorphCandidates(string w, HashSet<string> target)
+    {
+        void AddBase(string stem, int minLen)
+        {
+            if (stem.Length >= minLen && stem != w) target.Add(stem);
+        }
+
+        // Prefix stripping (base >= 4 letters)
+        foreach (var pre in ProductivePrefixes)
+        {
+            if (w.StartsWith(pre, StringComparison.Ordinal) && w.Length - pre.Length >= 4)
+                AddBase(w[pre.Length..], 4);
+        }
+
+        // Suffix stripping with spelling restoration
+        void Strip(string suffix, int minBaseLen, bool restoreE = false, bool restoreYFromI = false, bool undouble = false)
+        {
+            if (!w.EndsWith(suffix, StringComparison.Ordinal)) return;
+            var stem = w[..^suffix.Length];
+            AddBase(stem, minBaseLen);
+            if (restoreE && stem.Length >= minBaseLen - 1) AddBase(stem + "e", minBaseLen);
+            if (restoreYFromI && stem.EndsWith('i') && stem.Length >= minBaseLen) AddBase(stem[..^1] + "y", minBaseLen);
+            if (undouble && stem.Length >= 4 && stem[^1] == stem[^2]) AddBase(stem[..^1], 3);
+        }
+
+        Strip("en", 4, restoreE: true, undouble: true);
+        Strip("dom", 4, restoreE: true);
+        Strip("hood", 3, restoreYFromI: true);
+        Strip("ship", 4);
+        Strip("ful", 3, restoreYFromI: true);
+        Strip("less", 3, restoreYFromI: true);
+        Strip("ish", 3, restoreE: true);
+        Strip("wards", 4);
+        Strip("ward", 4);
+        Strip("like", 3);
+        Strip("ness", 3, restoreYFromI: true);
+        Strip("ment", 4, restoreE: true);
+        Strip("able", 4, restoreE: true, restoreYFromI: true);
+        Strip("ible", 4, restoreE: true);
+        Strip("ize", 4, restoreE: true);
+        Strip("ise", 4, restoreE: true);
+        Strip("ify", 4, restoreE: true, restoreYFromI: true);
+        Strip("ily", 3, restoreYFromI: false);
+        if (w.EndsWith("ily", StringComparison.Ordinal) && w.Length >= 6) AddBase(w[..^3] + "y", 3);
+        Strip("ly", 3);
+        Strip("ial", 4);
+        if (w.EndsWith("ial", StringComparison.Ordinal) && w.Length >= 6) AddBase(w[..^3] + "y", 4);
+        Strip("al", 4, restoreE: true);
+        Strip("ic", 4, restoreE: true);
+        if (w.EndsWith("ic", StringComparison.Ordinal) && w.Length >= 6) AddBase(w[..^2] + "y", 4);
+        Strip("ious", 4);
+        if (w.EndsWith("ious", StringComparison.Ordinal) && w.Length >= 7) AddBase(w[..^4] + "y", 4);
+        Strip("ous", 4, restoreE: true);
+        Strip("ive", 4, restoreE: true);
+        Strip("ist", 4, restoreE: true);
+        Strip("ism", 4, restoreE: true);
+        Strip("ier", 4);
+        if (w.EndsWith("ier", StringComparison.Ordinal) && w.Length >= 6) AddBase(w[..^3] + "y", 4);
+        Strip("er", 4, restoreE: true);
+        Strip("or", 4, restoreE: true);
+        Strip("y", 4, restoreE: true, undouble: true);
+        Strip("ation", 4, restoreE: true);
+        Strip("ition", 3);
+        Strip("tion", 4, restoreE: true);
+        Strip("ion", 3, restoreE: true);
     }
 
     private static bool LooksLikeProperName(DictionaryEntry entry)
@@ -258,7 +551,7 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
         return prev[b.Length];
     }
 
-    private IReadOnlyList<RelatedWord> DescribeWords(string word, IEnumerable<string> words, bool supplementPartOfSpeech = false, bool preferFrequency = false)
+    private IReadOnlyList<RelatedWord> DescribeWords(string word, IEnumerable<string> words, bool supplementPartOfSpeech = false, bool preferFrequency = false, int maxItems = 12)
     {
         var items = words.Where(value => value.Length is > 0 and <= 100 && char.IsAsciiLetter(value[0])
             && value.All(character => char.IsAsciiLetter(character) || character is ' ' or '.' or '’' or '\'' or '-')
@@ -274,7 +567,7 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
                 .ThenBy(v => dictionary.FrequencyRank(v.Word))
             : items.OrderBy(v => string.IsNullOrWhiteSpace(v.Entry?.translation) ? 1 : 0);
 
-        return ordered.Take(12).Select(value =>
+        return ordered.Take(maxItems).Select(value =>
         {
             var meaning = value.Entry?.DisplayMeaning ?? "";
             if (meaning.Length == 0) meaning = DictionaryEntry.FormatDisplayMeaning(Read(value.Word)?.gloss ?? "暂无释义");

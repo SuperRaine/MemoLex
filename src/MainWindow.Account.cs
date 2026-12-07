@@ -16,13 +16,14 @@ public partial class MainWindow
     private bool _checkingAccount;
     private Guid? _attemptedPassword;
     private Desktop.OfficialLoginWindow? _automaticLogin;
+    internal bool IsAutomaticLoginRunning => _automaticLogin != null;
     internal void BeginManualAccountLogin()
     {
         _attemptedPassword=_tokens.ExpiredAccount?.PasswordId;
         _automaticLogin?.Cancel();
     }
     internal Action<string>? AccountExpiryNotification {get;set;}
-    private string InactiveAccountStatus=>_tokens.HasExpiredSession?"登录已失效":"未连接";
+    private string InactiveAccountStatus=>_automaticLogin!=null?"正在自动登录…":_tokens.HasExpiredSession?"登录已失效":"未连接";
     private void StartAccountClock()
     {
         CheckAccountExpiry();
@@ -76,10 +77,15 @@ public partial class MainWindow
         try
         {
             _automaticLogin=new Desktop.OfficialLoginWindow(this,_tokens,target,automatic:true);
+            SetAccountStatus("正在自动登录…");
             if(await _automaticLogin.RunAutomaticAsync() && !_exitRequested)await ReloadAccountAsync();
             else _attemptedPassword=passwordId; // Respect dismissal for this expired session.
         }
-        finally{_automaticLogin=null;}
+        finally
+        {
+            _automaticLogin=null;
+            if(!_exitRequested&&!_tokens.HasToken)SetAccountStatus(InactiveAccountStatus);
+        }
         return true;
     }
     private async Task HandleExpiredAccountAsync()

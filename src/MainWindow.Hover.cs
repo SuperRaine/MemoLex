@@ -20,10 +20,10 @@ public partial class MainWindow
                 if(nearby!=null)entry=_dictionary.Lookup(nearby.Word);
             }
             return(entry,entry==null?Array.Empty<StoredMnemonic>():_mnemonics.Get(entry.word,MnemonicAccountKey));
-        },()=>!_editingSettings&&!_screenTranslating&&IsEnabled,async word=>{RestoreWindow();await LoadWordAsync(word);},
+        },()=>!IsMandatoryUpdateLocked&&!_editingSettings&&!_screenTranslating&&IsEnabled,async word=>{RestoreWindow();await LoadWordAsync(word);},
             HoverBookmarkStatus,SaveHoverWordAsync,word=>_=AutoAddHoverWordAsync(word),
             speak: word => PlaySpeechAsync(word, EnglishAccent.American));
-        _hover.Enabled=_preferences.HoverLookupEnabled;
+        _hover.Enabled=!IsMandatoryUpdateLocked&&_preferences.HoverLookupEnabled;
     }
     private readonly HashSet<string> _hoverAdding=new(StringComparer.OrdinalIgnoreCase);
     private HoverBookmark HoverBookmarkStatus(string word)

@@ -11,7 +11,7 @@ public partial class MainWindow
     private async void ScreenshotButton_Click(object sender,RoutedEventArgs e)=>await StartScreenshotTranslationAsync();
     internal async Task StartScreenshotTranslationAsync()
     {
-        if(_screenTranslating||_editingSettings||!_ready||OwnedWindows.Cast<Window>().Any(window=>window.IsVisible))return;
+        if(IsMandatoryUpdateLocked||_screenTranslating||_editingSettings||!_ready||OwnedWindows.Cast<Window>().Any(window=>window.IsVisible))return;
         _screenTranslating=true;var wasActive=IsVisible&&IsActive;var originalHover=_preferences.HoverLookupEnabled;
         if(_hover!=null)_hover.Enabled=false;
         try

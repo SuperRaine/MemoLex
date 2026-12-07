@@ -61,6 +61,13 @@ public sealed class ChineseReverseSearch(LocalDictionary dictionary,string? dire
         var result=LiteralChinese(text);
         return result.Length>2&&result.EndsWith('的')?result[..^1]:result;
     }
+    public static string[] HighlightTerms(string query)
+    {
+        var literal=LiteralChinese(query);
+        var normalized=Normalize(query);
+        if(literal.Length==0)return [];
+        return literal!=normalized&&normalized.Length>0?[literal,normalized]:[literal];
+    }
     private static string LiteralChinese(string text)=>string.Concat(Han.Matches(text).Select(match=>match.Value));
     public Task LoadAsync()
     {
@@ -203,7 +210,7 @@ public sealed class ChineseReverseSearch(LocalDictionary dictionary,string? dire
         foreach(var pair in candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var entry=dictionary.Lookup(pair.Key);if(entry==null)continue;
+            var entry=dictionary.Lookup(pair.Key);if(entry==null||LocalDictionary.ContainsCjk(entry.word))continue;
             var senses=Senses(entry.translation);var best=pair.Value;var bestMeaningScore=0d;var meaning="";var kind=best>0?"词网同义":"释义匹配";
             // An explicitly typed 的 constrains the complete sense. Without it,
             // keep conventional adjective matching (快乐 also matches 快乐的).

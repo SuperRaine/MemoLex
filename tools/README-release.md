@@ -28,7 +28,7 @@ GitHub Releases 只上传软件包。Windows 提供 `.msi` 和 `-Windows-x64.zip
 python tools/publish_release.py v2.0.0 --quark-cli <quark-drive.cjs路径> --site work/sites/memolex --packages dist
 ```
 
-脚本会核对 GitHub 附件的 SHA-256，把文件同步到夸克「墨墨搜词 / 最新版 / 版本号」，再检查公开分享页里的三个包。脚本用同一版本和分享链接生成主页的下载入口，公开 GitHub 发布后，将旧版本移入「历史版本」，自动把已校验的最新 Windows 便携包**直接解压同步**为未压缩便携版到本机 `F:\墨墨搜词`（自动清理旧 `.zip` 与旧目录，可通过 `--portable-export-dir` 调整或 `--no-portable-export` 跳过；也可单独运行 `python tools/publish_release.py v2.6.7 --export-portable-only` 补同步），随后自动清理本机 `dist/`、`work/release-*`、`work/packages-*` 及旧主页归档（保留 `work/sites/memolex`），不再留存本地版本备份；如仅需手动清理可运行 `python tools/publish_release.py --clean-only`，如需临时保留可加 `--keep-local-packages`。省略 `--packages` 时，脚本会下载到系统临时目录并在发布结束后自动删除。
+脚本会核对 GitHub 附件的 SHA-256，把文件同步到夸克「墨墨搜词 / 最新版 / 版本号」，再检查公开分享页里的三个包；同时自动把同一批已校验的软件包同步到 CNB.cool 公开镜像仓库（`SuperRaine/MemoLex`，令牌默认读取 `%LOCALAPPDATA%\MemoLexBuild\cnb.token` 或环境变量 `CNB_TOKEN`，支持 `--cnb-token-file` / `--skip-cnb`）并校验匿名直连下载。软件内置更新与离线翻译模型下载默认优先走 CNB 国内源，并支持官网通道（`https://memolex.de5.net/dl/*`）、GH-Proxy、GHFast 与 GitHub 官方自动回退。脚本用同一版本和分享链接生成主页的下载入口，公开 GitHub 发布后，将旧版本移入「历史版本」，自动把已校验的最新 Windows 便携包**直接解压同步**为未压缩便携版到本机 `F:\墨墨搜词`（自动清理旧 `.zip` 与旧目录，可通过 `--portable-export-dir` 调整或 `--no-portable-export` 跳过；也可单独运行 `python tools/publish_release.py v2.6.7 --export-portable-only` 补同步），随后自动清理本机 `dist/`、`work/release-*`、`work/packages-*` 及旧主页归档（保留 `work/sites/memolex`），不再留存本地版本备份；如仅需手动清理可运行 `python tools/publish_release.py --clean-only`，如需临时保留可加 `--keep-local-packages`。省略 `--packages` 时，脚本会下载到系统临时目录并在发布结束后自动删除。
 
 把生成的主页部署到两个站点：主站 memolex.de5.net（Cloudflare Pages 项目 `memolex`，需已登录 wrangler）和备用站 memolex.kicp.fun（花生壳文件托管，需已登录 hsk-cli）：
 

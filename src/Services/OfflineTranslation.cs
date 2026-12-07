@@ -31,6 +31,8 @@ public static class OfflineModels
 {
     public const string ReleaseTag = "translation-models-v1";
     public const string ReleaseBase = "https://github.com/SuperRaine/MemoLex/releases/download/" + ReleaseTag + "/";
+    public const string CnbReleaseBase = "https://cnb.cool/SuperRaine/MemoLex/-/releases/download/" + ReleaseTag + "/";
+    public const string SiteReleaseBase = "https://memolex.de5.net/dl/releases/" + ReleaseTag + "/";
 
     public static OfflineModel EnglishToChinese { get; } = new("enzh", "en|zh-CN", "英译中",
     [
@@ -55,7 +57,7 @@ public static class OfflineModels
 /// <summary>Finds bundled models and downloads missing ones into the user's profile, checking every byte.</summary>
 public sealed class OfflineModelStore
 {
-    private static readonly string[] MirrorPrefixes = ["https://ghfast.top/", "https://gh-proxy.com/", ""];
+    private static readonly string[] SourceOrder = ["cnb", "site", "ghproxy", "ghfast", "github"];
     private readonly string? _bundledRoot;
     private readonly string _downloadRoot;
     private readonly Func<string> _preferredSource;
@@ -65,7 +67,7 @@ public sealed class OfflineModelStore
     {
         _bundledRoot = bundledRoot;
         _downloadRoot = downloadRoot;
-        _preferredSource = preferredSource ?? (() => "ghfast");
+        _preferredSource = preferredSource ?? (() => "cnb");
     }
 
     public string DownloadRoot => _downloadRoot;
@@ -142,17 +144,34 @@ public sealed class OfflineModelStore
         finally { _gate.Release(); }
     }
 
-    private IEnumerable<string> Sources(OfflineModel model, OfflineModelFile file)
+    internal IReadOnlyList<string> Sources(OfflineModel model, OfflineModelFile file)
     {
         var asset = OfflineModels.AssetName(model, file);
         if (Environment.GetEnvironmentVariable("MEMOLEX_TRANSLATION_MODEL_BASE") is { Length: > 0 } custom
             && Uri.TryCreate(custom.TrimEnd('/') + "/" + asset, UriKind.Absolute, out var test)
             && (test.Scheme == Uri.UriSchemeHttps || test.IsLoopback))
             return [test.AbsoluteUri];
-        var preferred = _preferredSource() switch { "ghproxy" => "https://gh-proxy.com/", "github" => "", _ => "https://ghfast.top/" };
-        return new[] { preferred }.Concat(MirrorPrefixes.Where(prefix => prefix != preferred))
-            .Select(prefix => prefix + OfflineModels.ReleaseBase + asset);
+        var preferred = _preferredSource() switch
+        {
+            "cnb" => "cnb",
+            "site" => "site",
+            "ghproxy" or "gh-proxy" => "ghproxy",
+            "ghfast" => "ghfast",
+            "github" or "official" => "github",
+            _ => "cnb"
+        };
+        return new[] { preferred }.Concat(SourceOrder.Where(id => id != preferred))
+            .Select(id => UrlForSource(id, asset)).ToArray();
     }
+
+    private static string UrlForSource(string id, string asset) => id switch
+    {
+        "cnb" => OfflineModels.CnbReleaseBase + asset,
+        "site" => OfflineModels.SiteReleaseBase + asset,
+        "ghproxy" => "https://gh-proxy.com/" + OfflineModels.ReleaseBase + asset,
+        "ghfast" => "https://ghfast.top/" + OfflineModels.ReleaseBase + asset,
+        _ => OfflineModels.ReleaseBase + asset
+    };
 
     private async Task DownloadFileAsync(HttpClient http, OfflineModel model, OfflineModelFile file, string destination,
         Action<long> progress, CancellationToken token)

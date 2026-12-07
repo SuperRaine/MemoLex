@@ -8,6 +8,8 @@ struct WordContrastSheet: View {
 
     private var report: J { model.contrastReport ?? .null }
     private var isSimilar: Bool { report["mode"].text == "similar" }
+    private var isDerivative: Bool { report["mode"].text == "derivative" }
+    private var allowConfusionPair: Bool { isSimilar || isDerivative }
     private var modeTitle: String { report["modeTitle"].text }
     private var targetWord: String { report["targetWord"].text }
     private var items: [J] { report["items"].list }
@@ -36,7 +38,7 @@ struct WordContrastSheet: View {
 
                 ScrollView {
                     if items.isEmpty {
-                        Text(isSimilar ? "暂未收录该词的形近词。" : "暂未收录该词的近义词。")
+                        Text(isSimilar ? "暂未收录该词的形近词。" : (isDerivative ? "暂未收录该词的派生词。" : "暂未收录该词的近义词。"))
                             .font(.system(size: 13))
                             .foregroundStyle(Palette.muted)
                             .frame(maxWidth: .infinity)
@@ -45,7 +47,7 @@ struct WordContrastSheet: View {
                         LazyVStack(alignment: .leading, spacing: 10) {
                             ForEach(Array(visibleItems.enumerated()), id: \.offset) { index, item in
                                 Group {
-                                    if isSimilar {
+                                    if allowConfusionPair {
                                         similarCard(item)
                                     } else {
                                         synonymCard(item)
@@ -68,7 +70,7 @@ struct WordContrastSheet: View {
         .font(.system(size: 13))
         .noFocusRing()
         .task {
-            if isSimilar { confusionText = (try? await model.core.request("confusion.text")) ?? .null }
+            if allowConfusionPair { confusionText = (try? await model.core.request("confusion.text")) ?? .null }
         }
     }
 
@@ -92,7 +94,7 @@ struct WordContrastSheet: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                if isSimilar && confusionText != .null {
+                if allowConfusionPair && confusionText != .null {
                     Button(confusionText["listTitle"].text) { model.sheet = .myConfusions }
                         .buttonStyle(PillButtonStyle())
                         .help(confusionText["listOpenTooltip"].text)
@@ -105,9 +107,12 @@ struct WordContrastSheet: View {
             }
 
             if !items.isEmpty {
+                let listName = confusionText["listTitle"].text
                 Text(isSimilar
                      ? "共 \(items.count) 个形近词 · 逐组高亮拼写差异并对比释义与巧记（点击单词跳转查词）"
-                     : "共 \(items.count) 个近义词 · 对比同义下的用法方向、语域、词性与搭配（点击单词跳转查词）")
+                     : (isDerivative
+                        ? "共 \(items.count) 个派生词 · 高亮词缀与拼写变化、对比词性释义，易混词对可加入\(listName.isEmpty ? "形近词列表" : listName)（点击单词跳转查词）"
+                        : "共 \(items.count) 个近义词 · 对比同义下的用法方向、语域、词性与搭配（点击单词跳转查词）"))
                     .font(.system(size: 12))
                     .foregroundStyle(Palette.muted)
             }
@@ -163,7 +168,7 @@ struct WordContrastSheet: View {
                 )
             }
             Spacer()
-            if isSimilar {
+            if allowConfusionPair {
                 MyConfusionButton(model: model, first: targetWord, second: word)
             }
             Button("朗读") { model.speakWord(word, accent: .british) }
@@ -182,12 +187,14 @@ struct WordContrastSheet: View {
             : item["candidateSpans"].list
         let targetMeaning = report["targetMeaning"].text
         let candMeaning = item["meaning"].text
+        let verdict = item["verdict"].text
         let leftCue = !report["targetMemoryHook"].text.trimmed.isEmpty
             ? report["targetMemoryHook"].text
             : report["targetMnemonic"].text
         let rightCue = !item["memoryHook"].text.trimmed.isEmpty
             ? item["memoryHook"].text
             : item["candidateMnemonic"].text
+        let cueLabel = isDerivative ? "构词/助记：" : "巧记："
 
         let isFocused: Bool = {
             guard let focus = model.contrastFocusWord, !focus.isEmpty else { return false }
@@ -209,7 +216,7 @@ struct WordContrastSheet: View {
                     .foregroundStyle(Palette.muted)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("形近词").font(.system(size: 10.5)).foregroundStyle(Palette.muted)
+                    Text(isDerivative ? "派生词" : "形近词").font(.system(size: 10.5)).foregroundStyle(Palette.muted)
                     highlightedWord(spans: candSpans, isTarget: false)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -218,6 +225,18 @@ struct WordContrastSheet: View {
             .background(Palette.wash.opacity(0.65), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Palette.accent.opacity(0.28), lineWidth: 0.85))
 
+            if isDerivative && !verdict.isEmpty {
+                Text(verdict)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Palette.ink)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 11).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.paper, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.border, lineWidth: 0.8))
+            }
+
             HStack(alignment: .top, spacing: 9) {
                 sideColumn(
                     title: targetWord,
@@ -225,7 +244,7 @@ struct WordContrastSheet: View {
                     fullMeaning: nil,
                     phrases: [],
                     mnemonic: leftCue,
-                    mnemonicLabel: "巧记：",
+                    mnemonicLabel: cueLabel,
                     isTarget: true
                 )
                 sideColumn(
@@ -234,7 +253,7 @@ struct WordContrastSheet: View {
                     fullMeaning: nil,
                     phrases: [],
                     mnemonic: rightCue,
-                    mnemonicLabel: "巧记：",
+                    mnemonicLabel: cueLabel,
                     isTarget: false
                 )
             }
@@ -249,30 +268,7 @@ struct WordContrastSheet: View {
     }
 
     private func highlightedWord(spans: [J], isTarget: Bool) -> some View {
-        let hlBg = isTarget
-            ? Palette.accent.opacity(0.18)
-            : Color(red: 0.90, green: 0.22, blue: 0.32).opacity(0.16)
-        let hlFg = isTarget
-            ? Palette.deep
-            : Color(red: 0.76, green: 0.14, blue: 0.24)
-
-        return HStack(spacing: 1.5) {
-            ForEach(Array(spans.enumerated()), id: \.offset) { _, span in
-                let text = span["text"].text
-                let hl = span["highlight"].flag
-                if hl {
-                    Text(text)
-                        .font(.system(size: 16.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(hlFg)
-                        .padding(.horizontal, 4).padding(.vertical, 1)
-                        .background(hlBg, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                } else {
-                    Text(text)
-                        .font(.system(size: 16.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(Palette.ink)
-                }
-            }
-        }
+        HighlightedLettersView(spans: spans, isTarget: isTarget, fontSize: 16.5)
     }
 
     private func synonymCard(_ item: J) -> some View {
@@ -484,6 +480,41 @@ struct MyConfusionButton: View {
     private func toggle() async {
         if let result = try? await model.core.request("confusion.toggle", ["a": .string(first), "b": .string(second)]) {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) { added = result["added"].flag }
+            await model.refreshMyConfusionCount()
+        }
+    }
+}
+
+/// Shared monospaced letter-diff renderer for 形近区分, 我的形近词 and 形近词抽测.
+struct HighlightedLettersView: View {
+    let spans: [J]
+    let isTarget: Bool
+    var fontSize: CGFloat = 16.5
+
+    var body: some View {
+        let hlBg = isTarget
+            ? Palette.accent.opacity(0.18)
+            : Color(red: 0.90, green: 0.22, blue: 0.32).opacity(0.16)
+        let hlFg = isTarget
+            ? Palette.deep
+            : Color(red: 0.76, green: 0.14, blue: 0.24)
+
+        HStack(spacing: 1) {
+            ForEach(Array(spans.enumerated()), id: \.offset) { _, span in
+                let text = span["text"].text
+                let hl = span["highlight"].flag
+                if hl {
+                    Text(text)
+                        .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                        .foregroundStyle(hlFg)
+                        .padding(.horizontal, text.count <= 1 ? 2.5 : 3.5).padding(.vertical, 0.5)
+                        .background(hlBg, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                } else {
+                    Text(text)
+                        .font(.system(size: fontSize, weight: .bold, design: .monospaced))
+                        .foregroundStyle(Palette.ink)
+                }
+            }
         }
     }
 }

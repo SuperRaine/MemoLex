@@ -380,6 +380,7 @@ public partial class MainWindow
     }
 
     private void MySentencesButton_Click(object sender, RoutedEventArgs e) => OpenMySentencesDialog();
+    private void MyConfusionsButton_Click(object sender, RoutedEventArgs e) => OpenMyConfusions();
     private void MistakeBookButton_Click(object sender, RoutedEventArgs e) => OpenMistakeBookDialog();
 
     private void OpenMistakeBookDialog()
@@ -443,7 +444,7 @@ public partial class MainWindow
             {
                 var filterWords = selectedItems.Select(i => i.Word).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
                 var picked = _mistakeBook.PickWeightedRandomItems(MistakeBookStore.CategorySentence, filterWords);
-                if (picked.Count == 0) return "当前没有可抽测的例句错题。";
+                if (picked.Count == 0) return "当前没有今日待抽测的例句错题（同一天内做过的不重复抽）。";
                 var deck = MistakeBookStore.BuildSentenceDeck(picked, _contextSentences.List(null, MnemonicAccountKey));
                 if (deck.Count == 0) return "这些例句错题缺少对应例句，请先在「我的例句」中补充例句。";
                 await OpenContextSentenceReviewAsync(deck, ownerWindow, persistProgress: false, title: "例句错题 · 四选一抽测");
@@ -688,6 +689,11 @@ public partial class MainWindow
             MySentencesButton.ToolTip = count > 0
                 ? $"我的例句（共 {count} 条 · 浏览、编辑与例句自测）"
                 : "我的例句（浏览、编辑与例句自测）";
+        var confusionCount = _myConfusions.Count;
+        if (MyConfusionsButton != null)
+            MyConfusionsButton.ToolTip = confusionCount > 0
+                ? $"{UserConfusionText.ListTitle}（共 {confusionCount} 对 · 管理与形近词抽测）"
+                : $"{UserConfusionText.ListTitle}（管理与形近词抽测）";
         var spellMistakes = _mistakeBook.List(MistakeBookStore.CategorySpelling).Count;
         var sentMistakes = _mistakeBook.List(MistakeBookStore.CategorySentence).Count;
         if (MistakeBookButton != null)
@@ -813,7 +819,7 @@ public partial class MainWindow
                 ["contexts"] = CacheCategoryItem.Of("contexts", contextCount, contextCount > 0 ? contextBytes : 0),
                 ["mistakes"] = CacheCategoryItem.Of("mistakes", mistakeCount, mistakeCount > 0 ? mistakeBytes : 0),
                 ["myConfusions"] = CacheCategoryItem.Of("myConfusions", _myConfusions.Count,
-                    _myConfusions.Count > 0 ? _myConfusions.FileSizeBytes : 0, open: OpenMyConfusions),
+                    _myConfusions.Count > 0 ? _myConfusions.FileSizeBytes : 0),
                 ["spelling"] = CacheCategoryItem.Of("spelling", spellingCount, spellingBytes),
                 ["flashcards"] = CacheCategoryItem.Of("flashcards", flashcardCount, flashcardCount > 0 ? flashcardBytes : 0),
                 ["stubborn"] = CacheCategoryItem.Of("stubborn", stubbornCount, stubbornCount > 0 ? stubbornBytes : 0),
@@ -843,6 +849,7 @@ public partial class MainWindow
                     break;
                 case "myConfusions":
                     _myConfusions.Clear();
+                    UpdateContextReviewButtons();
                     break;
                 case "spelling":
                     _spellingMistakes.Clear();
@@ -903,15 +910,111 @@ public partial class MainWindow
         UpdateContextCaptureBanner(_word);
     }
 
-    /// <summary>「我的形近词」: the pairs the user added, to look up, compare or remove.</summary>
+    /// <summary>「我的形近词」: standalone manager for personal pairs, common look-alike groups, and look-alike quizzes.</summary>
     private void OpenMyConfusions()
     {
+        if (!_ready) return;
         var dialog = MyConfusionsDialog.Build(
             this,
             _myConfusions,
-            meaningOf: w => _dictionary.Lookup(w)?.DisplayMeaning,
+            _dictionary,
+            _related,
+            speakWord: (w, accent) => PlaySpeechAsync(w, accent),
             lookupWord: w => _ = LoadWordAsync(w),
-            compare: (a, b) => _ = OpenWordContrastAsync(a, "similar", b));
+            compare: (a, b) => _ = OpenWordContrastAsync(a, "similar", b),
+            startMineQuiz: async (ownerWindow, pairs, limit) =>
+            {
+                var mode = ConfusionQuizMode.Normalize(_preferences.ConfusionQuizMode);
+                var groupKeys = new HashSet<string>(pairs.Select(p => p.GroupKey), StringComparer.OrdinalIgnoreCase);
+                IReadOnlyList<UserConfusionPair> FreshPairs() =>
+                    _myConfusions.All.Where(p => groupKeys.Contains(p.GroupKey)).ToArray();
+
+                var round = await ConfusionQuiz.BuildMineAsync(
+                    FreshPairs(), _dictionary, _related, _mnemonics, MnemonicAccountKey, mode, limit);
+                if (round == null)
+                {
+                    StatusText.Text = pairs.Count > 0 && pairs.All(p => p.IsTestedToday())
+                        ? "当前形近词今天已全部抽测过，同一天内不重复抽取。"
+                        : "当前词组缺少可用释义，暂时无法出题。";
+                    return;
+                }
+                OpenConfusionQuizDialog(
+                    ownerWindow,
+                    round,
+                    rebuild: nextMode => ConfusionQuiz.BuildMineAsync(
+                        FreshPairs(), _dictionary, _related, _mnemonics, MnemonicAccountKey, nextMode, limit));
+            },
+            startCommonQuiz: async (ownerWindow, groups, limit, customTitle) =>
+            {
+                var mode = ConfusionQuizMode.Normalize(_preferences.ConfusionQuizMode);
+                var round = await ConfusionQuiz.BuildCommonAsync(
+                    groups, _dictionary, _related, _mnemonics, MnemonicAccountKey, _myConfusions, mode, limit, customTitle);
+                if (round == null)
+                {
+                    StatusText.Text = "暂时无法生成形近词抽测题目。";
+                    return;
+                }
+                OpenConfusionQuizDialog(
+                    ownerWindow,
+                    round,
+                    rebuild: nextMode => ConfusionQuiz.BuildCommonAsync(
+                        groups, _dictionary, _related, _mnemonics, MnemonicAccountKey, _myConfusions, nextMode, limit, customTitle));
+            },
+            startGroupQuiz: async (ownerWindow, group) =>
+            {
+                var mode = ConfusionQuizMode.Normalize(_preferences.ConfusionQuizMode);
+                var round = await ConfusionQuiz.BuildGroupAsync(
+                    group, _dictionary, _related, _mnemonics, MnemonicAccountKey, _myConfusions, mode);
+                if (round == null)
+                {
+                    StatusText.Text = "该形近组暂时无法生成抽测题目。";
+                    return;
+                }
+                OpenConfusionQuizDialog(
+                    ownerWindow,
+                    round,
+                    rebuild: nextMode => ConfusionQuiz.BuildGroupAsync(
+                        group, _dictionary, _related, _mnemonics, MnemonicAccountKey, _myConfusions, nextMode));
+            },
+            getQuizLimit: () => _preferences.ConfusionQuizLimit,
+            setQuizLimit: limit =>
+            {
+                _preferences.ConfusionQuizLimit = limit;
+                _preferences.Save();
+            });
         dialog.ShowDialog();
+        UpdateContextReviewButtons();
+    }
+
+    private void OpenConfusionQuizDialog(
+        Window ownerWindow,
+        ConfusionQuizRound initialRound,
+        Func<string, Task<ConfusionQuizRound?>> rebuild)
+    {
+        var quiz = ConfusionQuizDialog.Build(
+            ownerWindow,
+            initialRound,
+            rebuildRound: rebuild,
+            rebuildRetry: (missed, nextMode) => ConfusionQuiz.BuildRetryAsync(
+                missed, _dictionary, _related, _mnemonics, MnemonicAccountKey, _myConfusions, nextMode),
+            speak: (w, accent) => PlaySpeechAsync(w, accent),
+            lookupWord: w =>
+            {
+                if (ownerWindow != this) ownerWindow.Close();
+                _ = LoadWordAsync(w);
+            },
+            openContrast: (a, b) =>
+            {
+                if (ownerWindow != this) ownerWindow.Close();
+                _ = OpenWordContrastAsync(a, "similar", b);
+            },
+            myConfusions: _myConfusions,
+            onModeChanged: nextMode =>
+            {
+                _preferences.ConfusionQuizMode = ConfusionQuizMode.Normalize(nextMode);
+                _preferences.Save();
+            });
+        quiz.ShowDialog();
+        UpdateContextReviewButtons();
     }
 }

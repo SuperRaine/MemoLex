@@ -5416,16 +5416,21 @@ public static class RootAffixGuide
     /// <summary>
     /// 错题重练: each missed entry is asked again with the options it had when it was missed (in a new
     /// order); an older mistake saved without its options gets a fresh question.
+    /// Prioritizes higher-weight mistakes first and skips entries already reviewed today by default.
     /// </summary>
-    public static IReadOnlyList<RootAffixQuizQuestion> BuildMistakeQuiz(IReadOnlyList<MistakeBookItem> mistakes, int count = 8, Random? rng = null)
+    public static IReadOnlyList<RootAffixQuizQuestion> BuildMistakeQuiz(
+        IReadOnlyList<MistakeBookItem> mistakes,
+        int count = 8,
+        Random? rng = null,
+        bool excludeReviewedToday = true,
+        DateTimeOffset? now = null)
     {
         rng ??= Random.Shared;
-        var picked = mistakes
+        var picked = MistakeBookStore.PickPriorityItems(mistakes, 0, excludeReviewedToday, now, rng)
             .Select(m => (Item: m, Entry: (m.ContextItemId ?? "").StartsWith(MistakeBookStore.GuideItemPrefix, StringComparison.Ordinal)
                 ? FindById(m.ContextItemId![MistakeBookStore.GuideItemPrefix.Length..]) : null))
             .Where(x => x.Entry != null)
             .GroupBy(x => x.Entry!.Id).Select(g => g.First())
-            .OrderByDescending(x => x.Item.Weight + rng.NextDouble() * 3)
             .Take(count <= 0 ? int.MaxValue : count)
             .ToArray();
         return picked.Select((x, i) =>
@@ -5445,7 +5450,7 @@ public static class RootAffixGuide
                     entry.Id);
             }
             return BuildQuestion(entry, i, rng);
-        }).OrderBy(_ => rng.Next()).ToArray();
+        }).ToArray();
     }
 
     // Three wrong options that do not mean the same as the answer, preferring the target's own category.

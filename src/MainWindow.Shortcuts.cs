@@ -22,6 +22,7 @@ public partial class MainWindow
     {
         if(_source==null||!_desktopIntegration)return;
         ReleaseGlobalShortcut();
+        if(IsMandatoryUpdateLocked)return;
         foreach(var (id,command) in GlobalShortcuts)
         {
             var gesture=ShortcutGestures.Get(_preferences,command);

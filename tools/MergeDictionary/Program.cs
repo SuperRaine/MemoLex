@@ -172,12 +172,23 @@ internal sealed class DictionaryMerger
             }
             else
             {
-                WriteRow(data, index, word, buffer.AsSpan(0, length));
                 using var row = JsonDocument.Parse(buffer.AsMemory(0, length));
+                var meaning = row.RootElement.TryGetProperty("translation", out var translation) ? translation.GetString() : null;
+                var fixedMeaning = supplements != null && meaning != null ? SenseSupplement.NormalizeModernSpelling(meaning) : meaning;
+                if (fixedMeaning != null && fixedMeaning != meaning)
+                {
+                    var node = JsonNode.Parse(buffer.AsSpan(0, length))!.AsObject();
+                    node["translation"] = fixedMeaning;
+                    WriteRow(data, index, word, JsonSerializer.SerializeToUtf8Bytes(node, JsonOutput));
+                }
+                else
+                {
+                    WriteRow(data, index, word, buffer.AsSpan(0, length));
+                }
                 if (!EnglishSpelling.IsMatch(word) && !(supplements != null &&
                     row.RootElement.TryGetProperty("source", out var sourceTag) && sourceTag.GetString() == PreferredSource)) continue;
-                if (row.RootElement.TryGetProperty("translation", out var translation) && translation.GetString() is { } meaning)
-                    IndexChinese(meaning, _rows - 1);
+                if (fixedMeaning is { } indexedMeaning)
+                    IndexChinese(indexedMeaning, _rows - 1);
             }
         }
         var baseRows = _rows;

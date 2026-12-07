@@ -1,17 +1,17 @@
 {
-  "words": 15206,
-  "target_words": 15204,
-  "covered_target_words": 15204,
+  "words": 15806,
+  "target_words": 15804,
+  "covered_target_words": 15804,
   "legacy_family_lists_rewritten": 2773,
   "legacy_family_categories_remaining": 0,
   "individually_rewritten_to_new_standard": 10649,
   "pending_rewrite_words": 0,
-  "mnemonic_revision": "1.6.5",
+  "mnemonic_revision": "1.6.6",
   "other_notes_pending_new_standard_review": 0,
   "reviewed_target_words": 10965,
-  "entries_changed_this_release": 771,
+  "entries_changed_this_release": 2846,
   "review_method": "Historical rewrite and reviewed-target counts refer to earlier revisions. For 1.6.3, original cues and WordNet sense-based cues are counted separately. All reference headwords and structured notes are checked for lookup and parsing; linguistic review of the source-derived cues is by sampling.",
-  "scope": "Generated local notes for the requested vocabulary and public exam lists. Per-entry structural review and explicit semantic revisions are recorded separately from the rewrite count. Revision 1.4.0 adds 120 previously uncovered words with morphological breakdowns and usage cues. Revision 1.5.0 adds 47 entries and revises 29 existing entries with structured breakdowns. Revision 1.6.0 repairs plain-text morphology notes and expands publishing and journalism vocabulary. Revision 1.6.1 aligns the emphasis and synthesis families across British and American spellings. Revision 1.6.2 removes cross-sense examples and adds 20 structured notes on escape and related terms in -ist and -ism. Revision 1.6.3 fills remaining entries on the ECDICT IELTS list and the TEM-8 starred reference list, including attested inflections, phrases, names and spelling variants. Revision 1.6.4 adds 16 structured notes for pioneering, exploration and innovation. It also separates the en-/em- senses of motion, position and causation, revises 12 entries and adds 6 words illustrating motion into a place or state. Revision 1.6.5 adds 515 words from the ECDICT zk, gk, cet4, cet6 and ky tags that had no note, with compound, derivation, root and etymology cues checked for lookup and parsing.",
+  "scope": "Generated local notes for the requested vocabulary and public exam lists. Per-entry structural review and explicit semantic revisions are recorded separately from the rewrite count. Revision 1.4.0 adds 120 previously uncovered words with morphological breakdowns and usage cues. Revision 1.5.0 adds 47 entries and revises 29 existing entries with structured breakdowns. Revision 1.6.0 repairs plain-text morphology notes and expands publishing and journalism vocabulary. Revision 1.6.1 aligns the emphasis and synthesis families across British and American spellings. Revision 1.6.2 removes cross-sense examples and adds 20 structured notes on escape and related terms in -ist and -ism. Revision 1.6.3 fills remaining entries on the ECDICT IELTS list and the TEM-8 starred reference list, including attested inflections, phrases, names and spelling variants. Revision 1.6.4 adds 16 structured notes for pioneering, exploration and innovation. It also separates the en-/em- senses of motion, position and causation, revises 12 entries and adds 6 words illustrating motion into a place or state. Revision 1.6.5 adds 515 words from the ECDICT zk, gk, cet4, cet6 and ky tags that had no note, with compound, derivation, root and etymology cues checked for lookup and parsing. Revision 1.6.6 replaces all 2246 WordNet English-clue / fill-in templates with structured root/affix, derivative, compound and vivid associative cues, and adds 600 commonly used uncovered words (including chatty and everyday/exam vocabulary).",
   "aliases": [
     {
       "source": "cliché",
@@ -33,21 +33,20 @@
   "personal_profiles_included": false,
   "cloud_content_included": false,
   "license": "CC-BY-SA-3.0",
-  "sha256": "e3369444fdab845461dc23ba3e4849786a6a0a7a3f453524591f85f264f84267",
+  "sha256": "36ef2bd59a68eba90ab559f961124d10c0edd8071f49c63b94d008f67d4ed2ce",
   "sources_file": "mnemonics.sources.json",
   "category_revision": "1.5.1",
   "category_counts": {
-    "语法": 82,
+    "语法": 89,
     "固定搭配": 347,
-    "联想": 4629,
-    "近反义词": 581,
-    "派生": 4035,
-    "词根词缀": 3895,
-    "谐音": 564,
-    "词源": 324,
-    "合成": 704,
+    "词源": 970,
+    "联想": 3351,
+    "词根词缀": 4760,
+    "派生": 4706,
+    "谐音": 589,
+    "合成": 934,
     "扩展": 47,
-    "辨析": 6
+    "辨析": 21
   },
   "exam_reference_coverage": {
     "revision": "1.6.3",
@@ -69,7 +68,7 @@
       "premiere": "première"
     },
     "original_cues": 1470,
-    "wordnet_sense_cues": 2246,
+    "wordnet_sense_cues": 0,
     "new_interactive_target_words": 457,
     "lists_sha256": {
       "ielts": "5f9eb1660389c162309efc9b4ab9aed34f56d5c2650b68b915197c87ddd3d6b5",

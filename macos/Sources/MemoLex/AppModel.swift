@@ -5,7 +5,7 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast, rootAffixGuide, myConfusions; var id: String { rawValue } }
+enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast, rootAffixGuide, myConfusions, confusionQuiz; var id: String { rawValue } }
 struct PendingWordContext: Equatable {
     let word: String
     let matchedForm: String
@@ -43,6 +43,9 @@ enum EnglishAccent: String, CaseIterable {
     @Published var activeSpellingMistakes: [J] = []
     @Published var mistakeItems: [J] = []
     @Published var mistakeHasUnread = false
+    @Published var myConfusionPairCount = 0
+    @Published var confusionQuizRound: J? = nil
+    var confusionQuizRequest: [String: J] = [:]
     @Published var contrastReport: J? = nil
     @Published var contrastFocusWord: String? = nil
     @Published var pendingContext: PendingWordContext? = nil
@@ -141,6 +144,7 @@ enum EnglishAccent: String, CaseIterable {
     var openHaici: ((String) -> Void)?
     var focusSearch: (() -> Void)?
     var presentNotice: (() -> Void)?
+    var quitApplication: (() -> Void)?
     var removingApplication = false
     var updates: MacUpdates!
     private var navigation: [ViewLocation] = []
@@ -207,8 +211,9 @@ enum EnglishAccent: String, CaseIterable {
                 await refreshContextSentences()
                 await refreshActiveSpellingMistakes()
                 await refreshMistakeBook()
+                await refreshMyConfusionCount()
             }
-            if !preferences.onboardingCompleted { startTour() }
+            if !preferences.onboardingCompleted && !updates.isMandatoryUpdateRequired { startTour() }
         } catch { fail(error) }
     }
     private func restoreAccount() async {
@@ -446,6 +451,105 @@ enum EnglishAccent: String, CaseIterable {
         sheet = .mistakeBook
     }
 
+    func refreshMyConfusionCount() async {
+        if let result = try? await core.request("confusion.list") {
+            myConfusionPairCount = result["pairs"].list.count
+        }
+    }
+
+    func openMyConfusions() {
+        guard ready else { return }
+        sheet = .myConfusions
+    }
+
+    func startConfusionQuiz(request: [String: J]) async -> Bool {
+        guard ready else { return false }
+        var params = request
+        if params["mode"] == nil {
+            params["mode"] = .string(preferences.confusionQuizMode)
+        }
+        guard let result = try? await core.request("confusion.buildQuiz", params),
+              result != .null,
+              !result["questions"].list.isEmpty else {
+            status = params["scope"]?.text == "mine"
+                ? "今天这些形近词已全部抽测过，或词对缺少可用释义，暂时无法出题。"
+                : "当前词对缺少可用释义，暂时无法出题。"
+            return false
+        }
+        confusionQuizRequest = params
+        confusionQuizRound = result
+        sheet = .confusionQuiz
+        return true
+    }
+
+    func rebuildConfusionQuiz(mode: String) async -> J? {
+        preferences.confusionQuizMode = mode
+        var params = confusionQuizRequest
+        params["mode"] = .string(mode)
+        confusionQuizRequest = params
+        guard let result = try? await core.request("confusion.buildQuiz", params),
+              result != .null,
+              !result["questions"].list.isEmpty else { return nil }
+        confusionQuizRound = result
+        return result
+    }
+
+    func retryConfusionQuiz(missed: [J], mode: String) async -> J? {
+        guard !missed.isEmpty else { return nil }
+        let items: [J] = missed.map { q in
+            var obj: [String: J] = [
+                "id": .string(q["id"].text),
+                "answerWord": .string(q["answerWord"].text),
+                "groupAnchor": .string(q["groupAnchor"].text),
+                "sourcePartners": q["sourcePartners"],
+                "isInMyConfusions": .bool(q["isInMyConfusions"].flag)
+            ]
+            if !q["groupKey"].text.isEmpty {
+                obj["groupKey"] = .string(q["groupKey"].text)
+            }
+            return .object(obj)
+        }
+        let params: [String: J] = [
+            "scope": .string("retry"),
+            "mode": .string(mode),
+            "missed": .array(items)
+        ]
+        guard let result = try? await core.request("confusion.buildQuiz", params),
+              result != .null,
+              !result["questions"].list.isEmpty else { return nil }
+        confusionQuizRound = result
+        return result
+    }
+
+    func recordConfusionQuizResult(
+        word targetWord: String,
+        partners: [String],
+        correct: Bool,
+        wrongChoice: String? = nil,
+        groupKey: String? = nil,
+        missedWords: [String] = [],
+        masteredStepWords: [String] = []
+    ) async {
+        var params: [String: J] = [
+            "word": .string(targetWord),
+            "partners": J.strings(partners),
+            "correct": .bool(correct)
+        ]
+        if let wrongChoice, !wrongChoice.isEmpty {
+            params["wrongChoice"] = .string(wrongChoice)
+        }
+        if let groupKey, !groupKey.isEmpty {
+            params["groupKey"] = .string(groupKey)
+        }
+        if !missedWords.isEmpty {
+            params["missedWords"] = J.strings(missedWords)
+        }
+        if !masteredStepWords.isEmpty {
+            params["masteredStepWords"] = J.strings(masteredStepWords)
+        }
+        _ = try? await core.request("confusion.recordResult", params)
+    }
+
     func openWordContrast(word targetWord: String, mode: String, focusWord: String? = nil) {
         let trimmed = targetWord.trimmed
         guard ready, !trimmed.isEmpty else { return }
@@ -525,10 +629,16 @@ enum EnglishAccent: String, CaseIterable {
         return result.list.map(\.text).filter { !$0.isEmpty }
     }
 
-    func buildSentenceMistakeQuiz(words: [String]? = nil) async -> [J] {
+    func buildSentenceMistakeQuiz(words: [String]? = nil, limit: Int = 0, includeReviewedToday: Bool = false) async -> [J] {
         var params: [String: J] = [:]
         if let words, !words.isEmpty {
             params["words"] = J.strings(words)
+        }
+        if limit > 0 {
+            params["limit"] = .number(Double(limit))
+        }
+        if includeReviewedToday {
+            params["includeReviewedToday"] = .bool(true)
         }
         guard let result = try? await core.request("mistakes.buildSentenceQuiz", params) else { return [] }
         return result.list
@@ -785,8 +895,6 @@ enum EnglishAccent: String, CaseIterable {
         let summary: String
         let hasData: Bool
         let confirmMessage: String
-        /// 「查看」 opens the data itself (「我的形近词」).
-        var canView: Bool { id == "myConfusions" }
     }
 
     /// The 「数据与缓存」 wording from the core (LocalDataText), kept from the last cache.stats.
@@ -908,6 +1016,7 @@ enum EnglishAccent: String, CaseIterable {
             await refreshMistakeBook()
         case "myConfusions":
             _ = try? await core.request("confusion.clear")
+            await refreshMyConfusionCount()
         case "flashcards":
             for url in matchingProfileFiles(prefix: "flashcards-") {
                 try? FileManager.default.removeItem(at: url)
@@ -985,6 +1094,7 @@ enum EnglishAccent: String, CaseIterable {
             await refreshMistakeBook()
             await refreshContextSentences()
             await refreshActiveSpellingMistakes()
+            await refreshMyConfusionCount()
         }
         return result["message"].text
     }
@@ -1042,7 +1152,7 @@ enum EnglishAccent: String, CaseIterable {
                 morphemePracticeGroup = result
                 sheet = .morphemePractice
             } else {
-                status = "这些词根词缀的词族成员不足，暂时无法出题。"
+                status = "当前词根词缀错题今天已全部抽测过，或词族成员不足，暂时无法出题。"
             }
         }
     }
@@ -1056,7 +1166,7 @@ enum EnglishAccent: String, CaseIterable {
                 morphemePracticeGroup = result
                 sheet = .morphemePractice
             } else {
-                status = "这些错题的词族成员不足，暂时无法出题。"
+                status = "当前错题今天已全部抽测过，或词族成员不足，暂时无法出题。"
             }
         }
     }
@@ -1467,12 +1577,15 @@ enum EnglishAccent: String, CaseIterable {
         automaticPasswordID = id
         openedSettingsForLogin = false
         loginTarget = account
+        accountStatus = "正在自动登录…"
         automaticBrowser = LoginBrowser(model: self)
         return true
     }
     func revealAutomaticLogin(_ browser: LoginBrowser) {
         guard automaticBrowser === browser, !showLogin, let id = automaticPasswordID,
               activeAccount?.passwordID == id, activeAccount?.needsLogin == true else { return }
+        browser.detachBackgroundWindow()
+        if !loggedIn && accountStatus == "正在自动登录…" { accountStatus = "请重新登录" }
         openedSettingsForLogin = sheet != .settings
         openAccountSettings()
         showLogin = true
@@ -1481,6 +1594,9 @@ enum EnglishAccent: String, CaseIterable {
         automaticPasswordID = nil
         automaticBrowser?.stop()
         automaticBrowser = nil
+        if !loggedIn && activeAccount?.needsLogin == true && accountStatus == "正在自动登录…" {
+            accountStatus = "登录已失效"
+        }
     }
     func openLogin(for account: SavedAccount?) {
         if let browser = automaticBrowser, account?.id == loginTarget?.id {

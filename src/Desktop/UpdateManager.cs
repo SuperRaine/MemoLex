@@ -23,6 +23,7 @@ internal sealed class UpdateManager:IDisposable
     private readonly HashSet<Version> _notifiedVersions=[];
     private Task? _startupCheck;
     private CancellationTokenSource? _operation;
+    private DateTimeOffset? _lastMandatoryProbe;
     private bool _busy,_automatic,_downloading,_disposed;
     private UpdateRelease? _release;
     private UpdateAsset? _asset;
@@ -31,11 +32,25 @@ internal sealed class UpdateManager:IDisposable
     internal int Progress {get;private set;}
     internal event Action? Changed;
     internal event Action<UpdateRelease>? NewVersionAvailable;
+    internal event Action<UpdateRelease?>? MandatoryUpdateRequired;
     internal Version CurrentVersion=>_current;
+    internal Version? MandatoryTargetVersion {get;private set;}
+    internal bool IsMandatoryUpdateRequired=>MandatoryTargetVersion!=null&&GitHubUpdateClient.IsMandatoryUpdate(_current,MandatoryTargetVersion);
     internal bool Busy=>_busy;
+    internal bool Downloading=>_downloading;
     internal bool CanDownload=>!_busy&&_asset!=null&&_download==null;
     internal bool CanInstall=>!_busy&&_asset!=null&&_download!=null;
     internal UpdateRelease? Release=>_release;
+    internal string SelectedSource
+    {
+        get=>_preferences.UpdateSource;
+        set
+        {
+            if(_preferences.UpdateSource==value)return;
+            _preferences.UpdateSource=value;
+            PolicyChanged();
+        }
+    }
     internal bool AutomaticallyDownload
     {
         get=>_preferences.AutomaticUpdateDownloads;
@@ -45,45 +60,112 @@ internal sealed class UpdateManager:IDisposable
     {
         _preferences=preferences;_exit=exit;_client=client??new();_current=current??Version.Parse(SettingsDialog.Version);
         _updateRoot=updateRoot??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MemoLex","updates");
-        if(GitHubUpdateClient.TryVersion(_preferences.LastPublicVersion,out var previous)&&_preferences.LastSuccessfulUpdateCheck!=null)Status=$"上次检查到的正式版为 {previous}。可手动检查是否有更新。";
+        if(GitHubUpdateClient.TryVersion(_preferences.LastPublicVersion,out var previous))
+        {
+            if(GitHubUpdateClient.IsMandatoryUpdate(_current,previous))
+            {
+                MandatoryTargetVersion=previous;
+                Status=$"发现大版本 v{previous}，当前版本 v{_current} 已停止支持，必须更新后才能继续使用。";
+            }
+            else if(_preferences.LastSuccessfulUpdateCheck!=null)
+            {
+                Status=$"上次检查到的正式版为 {previous}。可手动检查是否有更新。";
+            }
+        }
         _timer.Tick+=async(_,_)=>await CheckScheduledAsync(false);
     }
     internal Task Start()
     {
         if(_disposed)return Task.CompletedTask;
         if(_startupCheck!=null)return _startupCheck;
-        _timer.Start();return _startupCheck=CheckScheduledAsync(true);
+        _timer.Start();
+        if(IsMandatoryUpdateRequired)MandatoryUpdateRequired?.Invoke(_release);
+        return _startupCheck=CheckScheduledAsync(true);
     }
     private async Task CheckScheduledAsync(bool startup)
     {
-        if(!_busy&&GitHubUpdateClient.CheckDue(_preferences.AutomaticUpdates,_preferences.UpdateFrequency,_preferences.LastUpdateCheck,DateTimeOffset.UtcNow,startup))await CheckAsync(true);
+        if(_busy)return;
+        var now=DateTimeOffset.UtcNow;
+        if(IsMandatoryUpdateRequired)
+        {
+            if(startup||(_release==null&&(_lastMandatoryProbe==null||now-_lastMandatoryProbe.Value>=TimeSpan.FromMinutes(15))))
+            {
+                _lastMandatoryProbe=now;
+                await CheckAsync(automatic:true,mandatoryOnly:true);
+            }
+            return;
+        }
+        if(GitHubUpdateClient.CheckDue(_preferences.AutomaticUpdates,_preferences.UpdateFrequency,_preferences.LastUpdateCheck,now,startup))
+        {
+            _lastMandatoryProbe=now;
+            await CheckAsync(automatic:true,mandatoryOnly:false);
+            return;
+        }
+        // Even when automatic updates are turned off or on a longer interval, probe for major (X.0.0) mandatory updates on startup and every 6 hours.
+        if(startup||_lastMandatoryProbe==null||now-_lastMandatoryProbe.Value>=TimeSpan.FromHours(6))
+        {
+            _lastMandatoryProbe=now;
+            await CheckAsync(automatic:true,mandatoryOnly:true);
+        }
     }
     internal void PolicyChanged()
     {
-        _preferences.Save();if(_automatic&&(!_preferences.AutomaticUpdates||_downloading&&!_preferences.AutomaticUpdateDownloads))_operation?.Cancel();Changed?.Invoke();
+        _preferences.Save();if(_automatic&&!IsMandatoryUpdateRequired&&(!_preferences.AutomaticUpdates||_downloading&&!_preferences.AutomaticUpdateDownloads))_operation?.Cancel();Changed?.Invoke();
     }
     private void Notify(string text){Status=text;Changed?.Invoke();}
     internal void Cancel()=>_operation?.Cancel();
-    internal async Task CheckAsync(bool automatic=false)
+    internal async Task CheckAsync(bool automatic=false,bool mandatoryOnly=false)
     {
         if(_busy||_disposed)return;_busy=true;_automatic=automatic;_operation?.Dispose();_operation=new();var token=_operation.Token;
-        _preferences.LastUpdateCheck=DateTimeOffset.UtcNow;_preferences.Save();Progress=0;
-        Notify(GitHubUpdateClient.TryVersion(_preferences.LastPublicVersion,out var previous)?$"正在检查更新…（上次检查到 {previous}）":"正在检查更新…");
+        if(!mandatoryOnly){_preferences.LastUpdateCheck=DateTimeOffset.UtcNow;_preferences.Save();}
+        Progress=0;
+        if(!mandatoryOnly||IsMandatoryUpdateRequired)
+            Notify(GitHubUpdateClient.TryVersion(_preferences.LastPublicVersion,out var previous)?$"正在检查更新…（上次检查到 {previous}）":"正在检查更新…");
         try
         {
             var release=await _client.GetLatestAsync(_current,token);
             _preferences.LastPublicVersion=release.Version.ToString();_preferences.LastSuccessfulUpdateCheck=DateTimeOffset.UtcNow;_preferences.Save();
-            if(release.Version<=_current){_release=null;_asset=null;_download=null;Notify(release.Version<_current?$"当前版本 {_current} 比已发布的正式版 {release.Version} 更新，无需升级。":$"当前版本 {_current} 已是最新正式版。");return;}
+            if(release.Version<=_current)
+            {
+                MandatoryTargetVersion=null;_release=null;_asset=null;_download=null;
+                if(!mandatoryOnly)Notify(release.Version<_current?$"当前版本 {_current} 比已发布的正式版 {release.Version} 更新，无需升级。":$"当前版本 {_current} 已是最新正式版。");
+                return;
+            }
+            var mandatory=GitHubUpdateClient.IsMandatoryUpdate(_current,release.Version);
+            if(mandatory)MandatoryTargetVersion=release.Version;
+            if(!mandatory&&mandatoryOnly)return;
+
             if(_release?.Version!=release.Version)_download=null;
             _release=release;_asset=IsMsiInstallation()?release.Installer:release.Portable;
-            if(_asset==null){Notify($"发现新版 {release.Version}，暂不支持直接更新。请前往下载页面手动安装。");if(automatic&&_notifiedVersions.Add(release.Version))NewVersionAvailable?.Invoke(release);return;}
+            if(_asset==null)
+            {
+                Notify(mandatory
+                    ?$"发现大版本 v{release.Version}（强制更新），暂不支持自动安装，请通过下方通道手动下载安装。"
+                    :$"发现新版 {release.Version}，暂不支持直接更新。请前往下载页面手动安装。");
+                if(mandatory)MandatoryUpdateRequired?.Invoke(release);
+                else if(automatic&&_notifiedVersions.Add(release.Version))NewVersionAvailable?.Invoke(release);
+                return;
+            }
             var download=automatic&&_preferences.AutomaticUpdates&&_preferences.AutomaticUpdateDownloads;
-            Notify($"发现新版 {release.Version}。"+(download?"正在自动下载…":"点击「下载更新」开始下载。"));
-            if(automatic&&_notifiedVersions.Add(release.Version))NewVersionAvailable?.Invoke(release);
+            Notify(mandatory
+                ?$"发现大版本 v{release.Version}，当前版本 v{_current} 必须更新后才能继续使用。"+(download?"正在自动下载…":"请点击「立即下载更新」。")
+                :$"发现新版 {release.Version}。"+(download?"正在自动下载…":"点击「下载更新」开始下载。"));
+            if(mandatory)MandatoryUpdateRequired?.Invoke(release);
+            else if(automatic&&_notifiedVersions.Add(release.Version))NewVersionAvailable?.Invoke(release);
             if(download&&_preferences.AutomaticUpdates&&_preferences.AutomaticUpdateDownloads)await DownloadCoreAsync(token);
         }
-        catch(OperationCanceledException){Notify(token.IsCancellationRequested?"已取消检查或下载更新。":"更新检查超时，请稍后重试。");}
-        catch(Exception error){Notify(error is UpdateException?error.Message:"暂时无法检查更新，请检查网络后重试。");}
+        catch(OperationCanceledException)
+        {
+            if(!mandatoryOnly||IsMandatoryUpdateRequired)
+                Notify(token.IsCancellationRequested?"已取消检查或下载更新。":"更新检查超时，请稍后重试。");
+        }
+        catch(Exception error)
+        {
+            if(IsMandatoryUpdateRequired)
+                Notify("当前无法连接更新服务，请检查网络后点击「重新检查更新」，或通过下方下载通道手动安装大版本 v"+MandatoryTargetVersion+"。");
+            else if(!mandatoryOnly)
+                Notify(error is UpdateException?error.Message:"暂时无法检查更新，请检查网络后重试。");
+        }
         finally{_busy=false;_automatic=false;Changed?.Invoke();}
     }
     internal async Task DownloadAsync()
@@ -119,10 +201,10 @@ internal sealed class UpdateManager:IDisposable
     {
         try{using var key=Registry.CurrentUser.OpenSubKey(@"Software\SuperRaine\MemoLex\Installer");return key?.GetValue("InstallDirectory") is string path&&ApplicationPaths.SameDirectory(path,ApplicationPaths.InstallDirectory);}catch{return false;}
     }
-    internal async Task InstallAsync(Window owner)
+    internal async Task InstallAsync(Window owner,bool confirm=true)
     {
         if(!CanInstall||_release==null||_asset==null||_download==null)return;
-        if(!InputDialog.Confirm(owner,"安装更新",$"更新到 {_release.Version} 并重启墨墨搜词？\n设置和个人资料会保留。","更新并重启"))return;
+        if(confirm&&!InputDialog.Confirm(owner,"安装更新",$"更新到 {_release.Version} 并重启墨墨搜词？\n设置和个人资料会保留。","更新并重启"))return;
         _busy=true;Changed?.Invoke();
         try
         {
@@ -237,9 +319,9 @@ internal sealed class UpdateManager:IDisposable
         var frequency=new ComboBox{ItemsSource=choices,SelectedItem=choices.FirstOrDefault(c=>c.Value==_preferences.UpdateFrequency)??choices[2],MinWidth=140,Height=34,VerticalAlignment=VerticalAlignment.Center};policyRow.Children.Add(frequency);
         var sourceRow=new WrapPanel{Margin=new Thickness(0,0,0,8),ItemHeight=36};policyCard.Children.Add(sourceRow);
         var sourceLabel=new TextBlock{Text="下载源",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0),Foreground=frequencyLabel.Foreground};sourceRow.Children.Add(sourceLabel);
-        var sources=GitHubUpdateClient.DownloadSources;var source=new ComboBox{ItemsSource=sources,SelectedItem=sources.FirstOrDefault(s=>s.Id==_preferences.UpdateSource)??sources[0],MinWidth=170,Height=34,VerticalAlignment=VerticalAlignment.Center};sourceRow.Children.Add(source);
+        var sources=GitHubUpdateClient.DownloadSources;var source=new ComboBox{ItemsSource=sources,SelectedItem=sources.FirstOrDefault(s=>s.Id==_preferences.UpdateSource)??sources[0],MinWidth=188,Height=34,VerticalAlignment=VerticalAlignment.Center};sourceRow.Children.Add(source);
         var autoDownload=new CheckBox{Content="发现新版后自动下载",Style=(Style)Application.Current.FindResource("SwitchCheckBox"),IsChecked=AutomaticallyDownload,Margin=new Thickness(18,0,0,0),VerticalAlignment=VerticalAlignment.Center};sourceRow.Children.Add(autoDownload);
-        var policyHint=InputDialog.Text("默认发现新版时只提醒，点击「下载更新」后开始下载；连接失败时会自动切换备用源。");
+        var policyHint=InputDialog.Text("默认发现小版本时仅提醒，点击「下载更新」后开始下载；连接失败时会自动切换备用源；遇到大版本升级（X.0.0）时需更新后才能继续使用。");
         policyHint.FontSize=12;policyCard.Children.Add(policyHint);
         panel.Children.Add(new Border
         {

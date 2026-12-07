@@ -244,9 +244,19 @@ private struct ShortcutRecorder: NSViewRepresentable {
             Task { @MainActor in object.invoke(identifier.id) }
             return noErr
         }, 1, &event, Unmanaged.passUnretained(self).toOpaque(), &handler)
-        expiryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in self?.ensureCopyMonitor(); self?.model.checkExpiry(); await self?.model.refreshStubborn() } }
+        expiryTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in guard let self else { return }; if !self.model.updates.isMandatoryUpdateRequired { self.ensureCopyMonitor(); self.model.checkExpiry(); await self.model.refreshStubborn() } } }
     }
     func configure() {
+        if model.updates.isMandatoryUpdateRequired {
+            for key in hotkeys { UnregisterEventHotKey(key) }
+            hotkeys = []
+            installedShortcuts = nil
+            hover.stop()
+            hoverEnabled = false
+            removeCopyTap()
+            screenshot.cancel()
+            return
+        }
         let preferences = model.preferences
         if installedShortcuts != preferences.shortcuts {
             installShortcuts(preferences.shortcuts)
@@ -316,16 +326,17 @@ private struct ShortcutRecorder: NSViewRepresentable {
         copyTap = nil; copyTapSource = nil; lastCopy = nil
     }
     private func invoke(_ id: UInt32) {
+        if model.updates.isMandatoryUpdateRequired { model.showWindow?(); return }
         if id == 3, model.sheet == nil { screenshot.start(); return }
         if id == 1, model.sheet == nil { model.showQuickLookup?(); return }
         model.showWindow?()
         guard model.sheet == nil else { return }
         if id == 2 { clipboard() }
     }
-    func clipboard() { guard let text = NSPasteboard.general.string(forType: .string) else { return }; Task { await model.classify(text) } }
+    func clipboard() { guard !model.updates.isMandatoryUpdateRequired, let text = NSPasteboard.general.string(forType: .string) else { return }; Task { await model.classify(text) } }
     private func copyPressed(at time: UInt64) {
         // The settings window is a separate window, not a sheet over the main one, so it does not block double ⌘C.
-        guard model.preferences.doubleCopy, model.sheet == nil || model.sheet == .settings,
+        guard !model.updates.isMandatoryUpdateRequired, model.preferences.doubleCopy, model.sheet == nil || model.sheet == .settings,
               NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier else { lastCopy = nil; return }
         let pasteboard = NSPasteboard.general
         if let first = lastCopy, time >= first, time - first <= 750_000_000 {

@@ -63,7 +63,6 @@ public static class LocalDataText
     public const string PageDescription = "按类别查看并清理本机缓存与学习记录；不会退出账号，也不会删除本地助记或云端词本。";
     public const string SafetyNote = "安全说明：以上清理仅影响本机缓存与记录，不会退出墨墨账号，也不会删除本地助记和云词本。";
     public const string NothingToClear = "当前没有可清除的缓存。";
-    public const string View = "查看";
 
     public const string BackupTitle = "导出 / 导入学习数据";
     public const string BackupDescription = "把错题本、我的形近词、拼写易错记录、词根词缀小测进度和本机例句打包成一个文件，换电脑或在 Windows 与 Mac 之间都能导入。";
@@ -117,7 +116,7 @@ public static class LocalDataText
             id = c.Id, title = c.Title, description = c.Description, unit = c.Unit,
             empty = c.Empty, confirm = c.Confirm, cleared = c.Cleared
         }),
-        pageDescription = PageDescription, safetyNote = SafetyNote, nothingToClear = NothingToClear, view = View,
+        pageDescription = PageDescription, safetyNote = SafetyNote, nothingToClear = NothingToClear,
         clearAllConfirm = ClearAllConfirm(["{titles}"]).Replace("1 类", "{count} 类"),
         clearedAll = ClearedAll(0).Replace("0", "{count}"),
         backupTitle = BackupTitle, backupDescription = BackupDescription,
