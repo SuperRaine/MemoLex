@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Standalone 「我的形近词」 sheet: manage personal look-alike groups (2–20 words, manual add,
 /// quick-pick look-alikes & derivatives, edit, search, filter, highlighted letter diffs, 形近区分),
-/// browse the 226 common look-alike groups, and launch look-alike quizzes.
+/// browse the 440 common look-alike groups, and launch look-alike quizzes.
 /// Shared wording comes from the core (UserConfusionText).
 struct MyConfusionsSheet: View {
     private enum TabKind { case mine, common }
@@ -93,8 +93,18 @@ struct MyConfusionsSheet: View {
         return pairs.filter { selectedLevels.contains(pairLevelKey($0)) }
     }
 
-    private var shownPairs: [J] {
+    /// Display order only: quizzes still pick by weight. The core sends pairs in priority order.
+    private var sortedMinePairs: [J] {
         let result = levelFilteredMinePairs
+        guard preferences.myConfusionsSortNewest else { return result }
+        return result.enumerated().sorted { lhs, rhs in
+            let a = lhs.element["addedAt"].doubleValue, b = rhs.element["addedAt"].doubleValue
+            return a != b ? a > b : lhs.offset < rhs.offset
+        }.map(\.element)
+    }
+
+    private var shownPairs: [J] {
+        let result = sortedMinePairs
         let query = appliedFilter.trimmed
         guard !query.isEmpty else { return result }
         return result.filter { pair in
@@ -466,6 +476,17 @@ struct MyConfusionsSheet: View {
                 .task(id: filterText) {
                     if !filterText.isEmpty { try? await Task.sleep(nanoseconds: 220_000_000) }
                     if !Task.isCancelled { appliedFilter = filterText }
+                }
+
+                if activeTab == .mine {
+                    Picker("排序", selection: $preferences.myConfusionsSortNewest) {
+                        Text("按易错程度").tag(false)
+                        Text("最新加入").tag(true)
+                    }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    .help("「我的形近词」列表的排列顺序（只影响显示，抽测仍按权重优先出题）")
+                    .onChange(of: preferences.myConfusionsSortNewest) { _ in preferences.save() }
                 }
 
                 Picker("每次抽测", selection: $preferences.confusionQuizLimit) {

@@ -13,7 +13,7 @@ namespace MemoLex.Desktop;
 /// <summary>
 /// Standalone 「我的形近词」 feature window: manage personal look-alike groups (2–20 words, manual add,
 /// quick-pick look-alikes &amp; derivatives, edit, search, filter, inspect diff highlights, jump to 形近区分),
-/// browse the 226 common look-alike groups, and launch interactive look-alike quizzes.
+/// browse curated common look-alike groups, and launch interactive look-alike quizzes.
 /// </summary>
 internal static class MyConfusionsDialog
 {
@@ -41,8 +41,11 @@ internal static class MyConfusionsDialog
         Func<Window, IReadOnlyList<ConfusionGroup>, int, string?, Task> startCommonQuiz,
         Func<Window, ConfusionGroup, Task> startGroupQuiz,
         Func<int> getQuizLimit,
-        Action<int> setQuizLimit)
+        Action<int> setQuizLimit,
+        Func<bool>? getSortNewest = null,
+        Action<bool>? setSortNewest = null)
     {
+        var sortNewestFirst = getSortNewest?.Invoke() ?? false;
         var dialog = InputDialog.Shell(owner, UserConfusionText.ListTitle, out _);
         dialog.Width = 800;
         dialog.Height = Math.Min(700, Math.Max(540, SystemParameters.WorkArea.Height - 60));
@@ -241,6 +244,15 @@ internal static class MyConfusionsDialog
         var searchRow = new DockPanel();
         var rightControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         DockPanel.SetDock(rightControls, Dock.Right);
+
+        var sortLabel = new TextBlock { Text = "排序", FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        sortLabel.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        var sortBox = new ComboBox { FontSize = 11.5, MinWidth = 96, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = "「我的形近词」列表的排列顺序（只影响显示，抽测仍按权重优先出题）" };
+        sortBox.Items.Add("按易错程度");
+        sortBox.Items.Add("最新加入");
+        sortBox.SelectedIndex = sortNewestFirst ? 1 : 0;
+        rightControls.Children.Add(sortLabel);
+        rightControls.Children.Add(sortBox);
 
         var limitLabel = new TextBlock { Text = "每次抽测", FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         limitLabel.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
@@ -678,7 +690,7 @@ internal static class MyConfusionsDialog
             {
                 await Task.Delay(170, ct);
                 var suggestions = await ConfusionQuiz.SuggestSimilarForGroupAsync(
-                    seeds, dictionary, relatedWords, maxSimilar: 36, maxDerivatives: 20, cancellationToken: ct);
+                    seeds, dictionary, relatedWords, maxSimilar: int.MaxValue, maxDerivatives: 20, cancellationToken: ct);
                 if (ct.IsCancellationRequested) return;
                 lastSuggestions = suggestions;
                 RenderQuickSuggestions();
@@ -1224,6 +1236,7 @@ internal static class MyConfusionsDialog
             {
                 introText.Text = UserConfusionText.ListIntro;
                 mineFilterPanel.Visibility = Visibility.Visible;
+                sortLabel.Visibility = sortBox.Visibility = Visibility.Visible;
 
                 var all = UserConfusionStore.SortByPriority(store.All).ToArray();
                 var countsByLevel = LevelFilters.ToDictionary(
@@ -1251,6 +1264,8 @@ internal static class MyConfusionsDialog
 
                 currentMineFiltered = ComputeSelectedMinePairs(query);
                 UpdateMineQuizButton(currentMineFiltered, all.Length);
+                if (sortNewestFirst)
+                    currentMineFiltered = UserConfusionStore.SortByNewest(currentMineFiltered).ToArray();
 
                 if (currentMineFiltered.Length == 0)
                 {
@@ -1307,12 +1322,13 @@ internal static class MyConfusionsDialog
                 }
 
                 var filterKey = string.Join(",", selectedLevels.OrderBy(k => k, StringComparer.Ordinal));
-                mineCards.Show(currentMineFiltered, BuildMineCard, $"mine|{filterKey}|{query}|{ThemeManager.IsDark}");
+                mineCards.Show(currentMineFiltered, BuildMineCard, $"mine|{filterKey}|{query}|{sortNewestFirst}|{ThemeManager.IsDark}");
             }
             else
             {
                 introText.Text = UserConfusionText.CommonIntro;
                 mineFilterPanel.Visibility = Visibility.Collapsed;
+                sortLabel.Visibility = sortBox.Visibility = Visibility.Collapsed;
 
                 var views = GetCommonViews();
                 IEnumerable<CommonConfusionGroupView> filtered = views;
@@ -1461,6 +1477,13 @@ internal static class MyConfusionsDialog
             };
         }
 
+        sortBox.SelectionChanged += (_, _) =>
+        {
+            if (sortBox.SelectedIndex < 0 || (sortBox.SelectedIndex == 1) == sortNewestFirst) return;
+            sortNewestFirst = sortBox.SelectedIndex == 1;
+            setSortNewest?.Invoke(sortNewestFirst);
+            Render();
+        };
         limitBox.SelectionChanged += (_, _) =>
         {
             if (syncingLimit || limitBox.SelectedIndex < 0) return;

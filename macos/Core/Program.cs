@@ -313,6 +313,7 @@ internal sealed class CoreService : IDisposable
                             meaningA = _dictionary.Lookup(pair.A)?.DisplayMeaning ?? "",
                             meaningB = _dictionary.Lookup(pair.B)?.DisplayMeaning ?? "",
                             added = UserConfusionText.AddedOn(pair.Added),
+                            addedAt = pair.Added.ToUnixTimeMilliseconds(),
                             wrongCount = pair.WrongCount,
                             rightCount = pair.RightCount,
                             weight = pair.EffectiveWeight,

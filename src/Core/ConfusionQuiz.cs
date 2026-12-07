@@ -397,7 +397,7 @@ public static partial class ConfusionQuiz
             Questions: questions.ToArray());
     }
 
-    /// <summary>Builds display-ready cards for the 226 common look-alike groups.</summary>
+    /// <summary>Builds display-ready cards for all curated common look-alike groups.</summary>
     public static IReadOnlyList<CommonConfusionGroupView> BuildCommonGroupViews(
         LocalDictionary dictionary,
         UserConfusionStore? myConfusions = null)
@@ -477,7 +477,7 @@ public static partial class ConfusionQuiz
         IReadOnlyList<string> seedWords,
         LocalDictionary dictionary,
         RelatedWords? relatedWords,
-        int maxSimilar = 36,
+        int maxSimilar = int.MaxValue,
         int maxDerivatives = 20,
         CancellationToken cancellationToken = default)
     {
@@ -570,7 +570,7 @@ public static partial class ConfusionQuiz
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    var (simWords, derivWords) = await relatedWords.LookupQuickPickAsync(seed, maxSimilar: 28, maxDerivatives: 16, cancellationToken);
+                    var (simWords, derivWords) = await relatedWords.LookupQuickPickAsync(seed, maxSimilar: int.MaxValue, maxDerivatives: 16, cancellationToken);
                     for (var i = 0; i < simWords.Count; i++)
                         RecordSimilar(simWords[i].Word, curated: false, rank: i);
                     for (var i = 0; i < derivWords.Count; i++)

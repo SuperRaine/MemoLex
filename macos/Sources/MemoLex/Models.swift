@@ -141,10 +141,11 @@ struct NativeShortcut: Codable, Equatable {
     @Published var selectedNotepad = ""
     @Published var onboardingCompleted = false
     @Published var confusionQuizLimit = 10
+    @Published var myConfusionsSortNewest = false
     @Published var confusionQuizMode = "meaning-to-word"
     @Published var shortcuts = NativeShortcut.defaults
     private let defaults = UserDefaults.standard
-    private let keys = ["closeToTray", "rememberClose", "doubleCopy", "recallModeEnabled", "hoverEnabled", "hoverNearest", "hoverTranslucent", "hoverAutoAdd", "hoverDelay", "hoverModifiers", "hoverFontSize", "alwaysOnTop", "useQuickLookupBar", "flashcardAutoSpeak", "showCountdown", "examName", "examDate", "stubbornSort", "alphabetDescending", "concealMeanings", "automaticUpdates", "automaticDownloads", "updateFrequency", "updateSource", "selectedNotepad", "onboardingCompleted", "confusionQuizLimit", "confusionQuizMode"]
+    private let keys = ["closeToTray", "rememberClose", "doubleCopy", "recallModeEnabled", "hoverEnabled", "hoverNearest", "hoverTranslucent", "hoverAutoAdd", "hoverDelay", "hoverModifiers", "hoverFontSize", "alwaysOnTop", "useQuickLookupBar", "flashcardAutoSpeak", "showCountdown", "examName", "examDate", "stubbornSort", "alphabetDescending", "concealMeanings", "automaticUpdates", "automaticDownloads", "updateFrequency", "updateSource", "selectedNotepad", "onboardingCompleted", "confusionQuizLimit", "confusionQuizMode", "myConfusionsSortNewest"]
 
     init() {
         func bool(_ key: String, _ fallback: Bool = false) -> Bool { defaults.object(forKey: key) == nil ? fallback : defaults.bool(forKey: key) }
@@ -169,12 +170,13 @@ struct NativeShortcut: Codable, Equatable {
             let savedLimit = defaults.integer(forKey: "confusionQuizLimit")
             confusionQuizLimit = [0, 5, 10, 15, 20, 30].contains(savedLimit) ? savedLimit : 10
         }
+        myConfusionsSortNewest = defaults.bool(forKey: "myConfusionsSortNewest")
         let savedQuizMode = defaults.string(forKey: "confusionQuizMode") ?? "meaning-to-word"
         confusionQuizMode = ["meaning-to-word", "word-to-meaning", "spelling", "mixed"].contains(savedQuizMode) ? savedQuizMode : "meaning-to-word"
         if let data = defaults.data(forKey: "shortcuts"), let saved = try? JSONDecoder().decode([String: NativeShortcut].self, from: data) { shortcuts.merge(saved) { _, new in new } }
     }
     func save() {
-        let values: [String: Any] = ["closeToTray": closeToTray, "rememberClose": rememberClose, "doubleCopy": doubleCopy, "recallModeEnabled": recallModeEnabled, "hoverEnabled": hoverEnabled, "hoverNearest": hoverNearest, "hoverTranslucent": hoverTranslucent, "hoverAutoAdd": hoverAutoAdd, "hoverDelay": min(3000, max(100, hoverDelay)), "hoverModifiers": hoverModifiers, "hoverFontSize": hoverFontSize, "alwaysOnTop": alwaysOnTop, "useQuickLookupBar": useQuickLookupBar, "flashcardAutoSpeak": flashcardAutoSpeak, "showCountdown": showCountdown, "examName": String(examName.prefix(40)), "examDate": examDate, "stubbornSort": stubbornSort, "alphabetDescending": alphabetDescending, "concealMeanings": concealMeanings, "automaticUpdates": automaticUpdates, "automaticDownloads": automaticDownloads, "updateFrequency": updateFrequency, "updateSource": updateSource, "selectedNotepad": selectedNotepad, "onboardingCompleted": onboardingCompleted, "confusionQuizLimit": confusionQuizLimit, "confusionQuizMode": confusionQuizMode]
+        let values: [String: Any] = ["closeToTray": closeToTray, "rememberClose": rememberClose, "doubleCopy": doubleCopy, "recallModeEnabled": recallModeEnabled, "hoverEnabled": hoverEnabled, "hoverNearest": hoverNearest, "hoverTranslucent": hoverTranslucent, "hoverAutoAdd": hoverAutoAdd, "hoverDelay": min(3000, max(100, hoverDelay)), "hoverModifiers": hoverModifiers, "hoverFontSize": hoverFontSize, "alwaysOnTop": alwaysOnTop, "useQuickLookupBar": useQuickLookupBar, "flashcardAutoSpeak": flashcardAutoSpeak, "showCountdown": showCountdown, "examName": String(examName.prefix(40)), "examDate": examDate, "stubbornSort": stubbornSort, "alphabetDescending": alphabetDescending, "concealMeanings": concealMeanings, "automaticUpdates": automaticUpdates, "automaticDownloads": automaticDownloads, "updateFrequency": updateFrequency, "updateSource": updateSource, "selectedNotepad": selectedNotepad, "onboardingCompleted": onboardingCompleted, "confusionQuizLimit": confusionQuizLimit, "confusionQuizMode": confusionQuizMode, "myConfusionsSortNewest": myConfusionsSortNewest]
         for key in keys {
             guard let value = values[key] else { continue }
             if (defaults.object(forKey: key) as? NSObject)?.isEqual(value) != true {
@@ -193,7 +195,7 @@ struct NativeShortcut: Codable, Equatable {
 enum AppPaths {
     static let profile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("MemoLex", isDirectory: true)
     static var resources: URL { Bundle.main.resourceURL ?? URL(fileURLWithPath: FileManager.default.currentDirectoryPath) }
-    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.7.0" }
+    static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.7.1" }
     static let repository = "https://github.com/SuperRaine/MemoLex"
     static let homepage = "https://memolex.de5.net/"
     static let quarkDownload = homepage + "quark.html"

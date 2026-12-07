@@ -32,6 +32,7 @@ public sealed class Preferences
     public int MistakeLimitGroup {get;set;}=10;
     // Look-alike quiz preferences: questions per round (0 = all available, capped for common groups) and mode.
     public int ConfusionQuizLimit {get;set;}=10;
+    public bool MyConfusionsSortNewest {get;set;}
     public string ConfusionQuizMode {get;set;}="meaning-to-word";
     public int HoverModifiers {get;set;}
     public bool HoverNearest {get;set;}
@@ -68,7 +69,8 @@ public sealed class Preferences
         if(result.FlashcardAutoSpeak is not ("off" or "en-GB" or "en-US"))result.FlashcardAutoSpeak="off";
         if(result.ConfusionQuizMode is not ("meaning-to-word" or "word-to-meaning" or "spelling" or "mixed"))result.ConfusionQuizMode="meaning-to-word";
         if(result.ConfusionQuizLimit is not (0 or 5 or 10 or 15 or 20 or 30))result.ConfusionQuizLimit=10;
-        if(result.UpdateSource is not ("cnb" or "site" or "auto" or "ghproxy" or "ghfast" or "github"))result.UpdateSource="cnb";
+        // GH-Proxy and GHFast were retired in favour of the CNB mirror: anyone who picked them moves to CNB.
+        if(result.UpdateSource is not ("cnb" or "site" or "auto" or "github"))result.UpdateSource="cnb";
         result.ConfirmedLearnedWords=(result.ConfirmedLearnedWords??[])
             .Where(item=>!string.IsNullOrWhiteSpace(item.Key)&&item.Key.Length<=100&&item.Value!=null)
             .ToDictionary(item=>item.Key,item=>item.Value.Where(UsableWord).Select(word=>word.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),StringComparer.Ordinal);

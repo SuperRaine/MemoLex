@@ -1039,6 +1039,1185 @@ public static class WordConfusionBank
             new("inhabit", "in-（在里面）+ habit（居住）→ 居住、栖息"),
             new("inhibit", "in-（不）+ hibit（拿住）→ 抑制、阻止"),
             new("exhibit", "ex-（出）+ hibit（拿）→ 拿出来给人看 → 展出、展现")
+        ]),
+        new("va- 形近家族 · 拱顶金库、阀门、价值、有效与模糊", [
+            new("vault", "vaul + t → 拱顶、金库、地下室；撑杆跳、跃过｜t 像撑杆，一跃跳过金库高墙", "ult"),
+            new("valve", "valv + e → 阀门、气门、瓣膜｜两个 v 像相对开合的阀口", "lve"),
+            new("value", "valu + e → 价值、重要性；重视、估价｜u 记作 useful 有用就有价值", "lue"),
+            new("valid", "val（强壮有效）+ -id → 有效的、有根据的、站得住脚的", "lid"),
+            new("vague", "vag（漫游游移）+ ue → 模糊的、含糊的、不明确的", "gue")
+        ]),
+        new("pillar 与 pillow · ar 柱子，ow 枕头", [
+            new("pillar", "pill + ar → 柱子、支柱、核心人物｜ar 像直立的铁架柱子", "ar"),
+            new("pillow", "pill + ow → 枕头；垫起｜ow 像软绵绵枕着发出的「喔」", "ow")
+        ]),
+        new("pistol / piston / portal / postal · 手枪、活塞、入口与邮政", [
+            new("pistol", "pist + ol → 手枪｜结尾 ol 像圆圆的枪口", "ol"),
+            new("piston", "pist + on → 活塞｜on 记作推上推下做功", "on"),
+            new("portal", "port（门/口）+ -al → 大门、入口、门户网站", "rt"),
+            new("postal", "post（邮政）+ -al → 邮政的、邮局的", "st")
+        ]),
+        new("tor- 家族 · 折磨、痛苦与激流", [
+            new("torture", "tort（扭曲）+ -ure → 折磨、酷刑；拷打", "ture"),
+            new("torment", "tor + ment（精神）→ 精神或肉体的极大痛苦、折磨", "ment"),
+            new("torrent", "torr（滚烫奔涌）+ -ent → 激流、洪流；迸发", "rrent")
+        ]),
+        new("ven- 词首三兄弟 · 商贩、冒险与场馆", [
+            new("vendor", "vend（售卖）+ -or → 小贩、摊贩、供应商", "dor"),
+            new("venture", "vent（冒险走来）+ -ure → 冒险、风险投资；敢于", "ture"),
+            new("venue", "ven（来聚会）+ ue → 场地、会场、举办地点", "ue")
+        ]),
+        new("textile / texture / tactile · 纺织品、质地与触觉", [
+            new("textile", "text（编织）+ -ile → 纺织品、织物", "ile"),
+            new("texture", "text（织物纹理）+ -ure → 质地、质感、纹理", "ure"),
+            new("tactile", "tact（触碰）+ -ile → 触觉的、有触感的", "tact")
+        ]),
+        new("ver- / vir- / vol- · 多才多艺、垂直、虚拟与易变", [
+            new("versatile", "vers（转）+ -atile → 能灵活转向多领域 → 多才多艺的、多用途的", "versa"),
+            new("vertical", "vert（顶点垂直）+ -ical → 垂直的、纵向的", "verti"),
+            new("virtual", "virtu + -al → 虚拟的；实质上的", "virtu"),
+            new("volatile", "vol（飞散）+ -atile → 易挥发的；动荡易变的、情绪反复无常的", "vola")
+        ]),
+        new("v- 开头 -ous 三兄弟 · 恶毒、黏稠与品德高尚", [
+            new("vicious", "vic（邪恶 vice）+ -ious → 恶毒的、凶残的、恶性的（vicious circle 恶性循环）", "ici"),
+            new("viscous", "visc（胶黏）+ -ous → 黏稠的、黏滞的｜多一个 s 黏糊糊", "isc"),
+            new("virtuous", "virtue（美德）+ -ous → 有美德的、品行端正的", "irtu")
+        ]),
+        new("-nish 五兄弟 · 消失、放逐、清漆、失去光泽与布置", [
+            new("vanish", "van（空）+ -ish → 突然消失、绝迹", "va"),
+            new("banish", "ban（禁止）+ -ish → 放逐、驱逐、消除（念头）", "ba"),
+            new("varnish", "varn + -ish → 清漆、光泽；涂清漆、粉饰", "var"),
+            new("tarnish", "tarn + -ish → （金属）失去光泽、生锈；玷污（名声）", "tar"),
+            new("furnish", "furn（装备）+ -ish → 布置家具；提供、供应", "fur")
+        ]),
+        new("sco- 四兄弟 · 轻蔑、怒视、冲刷与责骂", [
+            new("scorn", "sc + orn → 轻蔑、鄙视；嗤之以鼻", "rn"),
+            new("scowl", "sc + owl（猫头鹰皱眉瞪眼）→ 皱眉怒视、阴沉着脸", "wl"),
+            new("scour", "sc + our → 擦洗、冲刷；四处搜寻", "ur"),
+            new("scold", "sc + old（老人爱唠叨）→ 责骂、训斥", "ld")
+        ]),
+        new("cru- 四兄弟 · 粗糙未加工、残忍、硬壳与压碎", [
+            new("crude", "cru + de → 粗糙的、未加工的（crude oil 原油）；粗鲁的", "de"),
+            new("cruel", "cru + el → 残忍的、残酷的", "el"),
+            new("crust", "cru + st → 面包皮、硬壳、地壳", "st"),
+            new("crush", "cru + sh → 压碎、碾碎；迷恋", "sh")
+        ]),
+        new("fragr- / flagr- / fragm- · 芬芳、公然与碎片", [
+            new("fragrant", "fragr（香气）+ -ant → 芬芳的、芳香的", "rgr"),
+            new("flagrant", "flagr（燃烧显眼）+ -ant → 公然的、明目张胆的、骇人听闻的", "lgr"),
+            new("fragment", "frag（打碎）+ -ment → 碎片、片段；使碎裂", "gm")
+        ]),
+        new("-ight 五兄弟 · 货运、惊吓、飞行、困境与轻微", [
+            new("freight", "fr + eight → 货运、货物｜多一个 e 装满货", "rei"),
+            new("fright", "fr + ight → 惊吓、恐惧｜frighten 吓唬", "ri"),
+            new("flight", "fl + ight → 飞行、航班；逃跑｜fly 的名词", "li"),
+            new("plight", "pl + ight → 困境、苦境｜p 记作 poor 处境窘迫", "pl"),
+            new("slight", "sl + ight → 轻微的、纤细的；轻视", "sl")
+        ]),
+        new("re- / a- + venge / venue / verse · 复仇、收入与逆转", [
+            new("revenge", "re- + venge → 报复、复仇（常指为自己雪恨）", "rev"),
+            new("avenge", "a- + venge → 替（他人或冤屈）报仇、伸张正义", "av"),
+            new("revenue", "re-（回）+ ven（来）→ 回流进来的钱 → 税收、营业收入", "nue"),
+            new("reverse", "re-（反）+ verse（转）→ 颠倒、反转；相反的、背面", "rse")
+        ]),
+        new("-tail / -tain 五兄弟 · 零售、细节、保留、牵涉与削减", [
+            new("retail", "re- + tail（切开零卖）→ 零售、零售业", "re"),
+            new("detail", "de- + tail（切细）→ 细节、详情；详述", "de"),
+            new("retain", "re- + tain（拿住）→ 保留、保持、聘请", "tain"),
+            new("entail", "en- + tail → 使必然伴随、牵涉、需要", "en"),
+            new("curtail", "curt（短）+ tail（尾巴）→ 截短尾巴 → 削减、缩短", "cur")
+        ]),
+        new("-age 四兄弟 · 污水、野蛮、打捞与蹂躏", [
+            new("sewage", "sew（排水沟）+ -age → 污水、污物", "sew"),
+            new("savage", "sav + -age → 野蛮的、凶猛的；野人；猛烈抨击", "sav"),
+            new("salvage", "salv（救，同 save）+ -age → 打捞、抢救、废品回收", "salv"),
+            new("ravage", "rav（掠夺）+ -age → 毁坏、蹂躏、洗劫", "rav")
+        ]),
+        new("slender / slander / splendid · 苗条、诽谤与辉煌", [
+            new("slender", "sl + ender → 苗条的、纤细的；微薄的｜e 像纤细身形", "end"),
+            new("slander", "sl + ander → 口头诽谤、中伤｜a 联想 accuse 诬告", "and"),
+            new("splendid", "splend（发光）+ -id → 壮丽的、极好的、辉煌的", "spl")
+        ]),
+        new("smuggle / snuggle / struggle · 走私、依偎与挣扎", [
+            new("smuggle", "sm + uggle → 走私、偷运｜m 记作 money 牟利偷运", "sm"),
+            new("snuggle", "sn + uggle → 依偎、蜷缩取暖｜n 记作 nest 窝在一起", "sn"),
+            new("struggle", "str + uggle → 挣扎、奋斗、搏斗", "str")
+        ]),
+        new("solitary / solidarity / sanitary · 孤独、团结与卫生", [
+            new("solitary", "sol（单独）+ -itary → 独自的、孤寂的、偏僻的", "soli"),
+            new("solidarity", "solid（坚固一体）+ -arity → 团结、齐心协力", "solid"),
+            new("sanitary", "san（健康）+ -itary → 卫生的、清洁的", "sani")
+        ]),
+        new("-cious 四兄弟 · 宽敞、似是而非、珍贵与和蔼", [
+            new("spacious", "space（空间）+ -ious → 宽敞的、广阔的", "spa"),
+            new("specious", "spec（外表看）+ -ious → 表面好看实则站不住脚 → 似是而非的、华而不实的", "spe"),
+            new("precious", "prec（价格）+ -ious → 珍贵的、宝贵的", "pre"),
+            new("gracious", "grace（优雅恩典）+ -ious → 亲切的、优雅的、仁慈的", "gra")
+        ]),
+        new("staple / stable / sample / steeple · 主食订书钉、稳定、样品与尖塔", [
+            new("staple", "sta + ple → 主食、主要产品；订书钉；主要的", "p"),
+            new("stable", "sta + ble → 稳定的、稳固的；马厩", "b"),
+            new("sample", "sam + ple → 样品、样本；抽样", "sam"),
+            new("steeple", "steep（陡峭）+ le → 教堂尖塔、尖顶", "ee")
+        ]),
+        new("stri- 五兄弟 · 大步、奋斗、打击、条纹与冲突", [
+            new("stride", "stri + de → 大步走；跨步、进展", "de"),
+            new("strive", "stri + ve → 努力、奋斗、力争", "ve"),
+            new("strike", "stri + ke → 打击、敲击；罢工；突然想到", "ke"),
+            new("stripe", "stri + pe → 条纹、斑纹", "pe"),
+            new("strife", "stri + fe → 冲突、争斗、纷争", "fe")
+        ]),
+        new("-mper 四兄弟 · 脾气、篡改、妨碍与纵容", [
+            new("temper", "temp + er → 脾气、性情；使缓和", "te"),
+            new("tamper", "tamp + er → 篡改、擅自改动、干预（tamper with）", "ta"),
+            new("hamper", "hamp + er → 妨碍、阻挠、牵制；带盖大篮子", "ha"),
+            new("pamper", "pamp + er → 纵容、溺爱、娇惯", "pa")
+        ]),
+        new("t-n-t 四兄弟 · 信条、租户、天赋与暴君", [
+            new("tenet", "ten（坚持）+ et → 信条、原则、教义", "ene"),
+            new("tenant", "ten（占有房屋）+ -ant → 房客、租户、佃户", "ena"),
+            new("talent", "tal + ent → 天赋、才能、人才", "ale"),
+            new("tyrant", "tyr + ant → 暴君、专制者", "yra")
+        ]),
+        new("-mber 三兄弟 · 木材、笨重挪动与沉睡", [
+            new("timber", "timb + er → 木材、原木、林木", "ti"),
+            new("lumber", "lumb + er → 锯好的木料；废旧杂物；笨重地移动", "lu"),
+            new("slumber", "slumb + er → 睡眠、安睡、沉睡", "slu")
+        ]),
+        new("-ival / -ial 四兄弟 · 琐碎、部落、试验与对手", [
+            new("trivial", "tri（三条路交叉口闲聊）+ vial → 琐碎的、微不足道的", "vi"),
+            new("tribal", "tribe（部落）+ -al → 部落的、部族的", "ba"),
+            new("trial", "try + -al → 试验、试用；审判", "tri"),
+            new("rival", "riv（共用一条河争水）+ -al → 竞争对手；匹敌", "ri")
+        ]),
+        new("turmoil / tumor / tremor · 动荡、肿瘤与震颤", [
+            new("turmoil", "turm + oil → 混乱、骚动、动荡不安", "moil"),
+            new("tumor", "tum（肿胀）+ -or → 肿瘤、肿块", "mor"),
+            new("tremor", "trem（发抖）+ -or → 震颤、颤抖；轻微地震", "rem")
+        ]),
+        new("va- / vi- + -ant 四兄弟 · 空缺、流浪、英勇与充满活力", [
+            new("vacant", "vac（空）+ -ant → 空着的、空缺的、茫然的", "vac"),
+            new("vagrant", "vagr（漫游）+ -ant → 流浪者；漂泊不定的", "vagr"),
+            new("valiant", "val（强壮勇敢）+ -iant → 英勇的、勇敢的", "vali"),
+            new("vibrant", "vibr（震动）+ -ant → 充满活力的、鲜艳的、振动的", "vibr")
+        ]),
+        new("veil / vile / vial · 面纱、卑劣与小药瓶", [
+            new("veil", "v + eil → 面纱、遮蔽物；掩饰", "ei"),
+            new("vile", "v + ile → 卑鄙的、恶劣的、令人作呕的", "ile"),
+            new("vial", "v + ial → 小玻璃瓶、药瓶", "ial")
+        ]),
+        new("-ield 四兄弟 · 挥舞掌握、产出屈服、田野与盾牌", [
+            new("wield", "w + ield → 挥舞（武器）；行使、掌握（权力）", "w"),
+            new("yield", "y + ield → 出产、产生；屈服、让步；产量", "y"),
+            new("field", "f + ield → 田野、场地、领域", "f"),
+            new("shield", "sh + ield → 盾牌、防护物；保护、遮挡", "sh")
+        ]),
+        new("wrap / warp / reap / trap · 包裹、扭曲、收割与陷阱", [
+            new("wrap", "wr + ap → 包、裹、缠绕；围巾", "ra"),
+            new("warp", "wa + rp → （木头/思想）弯曲变形、扭曲", "ar"),
+            new("reap", "r + eap → 收割、收获、获得（回报）", "ea"),
+            new("trap", "tr + ap → 陷阱、圈套；困住", "tr")
+        ]),
+        new("wr- 五兄弟 · 花环、暴怒、残骸、可怜虫与扳手", [
+            new("wreath", "wr + eath → 花环、花圈、烟圈", "ea"),
+            new("wrath", "wr + ath → 盛怒、暴怒、愤慨", "a"),
+            new("wreck", "wr + eck → 失事船只、残骸；破坏、毁坏", "eck"),
+            new("wretch", "wr + etch → 不幸的人、可怜虫、卑鄙小人", "etch"),
+            new("wrench", "wr + ench → 扳手；猛扭、扭伤；痛苦离别", "ench")
+        ]),
+        new("plague / plaque / pledge · 瘟疫、牌匾牙菌斑与誓言", [
+            new("plague", "plag + ue → 瘟疫、灾祸；折磨、纠缠", "gue"),
+            new("plaque", "plaq + ue → 纪念牌匾；牙菌斑、动脉斑块", "que"),
+            new("pledge", "pled + ge → 誓言、保证、抵押；发誓", "edge")
+        ]),
+        new("pro- 五兄弟 · 探查、易于、散文、证明与骄傲", [
+            new("probe", "pro + be → 探查、调查；探针、太空探测器", "be"),
+            new("prone", "pro + ne → 易于……的、有……倾向的；俯卧的", "ne"),
+            new("prose", "pro + se → 散文、平实文体", "se"),
+            new("prove", "pro + ve → 证明、证实；结果是", "ve"),
+            new("proud", "pro + ud → 骄傲的、自豪的", "ud")
+        ]),
+        new("pulse / pause / purse · 脉搏、暂停与钱包", [
+            new("pulse", "pu + lse → 脉搏、脉冲、节奏", "ul"),
+            new("pause", "pa + use → 暂停、停顿；犹豫", "au"),
+            new("purse", "pu + rse → 钱包、手提包；撅起（嘴唇）", "ur")
+        ]),
+        new("br- 六兄弟 · 繁殖、流血、沉思一窝、编辫、新娘与贿赂", [
+            new("breed", "br + eed → 繁殖、饲养；品种", "ee"),
+            new("bleed", "bl + eed → 流血、出血；榨取", "bl"),
+            new("brood", "br + ood → 一窝雏鸟；忧郁沉思、孵蛋", "oo"),
+            new("braid", "br + aid → 辫子；编成辫子", "ai"),
+            new("bride", "br + ide → 新娘", "ide"),
+            new("bribe", "br + ibe → 贿赂、行贿", "ibe")
+        ]),
+        new("swamp / swarm / stamp / clamp / cramp · 沼泽、蜂群、邮票、夹具与抽筋", [
+            new("swamp", "sw + amp → 沼泽、湿地；淹没、压倒", "wamp"),
+            new("swarm", "sw + arm → 一大群（蜜蜂/人群）；蜂拥、挤满", "warm"),
+            new("stamp", "st + amp → 邮票、印章；跺脚、盖章", "st"),
+            new("clamp", "cl + amp → 夹钳、夹具；夹紧、严厉取缔", "cl"),
+            new("cramp", "cr + amp → 抽筋、痉挛；束缚、限制空间", "cr")
+        ]),
+        new("thr- / th- 四兄弟 · 荆棘、王座、人群与喉咙", [
+            new("thorn", "th + orn → 刺、荆棘；烦心事", "orn"),
+            new("throne", "thr + one → 王座、王位", "one"),
+            new("throng", "thr + ong → 熙熙攘攘的人群；蜂拥聚集", "ong"),
+            new("throat", "thr + oat → 喉咙、咽喉", "oat")
+        ]),
+        new("tra- 四兄弟 · 特质、踪迹、轨道与大片土地", [
+            new("trait", "tra + it → 特征、特质、品质", "it"),
+            new("trace", "tra + ce → 痕迹、微量；追踪、追溯", "ce"),
+            new("track", "tra + ck → 轨道、跑道、小径；跟踪", "ck"),
+            new("tract", "tra + ct → 大片土地；消化道；小册子", "ct")
+        ]),
+        new("shr- 五兄弟 · 精明、裹尸布、撕碎、尖叫与收缩", [
+            new("shrewd", "shr + ewd → 精明的、敏锐的、老练的", "ewd"),
+            new("shroud", "shr + oud → 裹尸布、覆盖物；笼罩、掩盖", "oud"),
+            new("shred", "shr + ed → 碎片、细条；撕碎、切碎", "ed"),
+            new("shriek", "shr + iek → 尖叫、厉声喊叫", "iek"),
+            new("shrink", "shr + ink → 收缩、缩小；退缩", "ink")
+        ]),
+        new("-atter 五兄弟 · 分散、粉碎、喋喋不休、奉承与哐当作响", [
+            new("scatter", "sc + atter → 撒播、驱散、四散", "sc"),
+            new("shatter", "sh + atter → 打碎、粉碎、破灭", "sh"),
+            new("chatter", "ch + atter → 喋喋不休、闲聊；（牙齿）打颤", "ch"),
+            new("flatter", "fl + atter → 奉承、讨好、使显得更漂亮", "fl"),
+            new("clatter", "cl + atter → 发出连续的咔嗒撞击声", "cl")
+        ]),
+        new("-umble 六兄弟 · 谦逊、摸索、摔倒、绊倒、咕哝与崩塌", [
+            new("humble", "h + umble → 谦逊的、卑微的；使谦卑", "h"),
+            new("fumble", "f + umble → 笨手笨脚地摸索、失手接漏", "f"),
+            new("tumble", "t + umble → 跌倒、翻滚、暴跌", "t"),
+            new("stumble", "st + umble → 绊倒、磕磕绊绊、偶然发现", "st"),
+            new("mumble", "m + umble → 含糊地嘟囔、咕哝", "m"),
+            new("crumble", "cr + umble → 碎成细屑、崩塌、瓦解", "cr")
+        ]),
+        new("-utter 六兄弟 · 说出彻底、嘟囔、口吃、扑动、杂乱与百叶窗", [
+            new("utter", "utt + er → 完全的、彻底的；说出、发出声音", "u"),
+            new("mutter", "m + utter → 小声抱怨、低语咕哝", "m"),
+            new("stutter", "st + utter → 口吃、结巴地说", "st"),
+            new("flutter", "fl + utter → 拍翅扑动、飘动、心怦怦跳", "fl"),
+            new("clutter", "cl + utter → 凌乱、杂物；堆满塞乱", "cl"),
+            new("shutter", "sh + utter → 百叶窗、相机快门", "sh")
+        ]),
+        new("-rish / -lish 四兄弟 · 灭亡、教区、抛光与珍爱", [
+            new("perish", "per（彻底走掉）+ -ish → 死亡、灭亡、腐烂", "per"),
+            new("parish", "par + -ish → 教区、行政区", "par"),
+            new("polish", "pol + -ish → 擦亮、抛光、润色；波兰语", "pol"),
+            new("cherish", "cher（亲爱）+ -ish → 珍爱、珍惜、怀抱（希望）", "cher")
+        ]),
+        new("-nder 四兄弟 · 沉思、粉末、掠夺与大错", [
+            new("ponder", "pond（称重量）+ er → 仔细思索、斟酌", "po"),
+            new("powder", "powd + er → 粉末、火药、散粉", "pow"),
+            new("plunder", "pl + under → 掠夺、洗劫；战利品", "pl"),
+            new("blunder", "bl + under → 愚蠢的错误、失策；跌跌撞撞", "bl")
+        ]),
+        new("-each 三兄弟 · 布道说教、违背缺口与漂白", [
+            new("preach", "pr + each → 布道、传教、说教", "pr"),
+            new("breach", "br + each → 违反（合同/信任）、缺口、决裂", "br"),
+            new("bleach", "bl + each → 漂白、漂白剂、晒白", "bl")
+        ]),
+        new("seize / siege / squeeze / breeze · 抓住、围困、挤压与微风", [
+            new("seize", "sei + ze → 抓住、夺取、查封", "ei"),
+            new("siege", "sie + ge → 围攻、围困、包围", "ie"),
+            new("squeeze", "squ + eeze → 挤压、榨取、硬塞", "squ"),
+            new("breeze", "br + eeze → 微风、轻而易举的事", "br")
+        ]),
+        new("soothe 与 smooth · 安慰缓和 vs 光滑顺利", [
+            new("soothe", "soo + the → 安慰、抚慰、缓解（疼痛）｜结尾 e 温柔收尾", "oo"),
+            new("smooth", "s + moo + th → 光滑的、平稳的、顺利的；抚平", "sm")
+        ]),
+        new("-ain 三兄弟 · 污渍、拉伤压力与扭伤", [
+            new("stain", "st + ain → 污渍、污点；染色、玷污", "st"),
+            new("strain", "str + ain → 拉紧、扭伤、压力、负担；品种", "str"),
+            new("sprain", "spr + ain → 扭伤（脚踝/手腕）", "spr")
+        ]),
+        new("sta- 四兄弟 · 茎秆跟踪、堆叠、摊位停滞与荒凉赤裸", [
+            new("stalk", "sta + lk → 茎、秆；悄悄跟踪、高视阔步", "lk"),
+            new("stack", "sta + ck → 一叠、一摞；堆起、堆栈", "ck"),
+            new("stall", "sta + ll → 货摊、畜栏；熄火、拖延、停滞", "ll"),
+            new("stark", "sta + rk → 荒凉的、鲜明的、完全的、赤裸的", "rk")
+        ]),
+        new("stee- / s-eep 五兄弟 · 陡峭、掌舵、钢铁、清扫与渗出", [
+            new("steep", "st + eep → 陡峭的、过高的；浸泡", "stee"),
+            new("steer", "st + eer → 驾驶、掌舵、引导", "eer"),
+            new("sweep", "sw + eep → 打扫、席卷、一扫而过", "sw"),
+            new("seep", "s + eep → 渗出、渗透、漏出", "s"),
+            new("creep", "cr + eep → 悄悄爬行、蔓延、令人毛骨悚然", "cr")
+        ]),
+        new("summit 与 submit · 山顶峰会 vs 提交顺从", [
+            new("summit", "sum（最高处）+ mit → 山顶、顶峰、峰会", "mm"),
+            new("submit", "sub（在下面）+ mit（送）→ 提交、呈递；屈服、顺从", "bm")
+        ]),
+        new("caution / auction / cushion · 谨慎、拍卖与靠垫", [
+            new("caution", "caut（小心）+ -ion → 谨慎、警告、告诫", "ca"),
+            new("auction", "auct（加价增加）+ -ion → 拍卖、竞拍", "au"),
+            new("cushion", "cush + -ion → 靠垫、坐垫；缓冲、减轻冲击", "cu")
+        ]),
+        new("famine / female / feminine · 饥荒、女性与阴柔的", [
+            new("famine", "fam（饥饿）+ -ine → 饥荒、极度缺乏", "fa"),
+            new("female", "fe + male → 女性的、雌性的；女子", "male"),
+            new("feminine", "femin（女性）+ -ine → 女性的、温柔娇美的", "mini")
+        ]),
+        new("gl- 六兄弟 · 一瞥、闪耀、微光、扫视、怒目与闪烁", [
+            new("glimpse", "gl + impse → 瞥见、短暂的一看", "impse"),
+            new("glance", "gl + ance → 匆匆一瞥、扫视", "ance"),
+            new("glare", "gl + are → 怒视；刺眼的强光", "are"),
+            new("gleam", "gl + eam → 微弱闪光、流露（希望）", "eam"),
+            new("glitter", "gl + itter → 闪闪发光、灿烂夺目", "itter"),
+            new("glimmer", "gl + immer → 闪烁微光；一丝（希望）", "immer")
+        ]),
+        new("naive 与 native · 天真幼稚 vs 本土原生", [
+            new("naive", "naiv + e → 天真的、幼稚的、涉世未深的｜少了 t，少了世故", "ai"),
+            new("native", "nat（出生）+ -ive → 本土的、天生的；本地人", "ati")
+        ]),
+        new("naughty / haughty / nasty · 淘气、傲慢与恶劣", [
+            new("naughty", "naught（不守规矩）+ y → 淘气的、顽皮的、不听话的", "naugh"),
+            new("haughty", "haught（高傲）+ y → 傲慢的、目中无人的", "haugh"),
+            new("nasty", "nast + y → 令人厌恶的、恶劣的、恶毒的", "nast")
+        ]),
+        new("obs- 三兄弟 · 晦涩偏僻、障碍物与猥亵下流", [
+            new("obscure", "ob- + scure（遮暗）→ 晦涩难懂的、无名的；使模糊", "cure"),
+            new("obstacle", "ob-（迎面挡住）+ sta（站）→ 障碍、阻碍、绊脚石", "tacle"),
+            new("obscene", "ob- + scene（不宜登台面）→ 淫秽的、猥亵的、骇人听闻的", "cene")
+        ]),
+        new("petty / pretty / pity · 琐碎小气、漂亮与怜悯", [
+            new("petty", "pett + y → 琐碎的、微小的、心胸狭窄的", "pe"),
+            new("pretty", "pr + etty → 漂亮的；相当、颇为", "pr"),
+            new("pity", "pit + y → 同情、怜悯、可惜的事", "pi")
+        ]),
+        new("resemble 与 assemble · 相似 vs 集合组装", [
+            new("resemble", "re- + semble（相同）→ 像、与……相似", "re"),
+            new("assemble", "as-（到一起）+ semble → 集合、聚集、组装", "as")
+        ]),
+        new("scarce / scare / scar · 稀缺、惊吓与伤疤", [
+            new("scarce", "scar + ce → 稀缺的、罕见的、不足的", "ce"),
+            new("scare", "scar + e → 惊吓、使害怕；恐慌", "e"),
+            new("scar", "最短 → 伤疤、疤痕；留下创伤", "ar")
+        ]),
+        new("scent / scene / cent · 气味、场景与美分", [
+            new("scent", "sc + ent → 气味、香味、线索；嗅出", "nt"),
+            new("scene", "sc + ene → 场景、现场、景色、一幕", "ne"),
+            new("cent", "cent（百）→ 一分钱、百分之一", "c")
+        ]),
+        new("tense / dense / sense · 紧张、稠密与感官意义", [
+            new("tense", "tens（拉紧）+ e → 紧张的、绷紧的；时态", "t"),
+            new("dense", "dens（密实）+ e → 密集的、稠密的、浓厚的", "d"),
+            new("sense", "sens（感觉）+ e → 感官、感觉、意义、理智", "s")
+        ]),
+        new("wa- 四兄弟 · 涉水、衰落、哀号与挥手波浪", [
+            new("wade", "wa + de → 涉水、趟水；费力通读", "de"),
+            new("wane", "wa + ne → （月亮）亏缺、减弱、衰落", "ne"),
+            new("wail", "wa + il → 痛哭、哀号、呼啸", "il"),
+            new("wave", "wa + ve → 波浪、挥手、热潮", "ve")
+        ]),
+        new("-irl 三兄弟 · 急速旋转、捻转与打旋", [
+            new("whirl", "wh + irl → 急速旋转、回旋；一连串活动", "wh"),
+            new("twirl", "tw + irl → 轻快旋转、把玩转动", "tw"),
+            new("swirl", "sw + irl → 打旋、旋涡、盘绕", "sw")
+        ]),
+        new("wither / whither / whisper · 枯萎、去往何处与耳语", [
+            new("wither", "with + er → 枯萎、凋谢、萎缩", "wit"),
+            new("whither", "wh + ither → （古/书面）到何处、去向何方", "whit"),
+            new("whisper", "wh + isper → 耳语、低语、沙沙作响", "isp")
+        ]),
+        new("absorb 与 absurd · 吸收专注 vs 荒谬可笑", [
+            new("absorb", "ab- + sorb（吸）→ 吸收、吞并；使全神贯注", "orb"),
+            new("absurd", "ab- + surd（刺耳走调）→ 荒谬的、荒唐可笑的", "urd")
+        ]),
+        new("abundant 与 redundant · 丰富充裕 vs 多余冗长", [
+            new("abundant", "ab- + und（波浪涌动）→ 丰富的、充裕的", "ab"),
+            new("redundant", "red-（反复）+ und（溢出）→ 多余的、冗长的、被裁员的", "red")
+        ]),
+        new("claim 家族 · 欢呼赞扬、惊呼、宣告与收回", [
+            new("acclaim", "ac-（朝向）+ claim（喊）→ 欢呼、称赞、高度评价", "ac"),
+            new("exclaim", "ex-（向外）+ claim → 惊呼、大声呼喊", "ex"),
+            new("proclaim", "pro-（向前公开）+ claim → 宣布、宣告、表明", "pro"),
+            new("reclaim", "re-（回）+ claim → 收回、开垦（荒地）、回收利用", "re")
+        ]),
+        new("accuse 与 excuse · 指控谴责 vs 原谅借口", [
+            new("accuse", "ac- + cuse（原因）→ 指控、控告、谴责", "ac"),
+            new("excuse", "ex-（摆脱）+ cuse → 原谅、宽恕；借口、理由", "ex")
+        ]),
+        new("flu-（流动）三兄弟 · 富裕、流利与有影响力", [
+            new("affluent", "af- + flu（财富涌流）→ 富裕的、富足的", "af"),
+            new("fluent", "flu（流畅流动）+ -ent → 流利的、流畅的", "flu"),
+            new("influential", "in- + flu（流入影响）→ 有影响力的、有势力的", "in")
+        ]),
+        new("aggravate 与 aggregate · 加重激怒 vs 聚集总计", [
+            new("aggravate", "ag- + grav（重）→ 使恶化、加重；激怒", "grav"),
+            new("aggregate", "ag- + greg（群体）→ 聚集、合计；总计的、总数", "greg")
+        ]),
+        new("aisle 与 isle · 过道走廊 vs 小岛", [
+            new("aisle", "多一个 a → 过道、通道（飞机/教堂/超市走道）", "ai"),
+            new("isle", "island 的简称 → 小岛、岛屿", "is")
+        ]),
+        new("amend 与 emend · 修订法案 vs 校勘文字", [
+            new("amend", "a- + mend（修补）→ 修正、修订（法律/文件）、改进", "a"),
+            new("emend", "e- + mend → 校订、修订（书稿/文本错误）", "e")
+        ]),
+        new("-mple 四兄弟 · 充足、样品、寺庙与践踏", [
+            new("ample", "amp + le → 充足的、宽敞的、丰富的", "a"),
+            new("sample", "s + ample → 样品、样本、试吃", "s"),
+            new("temple", "t + emple → 寺庙、神殿；太阳穴", "te"),
+            new("trample", "tr + ample → 践踏、踩坏、无视（权利）", "tr")
+        ]),
+        new("annual 与 manual · 每年的 vs 手工手册", [
+            new("annual", "ann（年）+ -ual → 每年的、年度的；年刊", "an"),
+            new("manual", "man（手）+ -ual → 手工的、体力的；手册、指南", "ma")
+        ]),
+        new("apology / anthology / analogy · 道歉、选集与类比", [
+            new("apology", "apo- + logy（说）→ 道歉、赔礼", "apo"),
+            new("anthology", "anth（花）+ logy（收集）→ 采撷文苑之花 → 诗集、文选", "anth"),
+            new("analogy", "ana-（对比）+ logy → 类比、比拟、相似处", "ana")
+        ]),
+        new("app- 三兄弟 · 惊骇、呼吁吸引与鼓掌", [
+            new("appal", "ap- + pal（苍白）→ 使惊骇、使大吃一惊（亦作 appall）", "pal"),
+            new("appeal", "ap- + peal（呼喊）→ 呼吁、上诉、吸引；吸引力", "peal"),
+            new("applaud", "ap- + plaud（拍手）→ 鼓掌、称赞、赞赏", "plaud")
+        ]),
+        new("appraise / apprise / praise · 评估、通知与赞美", [
+            new("appraise", "ap- + prais（价格 price）→ 评估、评价、估价", "ai"),
+            new("apprise", "ap- + pris（抓住理解）→ 通知、告知（apprise sb. of）", "i"),
+            new("praise", "最短 → 赞扬、表扬、歌颂", "pr")
+        ]),
+        new("appropriate 与 approximate · 恰当拨款 vs 大约近似", [
+            new("appropriate", "ap- + propri（自己的）→ 恰当的、合适的；拨款、挪用", "pri"),
+            new("approximate", "ap- + proxim（接近）→ 近似的、大约的；接近、估算", "xim")
+        ]),
+        new("-ary 三兄弟 · 武断任意、炮兵与辅助", [
+            new("arbitrary", "arbitr（裁判主观决断）→ 任意的、武断的、专断的", "arb"),
+            new("artillery", "artill + -ery → 大炮、火炮、炮兵部队", "art"),
+            new("auxiliary", "auxil（帮助）+ -iary → 辅助的、备用的；助动词", "aux")
+        ]),
+        new("arctic 与 attic · 北极 vs 阁楼", [
+            new("arctic", "arct（大熊星座北方）→ 北极的、极寒的", "rc"),
+            new("attic", "双 tt → 阁楼、顶楼小房间", "tt")
+        ]),
+        new("arrogant 与 ignorant · 傲慢自大 vs 无知愚昧", [
+            new("arrogant", "ar- + rog（索要居功）→ 傲慢的、自大的", "arro"),
+            new("ignorant", "ig-（不）+ gnor（知道）→ 无知的、不知道的", "igno")
+        ]),
+        new("scend（攀爬）三兄弟 · 上升、下降与超越", [
+            new("ascend", "a-（向上）+ scend → 上升、攀登、登基", "a"),
+            new("descend", "de-（向下）+ scend → 下降、下来、遗传自", "de"),
+            new("transcend", "trans-（跨越）+ scend → 超越、超出（范围/极限）", "trans")
+        ]),
+        new("sert（放置连接）三兄弟 · 断言、插入与竭力", [
+            new("assert", "as- + sert → 断言、声称、维护（权利）", "as"),
+            new("insert", "in-（向里）+ sert → 插入、嵌入、写入", "in"),
+            new("exert", "ex-（向外使出）+ ert → 施加（影响/压力）、竭力", "ex")
+        ]),
+        new("-sign / -lign 四兄弟 · 分配、对齐、设计与辞职", [
+            new("assign", "as- + sign（标出）→ 分配、指派、布置（作业）", "as"),
+            new("align", "a- + line（线）→ 排成一行、对齐、结盟", "al"),
+            new("design", "de- + sign（画图）→ 设计、构思、图案", "de"),
+            new("resign", "re-（交回）+ sign（签字）→ 辞职、放弃、顺从", "re")
+        ]),
+        new("attorney 与 journey · 律师代理人 vs 旅程", [
+            new("attorney", "at- + torn（代表转手）→ 律师、代理人", "att"),
+            new("journey", "journ（一天行程）+ ey → 旅行、长途旅程", "jou")
+        ]),
+        new("audible 与 edible · 听得见的 vs 可食用的", [
+            new("audible", "aud（听，同 audio）+ -ible → 听得见的、可听到的", "au"),
+            new("edible", "ed（吃，同 eat）+ -ible → 可食用的、适合吃的", "ed")
+        ]),
+        new("augment 与 argument · 增加扩大 vs 争论论点", [
+            new("augment", "aug（增大）+ -ment → 增加、扩大、提高", "aug"),
+            new("argument", "argu（辩论）+ -ment → 争吵、争论、论据、参数", "arg")
+        ]),
+        new("authentic 与 aesthetic · 真实正宗 vs 审美的", [
+            new("authentic", "auth（权威作者）+ -entic → 真正的、正宗的、可信的", "au"),
+            new("aesthetic", "aesth（感觉美感）+ -etic → 美学的、审美的、有美感的", "ae")
+        ]),
+        new("avalanche 与 advantage · 雪崩骤增 vs 优势好处", [
+            new("avalanche", "ava + lanche → 雪崩；突然大量涌来", "lan"),
+            new("advantage", "advant（在前）+ -age → 优势、有利条件、好处", "van")
+        ]),
+        new("avenue 与 revenue · 林荫大道途径 vs 收入税收", [
+            new("avenue", "a- + venue（来到）→ 林荫大道、大街；途径、方法", "a"),
+            new("revenue", "re-（回来）+ venue → 回流资金 → 财政收入、营收", "re")
+        ]),
+        new("badge / budge / bulge · 徽章、挪动与鼓起", [
+            new("badge", "b + adge → 徽章、证章、标志", "a"),
+            new("budge", "b + udge → 稍微挪动、改变主意", "u"),
+            new("bulge", "b + ulge → 膨胀、鼓起、塞满", "ul")
+        ]),
+        new("ballot / ballet / bullet · 选票、芭蕾与子弹", [
+            new("ballot", "ball + ot → 投票、无记名选票｜古时投小球表决", "ot"),
+            new("ballet", "ball + et → 芭蕾舞、芭蕾舞剧｜法语后缀 -et", "et"),
+            new("bullet", "bull + et → 子弹、弹丸、项目符号", "ul")
+        ]),
+        new("b-ket 四兄弟 · 宴会、毛毯、括号与篮子", [
+            new("banquet", "banq + uet → 宴会、盛宴", "nq"),
+            new("blanket", "blank + et → 毛毯、毯子；全面覆盖的", "lank"),
+            new("bracket", "brack + et → 括号、支架；档次区间", "rack"),
+            new("basket", "bask + et → 篮子、筐、一篮", "sk")
+        ]),
+        new("barr- 四兄弟 · 贫瘠、木桶、障碍与男爵", [
+            new("barren", "barr + en → 贫瘠的、不毛的、不育的", "en"),
+            new("barrel", "barr + el → 木桶、枪管；一桶（石油）", "el"),
+            new("barrier", "barr + ier → 障碍、栅栏、壁垒", "ier"),
+            new("baron", "bar + on → 男爵、大亨、巨头", "on")
+        ]),
+        new("beckon 与 reckon · 招手示意 vs 估算认为", [
+            new("beckon", "beck（点头招手）+ on → 招手示意、召唤、吸引", "b"),
+            new("reckon", "reck（计算）+ on → 估计、计算、认为", "r")
+        ]),
+        new("-hold 四兄弟 · 看见、维护、扣留与门槛", [
+            new("behold", "be- + hold → 看、看见、目睹（书面语）", "be"),
+            new("uphold", "up-（举起撑住）+ hold → 支持、维护、维持（原判）", "up"),
+            new("withhold", "with-（向后拉住）+ hold → 扣留、拒给、隐瞒", "with"),
+            new("threshold", "thresh + hold → 门槛、开端、阈值、临界点", "thresh")
+        ]),
+        new("beneficial 与 benevolent · 有益的 vs 仁慈的", [
+            new("beneficial", "bene（好）+ fic（做）→ 有益的、有利的", "fic"),
+            new("benevolent", "bene（好）+ vol（意愿）→ 仁慈的、乐善好施的", "vol")
+        ]),
+        new("-tray 三兄弟 · 背叛、描绘与迷路偏离", [
+            new("betray", "be- + tray（交出）→ 背叛、出卖、无意流露", "be"),
+            new("portray", "por- + tray（画出）→ 描绘、刻画、饰演", "por"),
+            new("stray", "str + ay → 走失、偏离、迷途的、零星的", "s")
+        ]),
+        new("-erage 四兄弟 · 饮料、杠杆影响力、平均与覆盖报道", [
+            new("beverage", "bev（喝）+ -erage → 饮料、饮品（正式词）", "bev"),
+            new("leverage", "lever（杠杆）+ -age → 杠杆作用、影响力；充分利用", "lev"),
+            new("average", "av + erage → 平均的、普通的；平均数", "av"),
+            new("coverage", "cover（覆盖报道）+ -age → 新闻报道、覆盖范围、保险范围", "cov")
+        ]),
+        new("bias 与 basis · 偏见倾向 vs 基础根据", [
+            new("bias", "短词无 s 尾的 i → 偏见、偏心、偏差", "ia"),
+            new("basis", "base（基础）的名词 → 基础、根据、基准", "asi")
+        ]),
+        new("bizarre 与 bazaar · 古怪离奇 vs 集市义卖", [
+            new("bizarre", "单 a 双 rr + e → 古怪的、奇异的、离奇的", "i"),
+            new("bazaar", "双 aa → （中东/东方）集市、市场、义卖场", "aa")
+        ]),
+        new("bla- 五兄弟 · 刀刃、烈火、责备、空白与爆炸", [
+            new("blade", "bla + de → 刀片、刀刃、叶片、浆叶", "de"),
+            new("blaze", "bla + ze → 烈火、火焰；熊熊燃烧、闪耀", "ze"),
+            new("blame", "bla + me → 责备、归咎于；责任", "me"),
+            new("blank", "bla + nk → 空白的、茫然的；空白处", "nk"),
+            new("blast", "bla + st → 爆炸、疾风；爆破、严厉抨击", "st")
+        ]),
+        new("bleak / blink / block · 荒凉黯淡、眨眼与街区阻挡", [
+            new("bleak", "bl + eak → 荒凉的、阴冷的、（前景）黯淡的", "eak"),
+            new("blink", "bl + ink → 眨眼、闪烁；刹那间", "ink"),
+            new("block", "bl + ock → 块、街区；阻塞、封锁", "ock")
+        ]),
+        new("bloat / float / gloat · 膨胀、漂浮与幸灾乐祸", [
+            new("bloat", "bl + oat → 膨胀、发胀、臃肿", "b"),
+            new("float", "fl + oat → 漂浮、浮动、提出（想法）", "f"),
+            new("gloat", "gl + oat → 幸灾乐祸、得意洋洋地看", "g")
+        ]),
+        new("-oom 五兄弟 · 开花、阴郁、扫帚、新郎梳理与隐现织机", [
+            new("bloom", "bl + oom → 开花、兴旺；花朵", "bl"),
+            new("gloom", "gl + oom → 阴暗、忧郁、沮丧", "gl"),
+            new("broom", "br + oom → 扫帚、扫把", "br"),
+            new("groom", "gr + oom → 新郎；梳洗、照料、培养", "gr"),
+            new("loom", "l + oom → 织布机；赫然耸现、迫近", "l")
+        ]),
+        new("-unt / -urt 四兄弟 · 钝直率、脱口而出、特技阻碍与咕噜", [
+            new("blunt", "bl + unt → 钝的、直率的、生硬的；使变钝", "bl"),
+            new("blurt", "bl + urt → 脱口而出、冲口说出（blurt out）", "urt"),
+            new("stunt", "st + unt → 特技、噱头；阻碍生长", "st"),
+            new("grunt", "gr + unt → （猪/人）呼噜声、咕哝声", "gr")
+        ]),
+        new("bondage 与 bandage · 奴役束缚 vs 绷带", [
+            new("bondage", "bond（捆绑纽带）+ -age → 奴役、束缚", "o"),
+            new("bandage", "band（带子）+ -age → 绷带；用绷带包扎", "a")
+        ]),
+        new("border / bother / brother · 边界、打扰烦恼与兄弟", [
+            new("border", "bord + er → 边界、国界、边缘；毗邻", "ord"),
+            new("bother", "both + er → 打扰、麻烦、费心", "oth"),
+            new("brother", "br + other → 兄弟、同胞", "br")
+        ]),
+        new("-ough 五兄弟 · 大树枝、咳嗽、面团、粗糙与坚韧", [
+            new("bough", "b + ough（读 /baʊ/）→ 大树枝、主枝", "b"),
+            new("cough", "c + ough（读 /kɒf/）→ 咳嗽", "c"),
+            new("dough", "d + ough（读 /dəʊ/）→ 生面团；钱（俚语）", "d"),
+            new("rough", "r + ough（读 /rʌf/）→ 粗糙的、粗略的、艰难的", "r"),
+            new("tough", "t + ough（读 /tʌf/）→ 坚韧的、棘手的、强硬的", "t")
+        ]),
+        new("bounce / pounce / ounce · 弹跳、猛扑与盎司", [
+            new("bounce", "b + ounce → 弹起、反弹、恢复活力", "b"),
+            new("pounce", "p + ounce → 猛扑、突然袭击、抓住机会挑刺", "p"),
+            new("ounce", "最短 → 盎司（重量单位）；极少量", "o")
+        ]),
+        new("bounty 与 county · 赏金慷慨 vs 郡县", [
+            new("bounty", "bount（丰富）+ y → 赏金、奖金、慷慨赠予", "b"),
+            new("county", "count（伯爵管地）+ y → 郡、县", "c")
+        ]),
+        new("-rawl 五兄弟 · 争吵打斗、爬行、慢吞吞说话、涂鸦与蔓延", [
+            new("brawl", "br + awl → 吵架、打斗、斗殴", "br"),
+            new("crawl", "cr + awl → 爬行、匍匐、缓慢行进", "cr"),
+            new("drawl", "dr + awl → 懒洋洋地拉长声调说话", "dr"),
+            new("scrawl", "scr + awl → 潦草地写、乱涂乱画", "scr"),
+            new("sprawl", "spr + awl → 摊开四肢坐卧、无序蔓延", "spr")
+        ]),
+        new("-ink 四兄弟 · 边缘、眨眼、收缩与眨眼示意", [
+            new("brink", "br + ink → （悬崖/危机）边缘、关头", "br"),
+            new("blink", "bl + ink → 眨眼、闪烁", "bl"),
+            new("shrink", "shr + ink → 收缩、退缩", "shr"),
+            new("wink", "w + ink → 眨一只眼（使眼色）", "w")
+        ]),
+        new("-isk / -isp 四兄弟 · 轻快、酥脆、搜身欢跃与搅拌疾驰", [
+            new("brisk", "br + isk → 轻快的、敏捷的、清新的、兴隆的", "br"),
+            new("crisp", "cr + isp → 酥脆的、爽快的、干脆利落的", "cr"),
+            new("frisk", "fr + isk → 欢跃蹦跳；搜身检查", "fr"),
+            new("whisk", "wh + isk → 搅拌器；急速带走、掸去", "wh")
+        ]),
+        new("-ttle 五兄弟 · 易碎、格格响、水壶、解决定居与穿梭班车", [
+            new("brittle", "bri + ttle → 易碎的、脆弱的、冷淡的", "bri"),
+            new("rattle", "ra + ttle → 发出咔嗒声、使惊慌；拨浪鼓", "ra"),
+            new("kettle", "ke + ttle → 水壶、烧水壶", "ke"),
+            new("settle", "se + ttle → 解决、定居、安顿、沉淀", "se"),
+            new("shuttle", "shu + ttle → 航天飞机、班车、梭子；往返穿梭", "shu")
+        ]),
+        new("-oach 五兄弟 · 提出话题、教练客车、偷猎水煮、接近与责备", [
+            new("broach", "br + oach → 提出（敏感话题）讨论；开启", "br"),
+            new("coach", "c + oach → 教练、长途客车；辅导训练", "c"),
+            new("poach", "p + oach → 偷猎、挖角；水煮（荷包蛋）", "p"),
+            new("approach", "ap-（朝向）+ proach → 接近、着手处理；方法途径", "ap"),
+            new("reproach", "re-（反）+ proach → 责备、指责、批评", "re")
+        ]),
+        new("bruise 与 cruise · 淤青擦伤 vs 巡航游轮", [
+            new("bruise", "br + uise → 瘀伤、碰伤、擦伤；使受挫", "b"),
+            new("cruise", "cr + uise → 乘船游览、巡航、匀速行驶", "c")
+        ]),
+        new("-utal / -ural 四兄弟 · 残暴、相互、中立与乡村", [
+            new("brutal", "brut（野兽）+ -al → 残忍的、野蛮的、严酷的", "bru"),
+            new("mutual", "mut（交换）+ -ual → 相互的、共同的", "mut"),
+            new("neutral", "neutr（两边都不是）+ -al → 中立的、中性的、无倾向的", "neu"),
+            new("rural", "rur（乡村）+ -al → 农村的、乡村的", "rur")
+        ]),
+        new("budget / gadget / midget · 预算、小器具与矮小者", [
+            new("budget", "budg + et → 预算、经费；安排预算；经济实惠的", "bu"),
+            new("gadget", "gadg + et → 小巧机械装置、小玩意、电子小工具", "ga"),
+            new("midget", "midg + et → 极小的、微型的；侏儒", "mi")
+        ]),
+        new("buoy / bury / busy · 浮标鼓舞、埋葬与忙碌", [
+            new("buoy", "bu + oy → 浮标、救生圈；使浮起、鼓舞", "oy"),
+            new("bury", "bu + ry → 埋葬、掩埋、专心致志于", "ry"),
+            new("busy", "bu + sy → 忙碌的、热闹的、占线的", "sy")
+        ]),
+        new("burglar 与 vulgar · 入室窃贼 vs 粗俗庸俗", [
+            new("burglar", "burg（屋宅）+ lar → 入室盗窃犯、夜贼", "b"),
+            new("vulgar", "vulg（大众粗鄙）+ ar → 粗俗的、庸俗的、下流的", "v")
+        ]),
+        new("-rrow 四兄弟 · 地洞挖掘、借入、悲伤与犁沟皱纹", [
+            new("burrow", "bu + rrow → 洞穴、地洞；挖洞、钻进", "bu"),
+            new("borrow", "bo + rrow → 借入、借用、借鉴", "bo"),
+            new("sorrow", "so + rrow → 悲伤、悲痛、伤心事", "so"),
+            new("furrow", "fu + rrow → 犁沟、车辙、深皱纹", "fu")
+        ]),
+        new("-stle / -scle 五兄弟 · 喧闹忙碌、催促奔忙、肌肉、沙沙声与扭打", [
+            new("bustle", "bu + stle → 喧闹、熙熙攘攘、忙乱", "bu"),
+            new("hustle", "hu + stle → 催促、奔波拼搏、推搡", "hu"),
+            new("muscle", "mu + scle → 肌肉、体力、实力", "mu"),
+            new("rustle", "ru + stle → （树叶/纸张）沙沙作响", "ru"),
+            new("tussle", "tu + stle → 扭打、搏斗、激烈争斗", "tu")
+        ]),
+        new("caliber / calendar / cylinder · 口径才干、日历与圆柱体", [
+            new("caliber", "cal + iber → 口径、才干、水准（英式 calibre）", "lib"),
+            new("calendar", "cal + endar → 日历、日程表", "len"),
+            new("cylinder", "cyl + inder → 圆柱体、气缸、圆筒", "cyl")
+        ]),
+        new("campaign / champagne / champion · 战役活动、香槟与冠军", [
+            new("campaign", "camp（田野战场）+ aign → 战役、政治或宣传活动", "ca"),
+            new("champagne", "法语香槟产区 → 香槟酒、香槟色", "ch"),
+            new("champion", "champ + ion → 冠军、捍卫者；大力拥护", "ion")
+        ]),
+        new("canal / channel / panel / tunnel · 运河、频道海峡、面板小组与隧道", [
+            new("canal", "can + al → 运河、水道、管道", "ca"),
+            new("channel", "chann + el → 海峡、渠道、电视频道；引导", "ch"),
+            new("panel", "pan + el → 面板、仪表盘、专家评议小组", "pa"),
+            new("tunnel", "tunn + el → 隧道、地道；挖隧道", "tu")
+        ]),
+        new("candid / candle / candy · 坦率直白、蜡烛与糖果", [
+            new("candid", "cand（白净亮堂）+ -id → 坦率的、直言不讳的、抓拍的", "id"),
+            new("candle", "cand（发光）+ le → 蜡烛", "le"),
+            new("candy", "cand + y → 糖果、蜜饯", "y")
+        ]),
+        new("canopy 与 colony · 天篷树冠 vs 殖民地群体", [
+            new("canopy", "can + opy → 天篷、华盖、森林树冠层", "ca"),
+            new("colony", "col + ony → 殖民地、（动植物）群落、侨民聚居区", "co")
+        ]),
+        new("caption / capture / caution · 图片说明、捕获与谨慎", [
+            new("caption", "capt（标题头）+ ion → （图片/漫画）说明文字、字幕、标题", "ti"),
+            new("capture", "capt（抓）+ ure → 捕获、俘获、拍摄、准确捕捉", "tu"),
+            new("caution", "caut（小心）+ ion → 谨慎、警告", "au")
+        ]),
+        new("caravan / carnival / cardinal · 商队房车、狂欢节与红衣主教核心", [
+            new("caravan", "cara + van → 沙漠商队、大篷车、旅行房车", "van"),
+            new("carnival", "carn + ival → 狂欢节、嘉年华", "val"),
+            new("cardinal", "card（枢纽）+ -inal → 基本的、首要的；红衣主教；基数", "nal")
+        ]),
+        new("carpet / carpenter / culprit · 地毯、木匠与罪魁祸首", [
+            new("carpet", "carp + et → 地毯；铺地毯、覆盖", "pe"),
+            new("carpenter", "carpent + er → 木匠、木工", "enter"),
+            new("culprit", "culp（罪）+ rit → 罪犯、肇事者、罪魁祸首", "cu")
+        ]),
+        new("cat- 三兄弟 · 目录、类别与大灾难", [
+            new("catalogue", "cata- + logue（清单）→ 目录、产品目录；编目", "log"),
+            new("category", "cate + gory → 种类、类别、范畴", "gor"),
+            new("catastrophe", "cata-（向下）+ strophe（转折）→ 突如其来的大灾难、惨败", "stroph")
+        ]),
+        new("-vity 四兄弟 · 空腔蛀牙、重力严肃、简短与轻率", [
+            new("cavity", "cav（洞）+ -ity → 腔、洞、蛀牙龋洞", "ca"),
+            new("gravity", "grav（重）+ -ity → 重力、地心引力；严重性、庄重", "gra"),
+            new("brevity", "brev（短，同 brief）+ -ity → 简短、简洁、短暂", "bre"),
+            new("levity", "lev（轻）+ -ity → 轻浮、轻率、不严肃", "le")
+        ]),
+        new("-ease 五兄弟 · 停止、折痕、油脂、租约与戏弄", [
+            new("cease", "c + ease → 停止、终止、结束", "c"),
+            new("crease", "cr + ease → 折痕、皱褶；弄皱", "cr"),
+            new("grease", "gr + ease → 油脂、润滑脂；涂油", "gr"),
+            new("lease", "l + ease → 租约、租期；出租、租用", "l"),
+            new("tease", "t + ease → 戏弄、取笑、逗弄", "t")
+        ]),
+        new("celebrate / calibrate / collaborate · 庆祝、校准与合作", [
+            new("celebrate", "celebr（著名庆典）+ -ate → 庆祝、庆贺、歌颂", "cel"),
+            new("calibrate", "calibr（口径刻度）+ -ate → 校准、标定、精确调整", "cal"),
+            new("collaborate", "col-（共同）+ labor（劳动）→ 合作、协作", "col")
+        ]),
+        new("ch-f 四兄弟 · 擦伤恼怒、谷壳无用物、主厨与首领主要", [
+            new("chafe", "cha + fe → 擦痛、磨损；焦躁恼火", "afe"),
+            new("chaff", "cha + ff → 谷壳、糠、无用之物；开玩笑", "aff"),
+            new("chef", "法语 → 厨师长、主厨", "ef"),
+            new("chief", "chi + ef → 首领、主管；主要的、首要的", "ief")
+        ]),
+        new("cha- 四兄弟 · 吟唱口号、图表、魅力与深渊鸿沟", [
+            new("chant", "cha + nt → 圣歌、反复吟唱、齐声呼喊", "nt"),
+            new("chart", "cha + rt → 图表、海图；绘制、记录追踪", "rt"),
+            new("charm", "cha + rm → 魅力、护身符；迷住、吸引", "rm"),
+            new("chasm", "cha + sm → 深渊、峡谷、巨大分歧鸿沟", "sm")
+        ]),
+        new("charter 与 chapter · 宪章包机 vs 章节时期", [
+            new("charter", "chart（纸张契约）+ er → 宪章、特许状；包租（飞机/船）", "r"),
+            new("chapter", "chapt + er → （书的）章、回；重要时期、分会", "p")
+        ]),
+        new("chronic 与 chronological · 慢性的长期的 vs 按时间顺序的", [
+            new("chronic", "chron（时间）+ -ic → 慢性的、长期的、根深蒂固的", "ic"),
+            new("chronological", "chron（时间）+ log（排列）→ 按时间先后顺序排列的", "logical")
+        ]),
+        new("civic / civil / civilian · 市政公民、民用礼貌与平民", [
+            new("civic", "civ（城市公民）+ -ic → 城市的、市政的、公民的", "ic"),
+            new("civil", "civ + -il → 公民的、民用的、国内的；有礼貌的", "il"),
+            new("civilian", "civil + -ian → 平民、老百姓（相对军人/警察）", "ian")
+        ]),
+        new("-asp 四兄弟 · 紧握扣环、抓紧理解、倒吸气与锉刀刺耳声", [
+            new("clasp", "cl + asp → 紧握、紧抱；扣环、搭扣", "cl"),
+            new("grasp", "gr + asp → 紧抓、抓住；彻底理解、掌握", "gr"),
+            new("gasp", "g + asp → 喘气、倒抽一口气", "g"),
+            new("rasp", "r + asp → 粗锉刀；发出刺耳摩擦声", "r")
+        ]),
+        new("clause / cause / pause / applause · 从句条款、原因、暂停与掌声", [
+            new("clause", "cl + ause → 条款、从句", "cl"),
+            new("cause", "c + ause → 原因、事业；导致、引起", "c"),
+            new("pause", "p + ause → 暂停、停顿", "p"),
+            new("applause", "ap- + plause（拍手）→ 鼓掌、喝彩、赞许", "app")
+        ]),
+        new("-eave 四兄弟 · 劈开粘附、袖子、编织与猛力举起", [
+            new("cleave", "cl + eave → 劈开、裂开；紧紧黏附、忠于", "cl"),
+            new("sleeve", "sl + eeve → 袖子、唱片封套", "sl"),
+            new("weave", "w + eave → 编织、织布、穿行", "w"),
+            new("heave", "h + eave → 用力举起或拖拉、剧烈起伏、长叹", "h")
+        ]),
+        new("-ench 五兄弟 · 紧握咬紧、解渴熄灭、战壕、扳手与湿透", [
+            new("clench", "cl + ench → 紧握（拳头）、咬紧（牙关）", "cl"),
+            new("quench", "qu + ench → 解渴、扑灭（火）、抑制", "qu"),
+            new("trench", "tr + ench → 战壕、沟渠、海沟", "tr"),
+            new("wrench", "wr + ench → 扳手；猛扭、扭伤", "wr"),
+            new("drench", "dr + ench → 使湿透、淋透", "dr")
+        ]),
+        new("climax 与 climate · 高潮顶点 vs 气候风气", [
+            new("climax", "clim（梯子最高级）+ ax → 高潮、顶点、最精彩处", "ax"),
+            new("climate", "clim + ate → 气候、风气、大环境", "ate")
+        ]),
+        new("cloak / croak / soak · 斗篷掩盖、蛙鸣沙哑与浸泡", [
+            new("cloak", "cl + oak → 斗篷、披风；遮盖、掩饰", "cl"),
+            new("croak", "cr + oak → （青蛙/乌鸦）呱呱叫、沙哑地说", "cr"),
+            new("soak", "s + oak → 浸泡、湿透、吸收", "s")
+        ]),
+        new("-own 四兄弟 · 小丑、王冠、淹死与皱眉", [
+            new("clown", "cl + own → 小丑、滑稽演员", "cl"),
+            new("crown", "cr + own → 王冠、加冕、顶部", "cr"),
+            new("drown", "dr + own → 溺死、淹没、盖过声音", "dr"),
+            new("frown", "fr + own → 皱眉、蹙额表示不满", "fr")
+        ]),
+        new("coax 与 hoax · 哄劝 vs 骗局恶作剧", [
+            new("coax", "c + oax → 耐心哄劝、巧言劝诱", "c"),
+            new("hoax", "h + oax → 恶作剧、骗局、假消息", "h")
+        ]),
+        new("coerce 与 coarse · 强迫胁迫 vs 粗糙粗俗", [
+            new("coerce", "co- + erce（关住逼迫）→ 强迫、胁迫、威逼", "er"),
+            new("coarse", "co + arse → 粗糙的、粗俗的", "ar")
+        ]),
+        new("-herent 三兄弟 · 连贯一致、固有的与粘附拥护者", [
+            new("coherent", "co-（一起）+ here（粘）→ 连贯的、条理清楚的、一致的", "co"),
+            new("inherent", "in-（在里面）+ here → 固有的、内在的、与生俱来的", "in"),
+            new("adherent", "ad-（粘附）+ here → 拥护者、追随者、信徒；黏附的", "ad")
+        ]),
+        new("collar / scholar / cellar · 衣领、学者与地窖", [
+            new("collar", "coll（脖子）+ ar → 衣领、项圈；抓住衣领", "co"),
+            new("scholar", "schol（学校）+ ar → 学者、奖学金获得者", "sch"),
+            new("cellar", "cell（小室）+ ar → 地窖、酒窖、地下室", "ce")
+        ]),
+        new("combat / compact / impact / intact · 战斗、紧凑协议、冲击与完好无损", [
+            new("combat", "com- + bat（打）→ 战斗、搏斗、对抗", "bat"),
+            new("compact", "com- + pact（压紧/协议）→ 紧凑的、小巧的；契约", "com"),
+            new("impact", "im- + pact（压撞）→ 撞击、冲击力、重大影响", "im"),
+            new("intact", "in-（未）+ tact（触碰）→ 完好无损的、未受损伤的", "in")
+        ]),
+        new("comedy / remedy / tragedy · 喜剧、疗法补救与悲剧", [
+            new("comedy", "com + edy → 喜剧、滑稽场面", "co"),
+            new("remedy", "re- + med（医治）→ 药物、疗法、补救措施；纠正", "re"),
+            new("tragedy", "trag + edy → 悲剧、惨案、不幸", "tra")
+        ]),
+        new("commodity / community / immunity · 商品、社区与免疫力", [
+            new("commodity", "commod（便利货物）+ -ity → 商品、日用品、大宗商品", "od"),
+            new("community", "commun（共同）+ -ity → 社区、共同体、界", "un"),
+            new("immunity", "im-（免除）+ mun（负担）→ 免疫力、豁免权", "im")
+        ]),
+        new("-ute 四兄弟 · 通勤减刑、计算、争论与反驳", [
+            new("commute", "com- + mute（交换改变）→ 每日通勤；减轻（刑罚）", "com"),
+            new("compute", "com- + pute（算）→ 计算、估算（computer 的动词）", "p"),
+            new("dispute", "dis-（分歧）+ pute → 争论、纠纷、质疑", "dis"),
+            new("refute", "re-（反）+ fute（打）→ 驳斥、反驳、推翻", "ref")
+        ]),
+        new("companion / comparison / compassion · 同伴、比较与同情", [
+            new("companion", "com-（同）+ pan（面包）→ 一起分面包的人 → 同伴、伴侣", "pan"),
+            new("comparison", "compare（比较）+ -ison → 比较、对比、比喻", "par"),
+            new("compassion", "com-（共同）+ pass（受苦）→ 感同身受 → 同情、怜悯", "pas")
+        ]),
+        new("compatible / comparable / capable / culpable · 兼容、可比、有能力与有罪责", [
+            new("compatible", "com- + pat（相处）→ 兼容的、合得来的、并存不悖的", "pat"),
+            new("comparable", "compare（比较）+ -able → 可比较的、类似的、比得上的", "par"),
+            new("capable", "cap（抓拿能力）+ -able → 有能力的、能干的", "cap"),
+            new("culpable", "culp（罪过）+ -able → 应受谴责的、有过失的", "culp")
+        ]),
+        new("pel（推）六兄弟 · 强迫、驱散、开除、推动、推进与击退", [
+            new("compel", "com- + pel → 强迫、迫使", "com"),
+            new("dispel", "dis-（散开）+ pel → 驱散、消除（疑虑/恐惧）", "dis"),
+            new("expel", "ex-（向外）+ pel → 开除、驱逐、排出", "ex"),
+            new("impel", "im-（向里推）+ pel → 推动、促使、逼迫", "im"),
+            new("propel", "pro-（向前）+ pel → 推进、驱动、推动向前", "pro"),
+            new("repel", "re-（推回）+ pel → 击退、排斥、使厌恶", "re")
+        ]),
+        new("competent / competitive / component / opponent · 胜任、竞争、组件与对手", [
+            new("competent", "com- + pet（追求达到）→ 胜任的、有能力的、合格的", "t"),
+            new("competitive", "compete（竞争）+ -itive → 竞争的、有竞争力的、好胜的", "itive"),
+            new("component", "com- + pon（放）→ 组成部分、零件、成分", "pon"),
+            new("opponent", "op-（对面）+ pon（站）→ 对手、反对者", "op")
+        ]),
+        new("compile / comply / imply / reply / supply · 汇编、遵守、暗示、回复与供应", [
+            new("compile", "com- + pile（堆）→ 汇编、编纂、编译（代码）", "pile"),
+            new("comply", "com- + ply（折服）→ 遵守、服从（comply with）", "comp"),
+            new("imply", "im-（折在里面）+ ply → 暗示、暗指、意味着", "im"),
+            new("reply", "re-（回）+ ply → 回答、答复", "re"),
+            new("supply", "sup-（补足）+ ply → 供应、供给；补给品", "sup")
+        ]),
+        new("complacent / compliant / complaint · 自满、顺从与抱怨", [
+            new("complacent", "com- + plac（取悦）→ 自满的、沾沾自喜的、掉以轻心的", "ace"),
+            new("compliant", "comply（服从）+ -ant → 顺从的、合规的、符合标准的", "ian"),
+            new("complaint", "complain（抱怨）+ t → 抱怨、投诉、不满", "ain")
+        ]),
+        new("complex / perplex / reflex · 复杂、困惑与反射反应", [
+            new("complex", "com-（一起）+ plex（折叠）→ 复杂的；综合体、情结", "com"),
+            new("perplex", "per-（彻底）+ plex（缠绕）→ 使困惑、使费解", "per"),
+            new("reflex", "re-（折回）+ flex（弯曲）→ 反射动作、本能反应", "re")
+        ]),
+        new("plicate（折叠）四兄弟 · 使复杂、牵连、复制与精准复现", [
+            new("complicate", "com- + plicate → 使复杂化、使难懂", "com"),
+            new("implicate", "im-（卷进去）+ plicate → 牵连、涉及（罪案）、暗示", "im"),
+            new("duplicate", "du-（二）+ plicate → 复制、重复；副本、完全相同的", "du"),
+            new("replicate", "re-（再）+ plicate → 复制、重做、复现（实验结果）", "re")
+        ]),
+        new("port（搬运）六兄弟 · 驱逐出境、出口、进口、声称、报告与运输", [
+            new("deport", "de-（离开）+ port → 驱逐出境、遣返", "de"),
+            new("export", "ex-（向外）+ port → 出口、输出", "ex"),
+            new("import", "im-（向内）+ port → 进口、输入、重要意义", "im"),
+            new("purport", "pur- + port → 声称、标榜；主旨、要旨", "pur"),
+            new("report", "re-（带回）+ port → 报告、报道、举报", "re"),
+            new("transport", "trans-（跨越）+ port → 运输、运送、交通工具", "trans")
+        ]),
+        new("concave 与 convex · 凹的 vs 凸的", [
+            new("concave", "con- + cave（洞穴向里凹）→ 凹的、凹面的", "cave"),
+            new("convex", "con- + vex（拱起突出）→ 凸的、凸面的", "vex")
+        ]),
+        new("conceal / congeal / reveal · 隐藏、凝结与揭示", [
+            new("conceal", "con- + ceal（盖住）→ 隐藏、隐瞒、掩盖", "ce"),
+            new("congeal", "con- + geal（凝胶 gel）→ 凝结、凝固、冻结", "ge"),
+            new("reveal", "re-（揭开）+ veal（面纱）→ 揭示、揭露、展现", "re")
+        ]),
+        new("conceit / concept / deceit / receipt · 自负、概念、欺骗与收据", [
+            new("conceit", "con- + ceit → 自负、自大、奇想", "con"),
+            new("concept", "con- + cept（脑中抓住）→ 概念、观念、想法", "cept"),
+            new("deceit", "deceive 的名词 → 欺骗、诡计、谎言", "de"),
+            new("receipt", "receive 的名词 → 收据、发票、收到", "re")
+        ]),
+        new("cord（心弦）四兄弟 · 和谐、不和、一致协议与记录", [
+            new("concord", "con-（同心）+ cord → 和谐、一致、和睦", "con"),
+            new("discord", "dis-（离心）+ cord → 不和、纷争、刺耳不协和音", "dis"),
+            new("accord", "ac-（心贴心）+ cord → 一致、符合、协议；给予", "ac"),
+            new("record", "re-（重新记在心里）+ cord → 记录、唱片、最高纪录", "re")
+        ]),
+        new("condense / dispense / immense / incense · 浓缩、分发免除、巨大与熏香激怒", [
+            new("condense", "con- + dense（密）→ 浓缩、凝结、精简", "con"),
+            new("dispense", "dis-（分开）+ pense（称量）→ 分发、配药；免除（dispense with）", "dis"),
+            new("immense", "im-（不）+ mense（测量）→ 极大到无法衡量 → 巨大的、广大的", "im"),
+            new("incense", "in- + cense（燃烧）→ 香、熏香；使勃然大怒", "in")
+        ]),
+        new("condole / console / control · 吊唁、安慰与控制", [
+            new("condole", "con- + dole（悲痛）→ 吊唁、慰问（condolence 的动词）", "dol"),
+            new("console", "con- + sole（安抚）→ 安慰、抚慰；控制台、游戏机", "sol"),
+            new("control", "contr + ol → 控制、掌管、抑制", "tr")
+        ]),
+        new("fer（带来）七兄弟 · 商议授予、推迟、推断、提供、偏爱、提及与转移", [
+            new("confer", "con-（一起）+ fer → 商议、磋商；授予（学位/荣誉）", "con"),
+            new("defer", "de-（放后）+ fer → 推迟、延期；遵从（defer to）", "de"),
+            new("infer", "in-（往里推出）+ fer → 推断、推论、暗示", "in"),
+            new("offer", "of-（送到面前）+ fer → 提供、主动提出；报价", "of"),
+            new("prefer", "pre-（摆在前面）+ fer → 更喜欢、宁愿", "pre"),
+            new("refer", "re-（指向回溯）+ fer → 提及、参考、转交", "re"),
+            new("transfer", "trans-（跨过去）+ fer → 转移、调动、转账、换乘", "trans")
+        ]),
+        new("confine / define / refine · 限制、定义与提炼改进", [
+            new("confine", "con- + fine（界限）→ 限制、局限于、禁闭", "con"),
+            new("define", "de- + fine（划清边界）→ 下定义、界定、阐明", "de"),
+            new("refine", "re-（再）+ fine（精致）→ 精炼、提纯、改进完善", "re")
+        ]),
+        new("confront 与 comfort · 迎面直面 vs 安慰舒适", [
+            new("confront", "con- + front（正面）→ 面对、直面、与……对峙", "fr"),
+            new("comfort", "com- + fort（力量支撑）→ 安慰、慰藉、舒适", "fo")
+        ]),
+        new("congenial 与 congenital · 志趣相投的 vs 先天的", [
+            new("congenial", "con- + gen（性情相合）+ -ial → 意气相投的、宜人的", "ial"),
+            new("congenital", "con- + genit（出生）+ -al → 先天的、天生的（常指疾病/特质）", "ital")
+        ]),
+        new("connote 与 denote · 隐含言外之意 vs 字面明确指代", [
+            new("connote", "con-（附带）+ note → 含蓄表达、隐含、带有……联想意义", "con"),
+            new("denote", "de-（明确标出）+ note → 表示、指代、意为", "de")
+        ]),
+        new("conquer 与 concur · 征服攻克 vs 同意一致", [
+            new("conquer", "con- + quer（求取攻占）→ 征服、攻克、战胜", "qu"),
+            new("concur", "con-（共同）+ cur（跑）→ 跑到一起 → 意见一致、同时发生", "cu")
+        ]),
+        new("consecutive 与 executive · 连续不断的 vs 行政高管", [
+            new("consecutive", "con-（连着）+ secut（跟随）→ 连续的、连贯的（three consecutive days）", "con"),
+            new("executive", "ex- + secut（执行到底）→ 行政的、执行的；企业高管", "ex")
+        ]),
+        new("sist（站立）七兄弟 · 组成、协助、停止、存在、坚持、执着与抵抗", [
+            new("consist", "con-（站一起）+ sist → 由……组成、在于", "con"),
+            new("assist", "as-（站在身旁）+ sist → 协助、帮助", "as"),
+            new("desist", "de-（站开停手）+ sist → 停止、中止（正式）", "de"),
+            new("exist", "ex-（站出来）+ sist → 存在、生存", "ex"),
+            new("insist", "in-（坚定站住）+ sist → 坚持要求、坚决认为", "in"),
+            new("persist", "per-（一直站下去）+ sist → 坚持不懈、持续存在", "per"),
+            new("resist", "re-（反着站顶住）+ sist → 抵抗、抵制、忍住", "re")
+        ]),
+        new("consonant / resonant / dissonant · 辅音一致、洪亮共鸣与刺耳不和谐", [
+            new("consonant", "con-（同）+ son（声音）→ 辅音；一致的、协调的", "con"),
+            new("resonant", "re-（回响）+ son → 洪亮的、有共鸣的、引人共情的", "re"),
+            new("dissonant", "dis-（分歧）+ son → 不和谐的、刺耳的、不一致的", "dis")
+        ]),
+        new("conspicuous / suspicious / perspicuous · 显眼突出、怀疑可疑与清晰明了", [
+            new("conspicuous", "con- + spic（看）→ 一眼看见 → 显著的、引人注目的", "con"),
+            new("suspicious", "sus-（暗中偷看）+ pic → 怀疑的、可疑的", "sus"),
+            new("perspicuous", "per-（看透）+ spic → 清晰易懂的、明晰的", "per")
+        ]),
+        new("stitute（设立站立）四兄弟 · 构成、赤贫、学院设立与替代", [
+            new("constitute", "con-（共同建立）+ stitute → 构成、组成、设立", "con"),
+            new("destitute", "de-（脱离支撑）+ stitute → 贫困潦倒的、一无所有的", "de"),
+            new("institute", "in-（立起来）+ stitute → 研究所、学院；建立、实行", "in"),
+            new("substitute", "sub-（顶在下面替补）+ stitute → 代替、替代品", "sub")
+        ]),
+        new("constrain / restrain / abstain · 强迫限制、抑制克制与戒除弃权", [
+            new("constrain", "con- + strain（拉紧）→ 限制、约束、迫使", "con"),
+            new("restrain", "re-（向后拉住）+ strain → 抑制、制止、克制", "re"),
+            new("abstain", "ab-（远离）+ stain（拿住）→ 戒除、节制、投弃权票", "ab")
+        ]),
+        new("strict（拉紧）四兄弟 · 收缩、限制、地区与严格", [
+            new("constrict", "con-（向内勒紧）+ strict → 压缩、收缩、束缚", "con"),
+            new("restrict", "re-（拉回）+ strict → 限制、限定、约束", "re"),
+            new("district", "dis- + strict（划界管辖）→ 地区、行政区、区域", "di"),
+            new("strict", "最短 → 严格的、严厉的、精确的", "s")
+        ]),
+        new("struct（建造）四兄弟 · 建造、破坏、指导与阻塞", [
+            new("construct", "con-（合建）+ struct → 建造、构建；构想", "con"),
+            new("destruct", "de-（向下拆）+ struct → 破坏、自毁", "de"),
+            new("instruct", "in-（在心里建知识）+ struct → 指导、教授、命令", "in"),
+            new("obstruct", "ob-（迎面垒堵）+ struct → 阻塞、妨碍、阻挠", "ob")
+        ]),
+        new("contemporary 与 temporary · 当代同时代 vs 暂时的", [
+            new("contemporary", "con-（共同）+ tempor（时间）→ 当代的、同时代的；同代人", "con"),
+            new("temporary", "tempor（时间）+ -ary → 暂时的、临时的", "temp")
+        ]),
+        new("contour / detour / tour · 轮廓等高线、绕行与游览", [
+            new("contour", "con- + tour（绕圈转）→ 轮廓、外形、等高线", "con"),
+            new("detour", "de-（偏离）+ tour → 绕道、迂回路线", "de"),
+            new("tour", "tour（转一圈）→ 旅游、巡回演出、参观", "t")
+        ]),
+        new("dict（说）六兄弟 · 反驳、口述命令、法令、起诉、预测与裁决", [
+            new("contradict", "contra-（反）+ dict → 反驳、与……矛盾", "contra"),
+            new("dictate", "dict + -ate → 口述、听写；发号施令、支配", "dic"),
+            new("edict", "e-（发出）+ dict → 法令、布告、敕令", "e"),
+            new("indict", "in- + dict（读出罪状）→ 正式起诉、控告", "in"),
+            new("predict", "pre-（提前）+ dict → 预测、预言、预报", "pre"),
+            new("verdict", "ver（真实）+ dict → （陪审团）裁决、定论", "ver")
+        ]),
+        new("contrive / revive / survive · 设法谋划、复苏与幸存", [
+            new("contrive", "con- + trive → 设法做到、图谋、精巧设计", "con"),
+            new("revive", "re-（重新）+ vive（活）→ 苏醒、复兴、恢复生机", "re"),
+            new("survive", "sur-（越过劫难）+ vive（活）→ 幸存、熬过、比……活得长", "sur")
+        ]),
+        new("vene / vent（来）五兄弟 · 召集、介入、阻止、发明与到来", [
+            new("convene", "con-（聚来）+ vene → 召集、召开（会议）", "con"),
+            new("intervene", "inter-（在中间进来）+ vene → 干预、介入、调停", "inter"),
+            new("prevent", "pre-（抢先到前面挡住）+ vent → 阻止、预防、妨碍", "pre"),
+            new("invent", "in-（走进发现）+ vent → 发明、创造、编造", "in"),
+            new("advent", "ad-（来到）+ vent → 出现、到来（尤指重要事物）", "ad")
+        ]),
+        new("-verge / -merge 六兄弟 · 汇合、分歧、浮现、合并、淹没与边缘", [
+            new("converge", "con-（合到一起）+ verge → 汇集、趋同、收敛", "con"),
+            new("diverge", "di-（分开）+ verge → 分岔、产生分歧、偏离", "di"),
+            new("emerge", "e-（出来）+ merge → 浮现、出现、暴露", "e"),
+            new("merge", "merge（融入）→ 合并、融合、并入", "m"),
+            new("submerge", "sub-（到下面）+ merge → 浸没、淹没、潜入水下", "sub"),
+            new("verge", "verge → 边缘、边沿（on the verge of 濒临）", "v")
+        ]),
+        new("covert 与 overt · 秘密隐蔽的 vs 公开明显的", [
+            new("covert", "cover（盖住）+ t → 秘密的、隐蔽的、暗中的", "c"),
+            new("overt", "open 的同源词 → 公开的、明显的、公然的", "o")
+        ]),
+        new("convict / evict / depict · 定罪囚犯、驱逐赶出与描绘", [
+            new("convict", "con- + vict（征服）→ 宣判有罪；罪犯", "con"),
+            new("evict", "e-（出）+ vict → （依法）驱逐、赶出（房客）", "e"),
+            new("depict", "de- + pict（画，同 picture）→ 描绘、刻画、描写", "de")
+        ]),
+        new("-oy 四兄弟 · 护航车队、特使、合金与诱饵", [
+            new("convoy", "con- + voy（路）→ 护航舰队、车队；护送", "con"),
+            new("envoy", "en- + voy（派上路）→ 使节、特使、全权代表", "en"),
+            new("alloy", "al- + loy（混合）→ 合金；使成合金", "al"),
+            new("decoy", "de- + coy → 诱饵、圈套；诱骗", "de")
+        ]),
+        new("-ious 四兄弟 · 丰富的、好奇的、狂怒的与伪造的", [
+            new("copious", "cop（丰富）+ -ious → 大量的、丰富的、详尽的", "co"),
+            new("curious", "cur（关心）+ -ious → 好奇的、求知欲强的、奇特的", "cu"),
+            new("furious", "fury（狂怒）+ -ious → 狂怒的、激烈的", "fu"),
+            new("spurious", "spur + -ious → 虚假的、伪造的、站不住脚的", "sp")
+        ]),
+        new("cordial / cardinal / crucial · 热忱友好、核心首要与至关重要", [
+            new("cordial", "cord（心）+ -ial → 热忱的、衷心的、友好的", "cor"),
+            new("cardinal", "card（枢纽）+ -inal → 最重要的、基本的；红衣主教", "car"),
+            new("crucial", "cruc（十字路口）+ -ial → 至关重要的、决定性的", "cru")
+        ]),
+        new("correlate / collaborate / corroborate · 关联、协作与确证", [
+            new("correlate", "cor- + relate（联系）→ 相互关联、相关", "rel"),
+            new("collaborate", "col- + labor（劳动）→ 合作、协作", "lab"),
+            new("corroborate", "cor- + robor（强固）→ 确证、证实（证据/说法）", "rob")
+        ]),
+        new("-ode 四兄弟 · 腐蚀、侵蚀、爆炸与内爆塌陷", [
+            new("corrode", "cor- + rode（啃咬）→ （化学）腐蚀、锈蚀、侵蚀", "cor"),
+            new("erode", "e-（向外）+ rode（啃）→ （风雨/海水）侵蚀、削弱", "e"),
+            new("explode", "ex-（向外）+ plode（炸裂）→ 爆炸、爆发、激增", "ex"),
+            new("implode", "im-（向内）+ plode → 内爆、向内坍塌、突然崩溃", "im")
+        ]),
+        new("rupt（破裂）六兄弟 · 腐败、突然、破产、扰乱、喷发与打断", [
+            new("corrupt", "cor- + rupt → 腐败的、贪污的；腐蚀、使损坏", "cor"),
+            new("abrupt", "ab-（断然）+ rupt → 突然的、唐突的、陡峭的", "ab"),
+            new("bankrupt", "bank（柜台）+ rupt（砸断）→ 破产的、彻底枯竭的", "bank"),
+            new("disrupt", "dis-（散乱）+ rupt → 扰乱、中断、颠覆", "dis"),
+            new("erupt", "e-（向外）+ rupt → （火山）喷发、（情绪/危机）爆发", "e"),
+            new("interrupt", "inter-（中间插断）+ rupt → 打断、中断", "inter")
+        ]),
+        new("cosmic / comic / cosmetic · 宇宙的、喜剧的与化妆品表面", [
+            new("cosmic", "cosm（宇宙）+ -ic → 宇宙的、无比宏大的", "sm"),
+            new("comic", "com（喜剧）+ -ic → 喜剧的、滑稽的；连环漫画", "m"),
+            new("cosmetic", "cosmet（修饰）+ -ic → 化妆品的；表面修饰的、治标不治本的", "met")
+        ]),
+        new("covenant / convenient / convent · 契约盟约、方便与修道院", [
+            new("covenant", "co- + ven（聚到一起立约）→ 契约、盟约、公约", "cov"),
+            new("convenient", "con- + ven（凑手到来）→ 方便的、便利的、近便的", "conv"),
+            new("convent", "con- + vent（修女聚居）→ 女修道院", "nt")
+        ]),
+        new("covet / cover / hover · 垂涎贪图、覆盖与盘旋徘徊", [
+            new("covet", "cov + et → 垂涎、贪图、觊觎（他人之物）", "et"),
+            new("cover", "cov + er → 覆盖、掩护、报道、涵盖", "er"),
+            new("hover", "hov + er → 盘旋、悬停、徘徊", "h")
+        ]),
+        new("-aft 五兄弟 · 工艺船只、草稿、嫁接贪污、木筏与竖井箭杆", [
+            new("craft", "cr + aft → 工艺、手艺、船只/飞行器；精心制作", "cr"),
+            new("draft", "dr + aft → 草稿、汇票、征兵；起草", "dr"),
+            new("graft", "gr + aft → 嫁接、移植；受贿贪污", "gr"),
+            new("raft", "r + aft → 木筏、橡皮艇、大量", "r"),
+            new("shaft", "sh + aft → 竖井、轴杆、箭杆、一束光", "sh")
+        ]),
+        new("crane / crate / craze · 鹤起重机、板条箱与狂热", [
+            new("crane", "cra + ne → 鹤、起重机、吊车；伸长脖子看", "ne"),
+            new("crate", "cra + te → 板条箱、大木箱", "te"),
+            new("craze", "cra + ze → 狂热、风靡一时的时尚", "ze")
+        ]),
+        new("-eak 六兄弟 · 吱嘎声、怪人、泄漏、山峰、潜行与造成破坏", [
+            new("creak", "cr + eak → 发出吱嘎声、咯吱响", "cr"),
+            new("freak", "fr + eak → 怪人、反常现象、狂热迷", "fr"),
+            new("leak", "l + eak → 漏水、泄漏、泄密", "l"),
+            new("peak", "p + eak → 山峰、顶峰、高峰期", "p"),
+            new("sneak", "sn + eak → 偷偷溜走、潜行、鬼鬼祟祟", "sn"),
+            new("wreak", "wr + eak → 造成（巨大破坏）、发泄（报复）", "wr")
+        ]),
+        new("-eed 五兄弟 · 信条、贪婪、留心、芦苇与杂草", [
+            new("creed", "cr + eed → 信条、教义、信念", "cr"),
+            new("greed", "gr + eed → 贪婪、贪心", "gr"),
+            new("heed", "h + eed → 注意、留心、听从（pay heed to）", "h"),
+            new("reed", "r + eed → 芦苇、簧片", "r"),
+            new("weed", "w + eed → 杂草、野草；除草、清除", "w")
+        ]),
+        new("-inge 五兄弟 · 畏缩尴尬、边缘流苏、铰链关键、烧焦与微染刺痛", [
+            new("cringe", "cr + inge → 畏缩、局促不安、尴尬脚趾抠地", "cr"),
+            new("fringe", "fr + inge → 边缘、刘海、流苏；非主流的", "fr"),
+            new("hinge", "h + inge → 铰链、合页；取决于（hinge on）", "h"),
+            new("singe", "s + inge → 轻微烧焦、烤焦", "s"),
+            new("tinge", "t + inge → 淡色调、些许气息；微染", "t")
+        ]),
+        new("-inkle 四兄弟 · 褶皱沙沙、洒水撒、闪烁与皱纹", [
+            new("crinkle", "cr + inkle → 起皱、褶皱、沙沙作响", "cr"),
+            new("sprinkle", "spr + inkle → 洒、撒、下毛毛雨", "spr"),
+            new("twinkle", "tw + inkle → 眨眼、闪烁发光", "tw"),
+            new("wrinkle", "wr + inkle → 皱纹、褶皱；起皱", "wr")
+        ]),
+        new("cripple / ripple / triple · 严重削弱残废、涟漪与三倍", [
+            new("cripple", "cr + ipple → 使残废、严重削弱、使瘫痪", "cr"),
+            new("ripple", "r + ipple → 涟漪、波纹、连锁反应", "r"),
+            new("triple", "tri（三）+ ple → 三倍的、三方的；增至三倍", "tr")
+        ]),
+        new("-ouch 五兄弟 · 蹲伏、沙发、小袋、懒散坐姿与担保", [
+            new("crouch", "cr + ouch → 蹲伏、蜷缩、弯腰", "cr"),
+            new("couch", "c + ouch → 长沙发；以某种措辞表达", "c"),
+            new("pouch", "p + ouch → 小袋、育儿袋、囊", "p"),
+            new("slouch", "sl + ouch → 弯腰驼背、无精打采地坐卧", "sl"),
+            new("vouch", "v + ouch → 担保、证明属实（vouch for）", "v")
+        ]),
+        new("-urb / -erb 五兄弟 · 抑制路缘、草药、郊区、使不安与打扰", [
+            new("curb", "c + urb → 控制、抑制；路缘石", "c"),
+            new("herb", "h + erb → 香草、草本植物、草药", "h"),
+            new("suburb", "sub-（城下周边）+ urb（城市）→ 郊区、城郊", "sub"),
+            new("perturb", "per- + turb（搅乱）→ 使不安、使心烦意乱、扰动", "per"),
+            new("disturb", "dis- + turb → 打扰、干扰、使焦虑", "dis")
+        ]),
+        new("-tain 五兄弟 · 窗帘、确信、喷泉、山脉与船长队长", [
+            new("curtain", "cur + tain → 窗帘、幕布、帷幕", "cur"),
+            new("certain", "cer + tain → 确定的、肯定的、某个", "cer"),
+            new("fountain", "foun + tain → 喷泉、泉水、源泉", "foun"),
+            new("mountain", "moun + tain → 山、山脉、大量", "moun"),
+            new("captain", "cap（头）+ tain → 船长、机长、队长、上尉", "cap")
+        ]),
+        new("-nic / -mic 五兄弟 · 愤世嫉俗、诊所、模仿、恐慌与风景优美", [
+            new("cynic", "cyn + ic → 愤世嫉俗者、犬儒主义者", "cy"),
+            new("clinic", "clin（病床）+ ic → 诊所、门诊部、临床讲习班", "cl"),
+            new("mimic", "mim（模仿）+ ic → 模仿、学样；善于模仿的人", "mi"),
+            new("panic", "pan（牧神制造惊恐）+ ic → 恐慌、惊慌失措", "pa"),
+            new("scenic", "scene（风景）+ ic → 风景优美的、舞台布景的", "sc")
         ])
     ];
 

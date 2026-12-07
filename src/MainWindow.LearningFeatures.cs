@@ -981,6 +981,12 @@ public partial class MainWindow
             {
                 _preferences.ConfusionQuizLimit = limit;
                 _preferences.Save();
+            },
+            getSortNewest: () => _preferences.MyConfusionsSortNewest,
+            setSortNewest: newest =>
+            {
+                _preferences.MyConfusionsSortNewest = newest;
+                _preferences.Save();
             });
         dialog.ShowDialog();
         UpdateContextReviewButtons();

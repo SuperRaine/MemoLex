@@ -138,7 +138,7 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
                 if (!curatedSet.Contains(d)) excludedInflections.Add(d);
             }
 
-            var simList = CollectSimilarWords(word, excludedInflections, curatedSiblings, maxCount: 12, cancellationToken);
+            var simList = CollectSimilarWords(word, excludedInflections, curatedSiblings, maxCount: int.MaxValue, cancellationToken);
             return (rec, (IReadOnlyList<RelatedWord>)simList, DescribeWords(word, expandedDerivatives, supplementPartOfSpeech: true, preferFrequency: true), _phrases.Lookup(word, cancellationToken));
         }, cancellationToken);
 
@@ -151,7 +151,7 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
     /// </summary>
     public Task<(IReadOnlyList<RelatedWord> Similar, IReadOnlyList<RelatedWord> Derivatives)> LookupQuickPickAsync(
         string word,
-        int maxSimilar = 28,
+        int maxSimilar = int.MaxValue,
         int maxDerivatives = 16,
         CancellationToken cancellationToken = default) => Task.Run(() =>
     {
@@ -191,76 +191,24 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
         var normalized = word.ToLowerInvariant();
         if (word.Length is >= 3 and <= 24 && word.All(char.IsAsciiLetter))
         {
-            var allowExtended = normalized.Length >= 5;
-            var maxLenDiff = allowExtended ? 3 : 2;
+            var queryRank = SpellingRank(normalized);
+            var normalizedSkeleton = normalized.Length >= 5 ? ConsonantSkeleton(normalized) : "";
             foreach (var item in _spellings)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (excludedInflections.Contains(item.Word) || curatedSet.Contains(item.Word)) continue;
                 var cand = item.Word;
-                var lenDiff = Math.Abs(cand.Length - normalized.Length);
-                if (lenDiff > maxLenDiff) continue;
-
-                var sameFirst = cand[0] == normalized[0];
-                var sameLast = cand[^1] == normalized[^1];
-                var prefixLen = CommonPrefixLength(normalized, cand);
-                var suffixLen = CommonSuffixLength(normalized, cand);
-                var strongFrame = prefixLen >= 2 && sameLast && lenDiff <= 1;
-
-                var distance = SpellingDistance(normalized, cand, 2);
-                if (distance <= 2)
-                {
-                    if (distance == 2 && normalized.Length <= 5 && item.Rank > 15000) continue;
-                    int tier;
-                    if (distance == 1)
-                    {
-                        // Obscure jargon (e.g. brock, buick, strep) drops to tier 2 so high-frequency learner look-alikes rank ahead.
-                        tier = item.Rank <= 20000 ? 1 : 2;
-                    }
-                    else if (strongFrame && item.Rank <= 8000)
-                    {
-                        // High-frequency strong frame twins (e.g. brick <-> break, brick <-> brook, scrape <-> stripe).
-                        tier = 1;
-                    }
-                    else
-                    {
-                        tier = sameFirst || prefixLen >= 2 ? 2 : 3;
-                    }
-                    var frameBonus = (strongFrame ? 2 : 0) + (prefixLen >= 2 ? 1 : 0) + (sameLast ? 1 : 0);
-                    nearby.Add((cand, tier, distance, frameBonus, item.Rank));
-                    continue;
-                }
-
-                if (!allowExtended || item.Rank > 24000) continue;
-
-                // Signal B: shared 3+ letter stem/prefix or same initial + shared 3+ letter suffix
-                if (prefixLen >= 3 || (sameFirst && suffixLen >= 3 && lenDiff <= 2))
-                {
-                    var d3 = SpellingDistance(normalized, cand, 3);
-                    if (d3 <= 3)
-                    {
-                        var tier = prefixLen >= 4 ? 2 : 3;
-                        nearby.Add((cand, tier, d3, strongFrame ? 2 : 0, item.Rank));
-                        continue;
-                    }
-                }
-
-                // Signal C: visual-frame confusability (same first 2 letters + same ending letter + strong ordered overlap)
-                if (prefixLen >= 2 && sameLast && lenDiff <= 2 && item.Rank <= 20000)
-                {
-                    var d4 = SpellingDistance(normalized, cand, 4);
-                    if (d4 <= 4)
-                    {
-                        var lcs = LcsLength(normalized, cand);
-                        var minLen = Math.Min(normalized.Length, cand.Length);
-                        if (lcs * 10 >= minLen * 6)
-                            nearby.Add((cand, 4, d4, 1, item.Rank));
-                    }
-                }
+                if (Math.Abs(cand.Length - normalized.Length) > 3) continue;
+                // Look-alikes are mutual: test both directions so "A lists B" always implies "B lists A" (poach <-> preach).
+                var hit = MatchLookAlike(normalized, normalizedSkeleton, cand, item.Rank)
+                    ?? (cand.Length is >= 3 and <= 24 && cand.All(char.IsAsciiLetter)
+                        ? MatchLookAlike(cand, cand.Length >= 5 ? ConsonantSkeleton(cand) : "", normalized, queryRank)
+                        : null);
+                if (hit is { } h) nearby.Add((cand, h.Tier, h.Distance, h.FrameBonus, item.Rank));
             }
         }
 
-        var simList = new List<RelatedWord>(maxCount);
+        var simList = new List<RelatedWord>();
         var addedSim = new HashSet<string>(excludedInflections, StringComparer.OrdinalIgnoreCase);
 
         void TryAddSimilar(string candidateWord, bool allowProper)
@@ -294,6 +242,92 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
             if (simList.Count >= maxCount) break;
         }
         return simList;
+    }
+
+    private Dictionary<string, int>? _rankByWord;
+
+    private int SpellingRank(string lowerWord)
+    {
+        var map = _rankByWord;
+        if (map == null)
+        {
+            map = new Dictionary<string, int>(_spellings.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var (w, r) in _spellings) map.TryAdd(w, r);
+            _rankByWord = map;
+        }
+        return map.TryGetValue(lowerWord, out var rank) ? rank : int.MaxValue;
+    }
+
+    /// <summary>
+    /// One-directional look-alike test from <paramref name="query"/> to <paramref name="cand"/>; <paramref name="candRank"/> is the
+    /// frequency rank of <paramref name="cand"/>. Callers test both directions so the relation is symmetric.
+    /// </summary>
+    private static (int Tier, int Distance, int FrameBonus)? MatchLookAlike(string query, string querySkeleton, string cand, int candRank)
+    {
+        var allowExtended = query.Length >= 5;
+        var lenDiff = Math.Abs(cand.Length - query.Length);
+        if (lenDiff > (allowExtended ? 3 : 2)) return null;
+
+        var sameFirst = cand[0] == query[0];
+        var sameLast = cand[^1] == query[^1];
+        var prefixLen = CommonPrefixLength(query, cand);
+        var suffixLen = CommonSuffixLength(query, cand);
+        var strongFrame = prefixLen >= 2 && sameLast && lenDiff <= 1;
+
+        var distance = SpellingDistance(query, cand, 2);
+        if (distance <= 2)
+        {
+            if (distance == 2 && query.Length <= 5 && candRank > 15000) return null;
+            int tier;
+            if (distance == 1)
+            {
+                // Obscure jargon (e.g. brock, buick, strep) drops to tier 2 so high-frequency learner look-alikes rank ahead.
+                tier = candRank <= 20000 ? 1 : 2;
+            }
+            else if (strongFrame && candRank <= 8000)
+            {
+                // High-frequency strong frame twins (e.g. brick <-> break, brick <-> brook, scrape <-> stripe).
+                tier = 1;
+            }
+            else
+            {
+                tier = sameFirst || prefixLen >= 2 ? 2 : 3;
+            }
+            return (tier, distance, (strongFrame ? 2 : 0) + (prefixLen >= 2 ? 1 : 0) + (sameLast ? 1 : 0));
+        }
+
+        if (!allowExtended || candRank > 24000) return null;
+
+        // Signal B: shared 3+ letter stem/prefix or same initial + shared 3+ letter suffix
+        if (prefixLen >= 3 || (sameFirst && suffixLen >= 3 && lenDiff <= 2))
+        {
+            var d3 = SpellingDistance(query, cand, 3);
+            if (d3 <= 3) return (prefixLen >= 4 ? 2 : 3, d3, strongFrame ? 2 : 0);
+        }
+
+        // Signal C: visual-frame confusability (same first 2 letters + same ending letter + strong ordered overlap)
+        if (prefixLen >= 2 && sameLast && lenDiff <= 2 && candRank <= 20000)
+        {
+            var d4 = SpellingDistance(query, cand, 4);
+            if (d4 <= 4 && LcsLength(query, cand) * 10 >= Math.Min(query.Length, cand.Length) * 6)
+                return (4, d4, 1);
+        }
+
+        // Signal D: prefix + post-prefix consonant overlap twin (e.g. vault <-> valve/value/valid, scorn <-> scarce, shrewd <-> shroud).
+        if (prefixLen >= 2 && lenDiff <= 1 && candRank <= 15000 && SharesPostPrefixConsonant(query, cand, prefixLen))
+        {
+            var d3 = SpellingDistance(query, cand, 3);
+            if (d3 <= 3 && LcsLength(query, cand) * 10 >= Math.Min(query.Length, cand.Length) * 6)
+                return (3, d3, 1);
+        }
+
+        // Signal E: same initial + exact collapsed consonant skeleton (e.g. crude <-> crowd/cord, coarse <-> course/corps, wreath <-> writhe).
+        if (sameFirst && lenDiff <= 2 && querySkeleton.Length >= 3 && candRank <= 12000 && MatchesConsonantSkeleton(cand, querySkeleton))
+        {
+            var d3 = SpellingDistance(query, cand, 3);
+            if (d3 <= 3) return (3, d3, 1);
+        }
+        return null;
     }
 
     /// <summary>
@@ -549,6 +583,53 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
             Array.Clear(curr);
         }
         return prev[b.Length];
+    }
+
+    private static bool IsAsciiVowel(char ch) => ch is 'a' or 'e' or 'i' or 'o' or 'u';
+
+    private static bool SharesPostPrefixConsonant(string a, string b, int prefixLen)
+    {
+        var mask = 0;
+        for (var i = prefixLen; i < a.Length; i++)
+        {
+            var ch = a[i];
+            if (ch is >= 'a' and <= 'z' && !IsAsciiVowel(ch)) mask |= 1 << (ch - 'a');
+        }
+        if (mask == 0) return false;
+        for (var i = prefixLen; i < b.Length; i++)
+        {
+            var ch = b[i];
+            if (ch is >= 'a' and <= 'z' && !IsAsciiVowel(ch) && (mask & (1 << (ch - 'a'))) != 0) return true;
+        }
+        return false;
+    }
+
+    private static string ConsonantSkeleton(string word)
+    {
+        Span<char> buf = stackalloc char[word.Length];
+        var len = 0;
+        for (var i = 0; i < word.Length; i++)
+        {
+            var ch = word[i];
+            if (IsAsciiVowel(ch)) continue;
+            if (len == 0 || buf[len - 1] != ch) buf[len++] = ch;
+        }
+        return new string(buf[..len]);
+    }
+
+    private static bool MatchesConsonantSkeleton(string word, string expectedSkeleton)
+    {
+        var idx = 0;
+        var prev = '\0';
+        for (var i = 0; i < word.Length; i++)
+        {
+            var ch = word[i];
+            if (IsAsciiVowel(ch) || ch == prev) continue;
+            prev = ch;
+            if (idx >= expectedSkeleton.Length || expectedSkeleton[idx] != ch) return false;
+            idx++;
+        }
+        return idx == expectedSkeleton.Length;
     }
 
     private IReadOnlyList<RelatedWord> DescribeWords(string word, IEnumerable<string> words, bool supplementPartOfSpeech = false, bool preferFrequency = false, int maxItems = 12)

@@ -53,8 +53,6 @@ extension AppModel {
         switch preferences.updateSource {
         case "cnb": return "cnb"
         case "site": return "site"
-        case "gh-proxy": return "ghproxy"
-        case "ghfast": return "ghfast"
         case "official": return "github"
         default: return "cnb"
         }

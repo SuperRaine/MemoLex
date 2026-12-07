@@ -45,6 +45,37 @@ public partial class MainWindow
                 return;
             }
             Grid.SetIsSharedSizeScope(panel, true);
+            // Long lists (look-alikes can run to hundreds) get a filter box matching English spelling or Chinese meaning.
+            var filterRows = new List<(Border Row, RelatedWord Item)>();
+            TextBlock? noMatch = null;
+            if (items.Count > RelationFilterThreshold)
+            {
+                var filterHost = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+                var filterBox = new TextBox { Height = 28, FontSize = 12.5, VerticalContentAlignment = VerticalAlignment.Center,
+                    Padding = new Thickness(8, 1, 8, 1), ToolTip = $"在 {items.Count} 个{title}中按英文拼写或中文释义筛选" };
+                var filterHint = new TextBlock { Text = $"搜索{title}（英文或中文）…", FontSize = 12, IsHitTestVisible = false,
+                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), Foreground = Themed("#91A7BA") };
+                filterHost.Children.Add(filterBox);
+                filterHost.Children.Add(filterHint);
+                panel.Children.Add(filterHost);
+                noMatch = new TextBlock { Text = "没有匹配的" + title + "。", FontSize = 12, Foreground = Themed("#91A7BA"),
+                    Margin = new Thickness(0, 4, 0, 4), Visibility = Visibility.Collapsed };
+                panel.Children.Add(noMatch);
+                filterBox.TextChanged += (_, _) =>
+                {
+                    var query = filterBox.Text.Trim();
+                    filterHint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    var shown = 0;
+                    foreach (var (rowBorder, rowItem) in filterRows)
+                    {
+                        var match = RelationMatches(rowItem, query);
+                        rowBorder.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+                        if (match) shown++;
+                    }
+                    noMatch.Visibility = shown == 0 ? Visibility.Visible : Visibility.Collapsed;
+                    toggle.Content = query.Length == 0 ? $"{title} · {items.Count}" : $"{title} · {shown}/{items.Count}";
+                };
+            }
             for (var index = 0; index < items.Count; index++)
             {
                 var item = items[index];
@@ -108,10 +139,22 @@ public partial class MainWindow
                     row.Children.Add(contrastBtn);
                 }
 
-                panel.Children.Add(new Border { Child = row, Padding = new Thickness(0, 7, 0, 7),
-                    BorderBrush = Themed("#E4EEF6"), BorderThickness = new Thickness(0, 0, 0, index == items.Count - 1 ? 0 : 1) });
+                var rowHost = new Border { Child = row, Padding = new Thickness(0, 7, 0, 7),
+                    BorderBrush = Themed("#E4EEF6"), BorderThickness = new Thickness(0, 0, 0, index == items.Count - 1 ? 0 : 1) };
+                panel.Children.Add(rowHost);
+                filterRows.Add((rowHost, item));
             }
         }
+    }
+
+    private const int RelationFilterThreshold = 12;
+
+    /// <summary>A query matches when it appears in the English spelling or in the Chinese meaning.</summary>
+    internal static bool RelationMatches(RelatedWord item, string query)
+    {
+        if (query.Length == 0) return true;
+        if (item.Word.Contains(query, StringComparison.OrdinalIgnoreCase)) return true;
+        return item.Meaning.Contains(query, StringComparison.OrdinalIgnoreCase);
     }
 
     private async void SynonymContrastButton_Click(object sender, RoutedEventArgs e)

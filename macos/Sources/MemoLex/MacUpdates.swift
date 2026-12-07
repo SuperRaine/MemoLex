@@ -38,28 +38,19 @@ struct MacUpdatePackage: Equatable {
 }
 
 enum MacUpdateSource: String, CaseIterable {
-    case cnb = "cnb", site = "site", automatic = "auto", proxy = "gh-proxy", fast = "ghfast", github = "official"
+    case cnb = "cnb", site = "site", automatic = "auto", github = "official"
 
     private static let githubDownloadPrefix = AppPaths.repository + "/releases/download/"
     private static let cnbDownloadPrefix = "https://cnb.cool/SuperRaine/MemoLex/-/releases/download/"
     private static let siteDownloadPrefix = "https://memolex.de5.net/dl/releases/"
-    private static let fallbackOrder: [Self] = [.cnb, .site, .proxy, .fast, .github]
+    private static let fallbackOrder: [Self] = [.cnb, .site, .github]
 
     var label: String {
         switch self {
         case .cnb: return "CNB 国内源（推荐）"
         case .site: return "官网通道"
         case .automatic: return "自动选择"
-        case .proxy: return "GH-Proxy"
-        case .fast: return "GHFast"
         case .github: return "GitHub 官方"
-        }
-    }
-    private var mirror: URL? {
-        switch self {
-        case .proxy: return URL(string: "https://gh-proxy.com/")
-        case .fast: return URL(string: "https://ghfast.top/")
-        default: return nil
         }
     }
     func url(for asset: URL) -> URL {
@@ -71,17 +62,11 @@ enum MacUpdateSource: String, CaseIterable {
         case .site:
             guard absolute.hasPrefix(Self.githubDownloadPrefix) else { return asset }
             return URL(string: Self.siteDownloadPrefix + absolute.dropFirst(Self.githubDownloadPrefix.count)) ?? asset
-        case .proxy, .fast:
-            guard let mirror else { return asset }
-            return URL(string: mirror.absoluteString + absolute) ?? asset
         case .automatic, .github:
             return asset
         }
     }
-    func label(for response: URL?) -> String {
-        guard let mirror, let host = response?.host, host != mirror.host else { return label }
-        return label + " → " + (UpdateRedirects.isGitHubDownload(response) ? Self.github.label : host)
-    }
+    func label(for response: URL?) -> String { label }
     func candidates(verified: Bool) -> [Self] {
         guard verified else { return [.github] }
         if self == .automatic { return Self.fallbackOrder }
@@ -396,7 +381,7 @@ enum MacUpdateSource: String, CaseIterable {
     }
 
     nonisolated private static func metadata(_ session: URLSession) async throws -> (J, Bool) {
-        let sources = [latestRelease, siteLatestRelease, "https://gh-proxy.com/" + latestRelease, "https://ghfast.top/" + latestRelease]
+        let sources = [latestRelease, siteLatestRelease]
         return try await withThrowingTaskGroup(of: (J, Bool)?.self) { group in
             for (index, source) in sources.enumerated() { group.addTask {
                 if index > 0 { try? await Task.sleep(nanoseconds: UInt64(index) * 350_000_000) }

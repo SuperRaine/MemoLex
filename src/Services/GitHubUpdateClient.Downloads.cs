@@ -29,8 +29,6 @@ public sealed partial class GitHubUpdateClient
         new UpdateDownloadSource("cnb","CNB 国内源（推荐）",""),
         new UpdateDownloadSource("site","官网通道",""),
         new UpdateDownloadSource("auto","自动选择",""),
-        new UpdateDownloadSource("ghproxy","GH-Proxy","https://gh-proxy.com/"),
-        new UpdateDownloadSource("ghfast","GHFast","https://ghfast.top/"),
         new UpdateDownloadSource("github","GitHub 官方","")
     });
     internal TimeSpan ConnectionTimeout {get;init;}=TimeSpan.FromSeconds(8);
@@ -43,8 +41,7 @@ public sealed partial class GitHubUpdateClient
         if(uri.Host.Equals("cnb.cool",StringComparison.OrdinalIgnoreCase)&&uri.AbsolutePath.StartsWith("/SuperRaine/MemoLex/-/releases/download/",StringComparison.Ordinal))return true;
         if(uri.Host.EndsWith(".cnb.cool",StringComparison.OrdinalIgnoreCase))return true;
         if(uri.Host.Equals("memolex.de5.net",StringComparison.OrdinalIgnoreCase)&&(uri.AbsolutePath=="/dl/latest"||uri.AbsolutePath.StartsWith("/dl/releases/",StringComparison.Ordinal)))return true;
-        return uri.Host is "gh-proxy.com" or "ghfast.top"
-            &&uri.AbsolutePath.StartsWith("/https://github.com/SuperRaine/MemoLex/releases/download/",StringComparison.Ordinal);
+        return false;
     }
     private static bool CanonicalDownload(UpdateAsset asset)=>asset.Url.Scheme=="https"&&asset.Url.Host=="github.com"&&asset.Url.IsDefaultPort
         &&asset.Url.UserInfo.Length==0&&asset.Url.Query.Length==0&&asset.Url.Fragment.Length==0

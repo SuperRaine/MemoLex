@@ -57,7 +57,7 @@ public static class OfflineModels
 /// <summary>Finds bundled models and downloads missing ones into the user's profile, checking every byte.</summary>
 public sealed class OfflineModelStore
 {
-    private static readonly string[] SourceOrder = ["cnb", "site", "ghproxy", "ghfast", "github"];
+    private static readonly string[] SourceOrder = ["cnb", "site", "github"];
     private readonly string? _bundledRoot;
     private readonly string _downloadRoot;
     private readonly Func<string> _preferredSource;
@@ -155,8 +155,6 @@ public sealed class OfflineModelStore
         {
             "cnb" => "cnb",
             "site" => "site",
-            "ghproxy" or "gh-proxy" => "ghproxy",
-            "ghfast" => "ghfast",
             "github" or "official" => "github",
             _ => "cnb"
         };
@@ -168,8 +166,6 @@ public sealed class OfflineModelStore
     {
         "cnb" => OfflineModels.CnbReleaseBase + asset,
         "site" => OfflineModels.SiteReleaseBase + asset,
-        "ghproxy" => "https://gh-proxy.com/" + OfflineModels.ReleaseBase + asset,
-        "ghfast" => "https://ghfast.top/" + OfflineModels.ReleaseBase + asset,
         _ => OfflineModels.ReleaseBase + asset
     };
 

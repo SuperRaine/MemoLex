@@ -136,6 +136,12 @@ public sealed class UserConfusionStore
         : pair.RightCount > 0 ? $"对 {pair.RightCount} 次"
         : "";
 
+    /// <summary>Newest-added groups first (「最新加入」 ordering in 我的形近词).</summary>
+    public static IReadOnlyList<UserConfusionPair> SortByNewest(IEnumerable<UserConfusionPair> pairs) =>
+        pairs.OrderByDescending(p => p.Added)
+            .ThenBy(p => p.GroupKey, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
     public static IReadOnlyList<UserConfusionPair> SortByPriority(IEnumerable<UserConfusionPair> pairs) =>
         pairs
             .OrderByDescending(p => p.SamplingWeight)

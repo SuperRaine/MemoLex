@@ -1037,7 +1037,15 @@ private struct ExchangeView: View {
 private struct RelationsView: View {
     @ObservedObject var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var filters: [String: String] = [:]
     private let groups = [("synonyms", "近义词"), ("similar", "形近词"), ("derivatives", "派生词"), ("phrases", "常用短语")]
+    private static let filterThreshold = 12
+    /// A query matches when it appears in the English spelling or in any Chinese meaning.
+    private static func matches(_ row: J, _ query: String) -> Bool {
+        if query.isEmpty { return true }
+        if row.wordText.localizedCaseInsensitiveContains(query) { return true }
+        return row["senses"].list.contains { $0["meaning"].text.localizedCaseInsensitiveContains(query) }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             ViewThatFits(in: .horizontal) {
@@ -1067,6 +1075,21 @@ private struct RelationsView: View {
                     }
                     if rows.isEmpty {
                         Text("暂无相关词条").foregroundStyle(Palette.muted)
+                    } else if rows.count > Self.filterThreshold {
+                        // Long lists (look-alikes can run to hundreds) get a filter box for English spelling or Chinese meaning.
+                        let query = (filters[key] ?? "").trimmingCharacters(in: .whitespaces)
+                        let shown = rows.filter { Self.matches($0, query) }
+                        HStack(spacing: 8) {
+                            TextField("搜索\(title)（英文或中文）", text: Binding(get: { filters[key] ?? "" }, set: { filters[key] = $0 }))
+                                .textFieldStyle(.roundedBorder)
+                            Text(query.isEmpty ? "共 \(rows.count) 个" : "\(shown.count)/\(rows.count)")
+                                .font(.system(size: 11)).foregroundStyle(Palette.muted)
+                        }
+                        if shown.isEmpty {
+                            Text("没有匹配的\(title)").foregroundStyle(Palette.muted)
+                        } else {
+                            relatedEntries(shown, kind: key)
+                        }
                     } else {
                         relatedEntries(rows, kind: key)
                     }
@@ -1075,6 +1098,7 @@ private struct RelationsView: View {
                     .transition(reduceMotion ? .identity : .offset(y: -6).combined(with: .opacity))
             } }
         }
+        .onChange(of: model.word) { _ in filters = [:] }
     }
     private func relatedEntries(_ rows: [J], kind: String) -> some View {
         let hasLabels = rows.contains { $0["senses"].list.contains { !$0["partOfSpeech"].text.isEmpty } }
