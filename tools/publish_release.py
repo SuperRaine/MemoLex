@@ -372,7 +372,19 @@ def cleanup_local_release_artifacts(repo_root: Path, packages_dir: Path | None =
     return removed, freed_bytes
 
 
-def _portable_dir_matches(destination_dir: Path, version: str) -> bool:
+PORTABLE_SOURCE_MARKER = ".memolex-release-zip.sha256"
+
+
+def _portable_dir_matches(destination_dir: Path, version: str, release_sha: str | None = None) -> bool:
+    # A local build of the same version has a self-consistent manifest too, so when the release zip is known
+    # also require the marker written by the last export from that exact zip.
+    if release_sha is not None:
+        marker = destination_dir / PORTABLE_SOURCE_MARKER
+        try:
+            if marker.read_text(encoding="utf-8").strip().lower() != release_sha.lower():
+                return False
+        except OSError:
+            return False
     manifest_path = destination_dir / "app" / "package.json"
     if not manifest_path.is_file():
         return False
@@ -422,7 +434,7 @@ def export_portable_package(
 ) -> tuple[Path, list[str]]:
     """Extract the verified Windows portable zip (uncompressed) into destination_dir and prune old zips."""
     destination_dir.mkdir(parents=True, exist_ok=True)
-    if _portable_dir_matches(destination_dir, version):
+    if _portable_dir_matches(destination_dir, version, asset[1]):
         removed = _prune_legacy_portable_items(destination_dir)
         return destination_dir, removed
 
@@ -475,6 +487,7 @@ def export_portable_package(
                 raise RuntimeError(f"无法恢复便携目录 {destination_dir}，旧文件保存在 {backup}：{restore_error}") from restore_error
             raise RuntimeError(f"无法更新便携目录 {destination_dir}（若墨墨搜词正在运行请先关闭后重试）：{exc}") from exc
 
+        (destination_dir / PORTABLE_SOURCE_MARKER).write_text(asset[1].lower() + "\n", encoding="utf-8")
         removed = _prune_legacy_portable_items(destination_dir)
         return destination_dir, removed
     finally:
@@ -501,7 +514,7 @@ def sync_portable_to_dir(
             raise RuntimeError(f"便携包导出目录不可用：{export_dir}")
         print(f"提示：未检测到 {export_dir} 所在磁盘，已跳过本地便携版导出。", flush=True)
         return None, []
-    if _portable_dir_matches(export_dir, version):
+    if _portable_dir_matches(export_dir, version, portable_asset[1]):
         removed = _prune_legacy_portable_items(export_dir)
         return export_dir, removed
     portable_name = f"MemoLex-{version}-Windows-x64.zip"
