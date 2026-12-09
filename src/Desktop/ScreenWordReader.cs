@@ -177,6 +177,15 @@ internal sealed class ScreenWordReader : IDisposable
         var left=Math.Max(origin.X,Math.Floor(bounds.X)-3);var top=Math.Max(origin.Y,Math.Floor(bounds.Y)-3);
         var right=Math.Min(origin.X+image.Width/scale,Math.Ceiling(bounds.X+bounds.Width)+3);var bottom=Math.Min(origin.Y+image.Height/scale,Math.Ceiling(bounds.Y+bounds.Height)+3);
         var rectangle=new RectangleF((float)((left-origin.X)*scale),(float)((top-origin.Y)*scale),(float)((right-left)*scale),(float)((bottom-top)*scale));
+        // Cut the box out before sampling: IsSurfaceCurrentAsync samples a capture of just this box, whose edges
+        // GDI+ blends with black, while a sub-rectangle of the whole capture blends with the pixels around it,
+        // so the two never matched and every OCR word was dropped.
+        var cut=Rectangle.Round(rectangle);
+        if(cut.Width>0&&cut.Height>0&&new Rectangle(0,0,image.Width,image.Height).Contains(cut))
+        {
+            using var box=image.Clone(cut,PixelFormat.Format24bppRgb);
+            return new(new(left,top,right-left,bottom-top),Samples(box,new RectangleF(0,0,box.Width,box.Height)));
+        }
         return new(new(left,top,right-left,bottom-top),Samples(image,rectangle));
     }
     internal static HoverSurface SurfaceFromPng(byte[] png,ScreenPoint origin,double scale,ScreenBox bounds)
