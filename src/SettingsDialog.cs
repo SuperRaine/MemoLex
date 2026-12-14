@@ -22,7 +22,7 @@ internal static class SettingsDialog
     internal const string BugReportUrl=RepositoryUrl+"/issues/new?template=bug_report.yml";
     internal const string FeatureRequestUrl=RepositoryUrl+"/issues/new?template=feature_request.yml";
     internal const string IndependenceNotice="本软件为个人开发的非官方工具，与「墨墨背单词」无隶属关系。";
-    internal static string Version=>typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)??"2.7.1";
+    internal static string Version=>typeof(SettingsDialog).Assembly.GetName().Version?.ToString(3)??"3.0.0";
     [Flags]
     private enum SettingsArea { None=0, General=1, Hover=2, Shortcuts=4 }
     public static void Edit(Window owner,TokenStore store,Preferences preferences,Func<Dictionary<string,string>,string?>? validateShortcuts=null,Func<Task>? accountChanged=null,string? initialPage=null,UpdateManager? updates=null,Action? startOnboarding=null,Action? settingsChanged=null,CacheMaintenanceHost? cacheMaintenance=null,TranslationSettingsHost? translation=null)
@@ -227,7 +227,28 @@ internal static class SettingsDialog
         supportView.Content=supportLayout;
         supportView.VerticalScrollBarVisibility=ScrollBarVisibility.Disabled;
         supportView.HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled;
-        var updatePage=Page("软件更新","检查新版本，设置自动更新。");
+        var updatePage=Page("软件更新","墨墨搜词已停止更新，建议一键迁移至全新重构的小灵搜词（LingLex）。");
+        var sunsetCard=new Border{Padding=new Thickness(14,12,14,12),Margin=new Thickness(0,0,0,12),CornerRadius=new CornerRadius(11),BorderThickness=new Thickness(1),
+            Background=global::MemoLex.Desktop.ThemeManager.Res("SunsetWarnBgBrush","#FFF7E6","#332614"),
+            BorderBrush=global::MemoLex.Desktop.ThemeManager.Res("SunsetWarnBorderBrush","#F4CF86","#6E4F1D")};
+        var sunsetBody=new StackPanel();
+        var sunsetTitle=new TextBlock{Text="停更公告 · 迁移至小灵搜词（LingLex）",FontSize=14,FontWeight=FontWeights.Bold,Margin=new Thickness(0,0,0,6),
+            Foreground=global::MemoLex.Desktop.ThemeManager.Res("SunsetWarnFgBrush","#9A5207","#F8C76A")};
+        sunsetBody.Children.Add(sunsetTitle);
+        var sunsetDesc=InputDialog.Text("墨墨搜词（MemoLex）自 v3.0.0 起停止功能更新，后续开发已全面迁至小灵搜词（独立安装不覆盖墨墨搜词，首次启动自动继承本地数据）。");
+        sunsetDesc.FontSize=12;sunsetDesc.LineHeight=19;sunsetDesc.Margin=new Thickness(0,0,0,10);
+        sunsetBody.Children.Add(sunsetDesc);
+        var sunsetBtns=new WrapPanel();
+        var migrateNowBtn=new Button{Content="一键自动下载并安装小灵搜词",Style=(Style)Application.Current.FindResource("AccentButton"),Margin=new Thickness(0,0,8,4),Padding=new Thickness(14,6,14,6)};
+        migrateNowBtn.Click+=(_,_)=>SunsetMigrationDialog.Build(dialog,preferences).ShowDialog();
+        var newSiteBtn=new Button{Content="小灵搜词官网",Style=pillStyle,Margin=new Thickness(0,0,8,4)};
+        newSiteBtn.Click+=(_,_)=>OpenLink(LingLexMigrationClient.HomepageUrl,"无法打开浏览器，请手动访问 https://linglex.bbroot.com 。");
+        var newQuarkBtn=new Button{Content="夸克网盘下载",Style=pillStyle,Margin=new Thickness(0,0,0,4)};
+        newQuarkBtn.Click+=(_,_)=>OpenLink(LingLexMigrationClient.QuarkDownloadUrl,"无法打开浏览器，请手动访问小灵搜词官网。");
+        sunsetBtns.Children.Add(migrateNowBtn);sunsetBtns.Children.Add(newSiteBtn);sunsetBtns.Children.Add(newQuarkBtn);
+        sunsetBody.Children.Add(sunsetBtns);
+        sunsetCard.Child=sunsetBody;
+        updatePage.Children.Add(sunsetCard);
         var ownedUpdates=updates==null;updates??=new UpdateManager(preferences,()=>{});updatePage.Children.Add(updates.BuildPanel(dialog));
         if(ownedUpdates)dialog.Closed+=(_,_)=>updates.Dispose();
         dialog.RegisterName("SettingsUpdatePage",PageView("软件更新"));

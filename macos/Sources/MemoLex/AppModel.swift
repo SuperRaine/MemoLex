@@ -5,7 +5,7 @@ import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
 
-enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast, rootAffixGuide, myConfusions, confusionQuiz; var id: String { rawValue } }
+enum AppSheet: String, Identifiable { case settings, history, stubborn, mnemonic, notepad, todayPlan, dashboard, contextReview, contextEditor, morphemePractice, mistakeBook, wordContrast, rootAffixGuide, myConfusions, confusionQuiz, sunsetMigration; var id: String { rawValue } }
 struct PendingWordContext: Equatable {
     let word: String
     let matchedForm: String
@@ -32,6 +32,8 @@ enum EnglishAccent: String, CaseIterable {
 @MainActor final class AppModel: ObservableObject {
     let preferences = Preferences()
     let core = CoreBridge()
+    let migration = LingLexMigrationManager()
+    private var sunsetShownOnce = false
     @Published var ready = false
     @Published var status = "正在准备词典…"
     @Published var wordCount = 0
@@ -213,7 +215,10 @@ enum EnglishAccent: String, CaseIterable {
                 await refreshMistakeBook()
                 await refreshMyConfusionCount()
             }
-            if !preferences.onboardingCompleted && !updates.isMandatoryUpdateRequired { startTour() }
+            if !sunsetShownOnce && !updates.isMandatoryUpdateRequired && !migration.suppressStartup {
+                sunsetShownOnce = true
+                sheet = .sunsetMigration
+            } else if !preferences.onboardingCompleted && !updates.isMandatoryUpdateRequired { startTour() }
         } catch { fail(error) }
     }
     private func restoreAccount() async {

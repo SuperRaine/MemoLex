@@ -1,5 +1,8 @@
 # 墨墨搜词 MemoLex
 
+> **📢 停更与迁移公告**：墨墨搜词（MemoLex）自 **v3.0.0** 起停止后续功能更新，原项目已全面重构升级为全新独立软件 **小灵搜词（LingLex）**（体积更轻、启动更快、完全兼容并自动继承墨墨搜词本机数据，独立安装无需覆盖旧版）。  
+> 👉 **前往小灵搜词新官网下载**：[https://linglex.bbroot.com/](https://linglex.bbroot.com/) · [备用官网](https://linglex.kicp.fun/) · [小灵搜词发布仓](https://github.com/SuperRaine/LingLex/releases/latest) · [夸克网盘](https://linglex.bbroot.com/quark.html)
+
 适用于 Windows 和 Mac 的桌面英汉词典，支持离线查词、词根助记、真题与收藏例句、取词翻译、卡片默写，并与墨墨云词本顺畅衔接。
 
 [软件主页](https://memolex.de5.net/) · [备用站](https://memolex.kicp.fun/) · [夸克下载](https://memolex.kicp.fun/quark.html) · [GitHub 下载](https://github.com/SuperRaine/MemoLex/releases/latest)

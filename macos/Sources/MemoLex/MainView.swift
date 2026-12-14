@@ -30,6 +30,8 @@ struct MainView: View {
             VStack(spacing: 0) {
                 MainTitlebar(model: model, preferences: preferences, compact: compact)
                 Divider().overlay(Palette.border)
+                SunsetBannerBar { model.sheet = .sunsetMigration }
+                Divider().overlay(Palette.border)
                 HStack(spacing: 0) {
                     sidebar(compact: compact, short: geometry.size.height < 620).frame(width: compact ? 220 : 264)
                     Divider().overlay(Palette.border)
@@ -104,6 +106,8 @@ struct MainView: View {
                 } else {
                     EmptyView()
                 }
+            case .sunsetMigration:
+                SunsetMigrationSheet(model: model, migration: model.migration)
             }
         }
         .onAppear { model.focusSearch = { searchFocused = true } }

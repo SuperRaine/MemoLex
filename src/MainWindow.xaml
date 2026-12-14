@@ -28,7 +28,7 @@
     </Window.Resources>
     <Border x:Name="RootFrame" Background="{DynamicResource CanvasBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
         <Grid>
-            <Grid.RowDefinitions><RowDefinition Height="56"/><RowDefinition Height="*"/><RowDefinition Height="29"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="56"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="29"/></Grid.RowDefinitions>
             <Border Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" CornerRadius="11,11,0,0">
                 <Grid Margin="13,0,6,0">
                     <Grid.ColumnDefinitions><ColumnDefinition x:Name="BrandColumn" Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -76,7 +76,21 @@
                     </StackPanel>
                 </Grid>
             </Border>
-            <Grid x:Name="BodyGrid" Grid.Row="1">
+            <Border x:Name="SunsetBanner" Grid.Row="1" Background="{DynamicResource CardSoftBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="0,0,0,1" Padding="14,6,14,6">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                        <Button x:Name="SunsetMigrateButton" Content="一键下载安装小灵搜词" Style="{StaticResource AccentButton}" Click="SunsetMigrateButton_Click" Padding="11,3.5" FontSize="11.5" Margin="0,0,6,0"/>
+                        <Button x:Name="SunsetWebsiteButton" Content="前往新官网" Style="{StaticResource PillButton}" Click="SunsetWebsiteButton_Click" Padding="10,3" FontSize="11.5"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{DynamicResource PillBgBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="7,1.5" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <TextBlock Text="停更公告" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentDeepBrush}"/>
+                        </Border>
+                        <TextBlock Text="墨墨搜词已停止更新，欢迎迁移至全新重构的「小灵搜词 LingLex」（独立安装不覆盖旧版，本地数据自动继承）" FontSize="12" Foreground="{DynamicResource InkStrongBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Grid x:Name="BodyGrid" Grid.Row="2">
                 <Grid.ColumnDefinitions><ColumnDefinition x:Name="SidebarColumn" Width="268"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
                     <Grid x:Name="SidebarLayout" Margin="18,13,18,13">
@@ -424,9 +438,9 @@
                     </Grid>
                 </Grid>
             </Grid>
-            <Border Grid.Row="2" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,11"><Grid Margin="18,0,20,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><local:StatusLabel x:Name="StatusText" Text="正在准备词典…" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,15,0"/><TextBlock x:Name="DictionaryCountText" Grid.Column="1" Text="内置词库" FontSize="10.5" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center"/></Grid></Border>
-            <Grid x:Name="OnboardingHost" Grid.RowSpan="3" Panel.ZIndex="900" Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
-            <Grid x:Name="MandatoryUpdateHost" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="950" Visibility="Collapsed"/>
+            <Border Grid.Row="3" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" CornerRadius="0,0,11,11"><Grid Margin="18,0,20,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><local:StatusLabel x:Name="StatusText" Text="正在准备词典…" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,15,0"/><TextBlock x:Name="DictionaryCountText" Grid.Column="1" Text="内置词库" FontSize="10.5" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center"/></Grid></Border>
+            <Grid x:Name="OnboardingHost" Grid.RowSpan="4" Panel.ZIndex="900" Visibility="Collapsed" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+            <Grid x:Name="MandatoryUpdateHost" Grid.Row="1" Grid.RowSpan="3" Panel.ZIndex="950" Visibility="Collapsed"/>
         </Grid>
     </Border>
 </Window>

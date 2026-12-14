@@ -95,6 +95,7 @@ public partial class MainWindow : Window
             StartUpdateChecks();
             StartExamCountdownClock();StartTodayStudyClock();StartAccountClock();
             await InitializeAsync();RefreshHoverLookup();
+            if(_desktopIntegration&&!IsMandatoryUpdateLocked&&!_preferences.SuppressSunsetNotice)ShowStartupSunsetNotice();
             if(_desktopIntegration&&_updateNotice==null&&!_preferences.OnboardingCompleted)StartOnboarding();
         };
         SourceInitialized += (_, _) =>

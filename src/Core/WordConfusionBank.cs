@@ -2218,6 +2218,250 @@ public static class WordConfusionBank
             new("mimic", "mim（模仿）+ ic → 模仿、学样；善于模仿的人", "mi"),
             new("panic", "pan（牧神制造惊恐）+ ic → 恐慌、惊慌失措", "pa"),
             new("scenic", "scene（风景）+ ic → 风景优美的、舞台布景的", "sc")
+        ]),
+        new("同根 pos / posit（放置）· 前缀换一个，意思全变", [
+            new("deposit", "de（向下）+ posit（放）→ 放下去 → 存款、押金、沉积", "de"),
+            new("disposition", "dis（分开）+ posit（放）+ ion → 分开安放各种性子 → 性情、倾向；处置安排", "dis"),
+            new("deposition", "de（向下）+ posit（放）+ ion → 放下来的东西 → 沉积物；（法庭）书面证词；罢免", "ion"),
+            new("disposal", "dis（分开）+ pos（放）+ al → 分开放掉 → 处理、清除；（可）支配", "al"),
+            new("dispose", "dis（分开）+ pose（放）→ 分开放好 → 处理、处置（dispose of 丢掉）", "pose"),
+            new("depose", "de（向下）+ pose（放）→ 从位子上放下来 → 罢免、废黜", "de")
+        ]),
+        new("同根 pos / posit（放置）· com- / ex- / im- 三兄弟", [
+            new("compose", "com（一起）+ pose（放）→ 放到一起 → 组成；创作（乐曲）；使镇静", "com"),
+            new("composition", "com（一起）+ posit + ion → 放在一起的成品 → 作文、作曲；构成、成分", "com"),
+            new("composure", "compose（使镇静）+ ure → 镇定、沉着", "ure"),
+            new("expose", "ex（向外）+ pose（放）→ 放到外面 → 暴露、揭露、使接触", "ex"),
+            new("exposure", "expose + ure → 暴露、揭露；曝光", "ex"),
+            new("exposition", "ex（向外）+ posit + ion → 把道理摆出来 → 阐述、说明；博览会", "ex"),
+            new("impose", "im（向里）+ pose（放）→ 硬放进去 → 强加、征（税）", "im"),
+            new("imposition", "impose + ition → 强加、征税；（不合理的）负担", "im")
+        ]),
+        new("同根 pos（放置）· op- / pro- / sup- 分清立场", [
+            new("oppose", "op（相反）+ pose（放）→ 放到对面 → 反对", "op"),
+            new("opposite", "op（相反）+ posite（放）→ 放在对面的 → 相反的、对面的", "op"),
+            new("opposition", "oppose + ition → 反对；反对派、对手", "op"),
+            new("propose", "pro（向前）+ pose（放）→ 放到前面供讨论 → 提议、求婚", "pro"),
+            new("proposition", "pro + posit + ion → 提出的主张 → 命题、提议、主张", "pro"),
+            new("purpose", "pur（= pro 向前）+ pose → 放在前方的目标 → 目的、意图", "pur"),
+            new("suppose", "sup（在下）+ pose（放）→ 放在下面作前提 → 假设、认为", "sup")
+        ]),
+        new("con- / im- / ex- + plic / plicit（折叠）· 含蓄还是明确", [
+            new("explicit", "ex（向外）+ plicit（折）→ 折痕展开摆在外面 → 明确的、清楚的", "ex"),
+            new("implicit", "im（向里）+ plicit（折）→ 折在里面不说破 → 含蓄的、暗示的", "im"),
+            new("elicit", "e（出）+ licit → 引出、诱出（回答、反应）", "e"),
+            new("illicit", "il（不）+ licit（合法的）→ 不合法的、违禁的", "il"),
+            new("complicit", "com（一起）+ plicit → 卷在一起 → 同谋的、有牵连的", "com")
+        ]),
+        new("-cede / -ceed（走）· 前缀定方向", [
+            new("precede", "pre（在前）+ cede（走）→ 走在前面 → 在…之前、先于", "pre"),
+            new("proceed", "pro（向前）+ ceed（走）→ 继续往前走 → 继续进行、前进", "pro"),
+            new("recede", "re（向后）+ cede（走）→ 往后退 → 后退、减弱", "re"),
+            new("exceed", "ex（超出）+ ceed（走）→ 走出界限 → 超过、超出", "ex"),
+            new("succeed", "suc（在下 → 接着）+ ceed（走）→ 接着走下去 → 成功；继承", "suc"),
+            new("concede", "con（共同）+ cede（让步走）→ 让步、承认", "con")
+        ]),
+        new("-voke（叫喊）· 唤起、援引、激怒与撤销", [
+            new("evoke", "e（出）+ voke（叫）→ 叫出来 → 唤起（回忆、感情）", "e"),
+            new("invoke", "in（向里）+ voke（叫）→ 向神灵呼求 → 援引（法律）、调用", "in"),
+            new("provoke", "pro（向前）+ voke（叫）→ 冲着人叫喊 → 激怒、引起", "pro"),
+            new("revoke", "re（回）+ voke（叫）→ 叫回来 → 撤销、废除", "re")
+        ]),
+        new("-tend（伸展）· 打算、争论、假装与出席", [
+            new("intend", "in（向里）+ tend（伸）→ 心思伸向 → 打算、意图", "in"),
+            new("contend", "con（共同）+ tend（伸）→ 一起伸手抢 → 竞争；主张、争辩", "con"),
+            new("pretend", "pre（在前）+ tend（伸）→ 伸在前面挡着 → 假装", "pre"),
+            new("attend", "at（向）+ tend（伸）→ 把注意伸过去 → 出席；照料", "at"),
+            new("extend", "ex（向外）+ tend（伸）→ 往外伸 → 延长、扩展", "ex")
+        ]),
+        new("-lude（玩、演）· 暗指、逃避、欺骗与串通", [
+            new("allude", "al（向）+ lude（玩）→ 绕着说 → 暗指、影射", "al"),
+            new("elude", "e（出）+ lude（玩）→ 玩着溜出去 → 躲避、使困惑", "e"),
+            new("delude", "de（坏）+ lude（玩）→ 耍弄人 → 欺骗、哄骗", "de"),
+            new("collude", "col（一起）+ lude（玩）→ 一起玩把戏 → 串通、勾结", "col"),
+            new("prelude", "pre（在前）+ lude（演奏）→ 前奏、序幕", "pre")
+        ]),
+        new("-vade（走）· 侵入、逃避与弥漫", [
+            new("invade", "in（向里）+ vade（走）→ 闯进去 → 侵略、侵入", "in"),
+            new("evade", "e（出）+ vade（走）→ 走开 → 逃避、规避", "e"),
+            new("pervade", "per（遍及）+ vade（走）→ 走遍各处 → 弥漫、遍及", "per")
+        ]),
+        new("-vise（看）· 设计、修改、建议与监督", [
+            new("devise", "de（加强）+ vise（看）→ 仔细看着构想 → 设计、发明（动词，以 s 结尾）", "de"),
+            new("revise", "re（再）+ vise（看）→ 再看一遍 → 修改、复习", "re"),
+            new("advise", "ad（向）+ vise（看）→ 帮人看路 → 建议、劝告（动词用 s）", "ad"),
+            new("supervise", "super（在上）+ vise（看）→ 在上面看着 → 监督、管理", "super")
+        ]),
+        new("-sist（站）· 坚持、一致、强调与抵抗", [
+            new("persistent", "per（始终）+ sist（站）→ 一直站着不走 → 坚持不懈的；持续的", "per"),
+            new("consistent", "con（一起）+ sist（站）→ 站在一起 → 一致的、始终如一的", "con"),
+            new("insistent", "in（在上）+ sist（站）→ 站定不让 → 坚持的、执意的", "in"),
+            new("resistant", "re（反）+ sist（站）→ 反着站 → 抵抗的、有抵抗力的", "re")
+        ]),
+        new("-stinct（刺、标记）· 明显、灭绝与本能", [
+            new("distinct", "di（分开）+ stinct（标记）→ 标记分开 → 明显的、截然不同的", "di"),
+            new("distinctive", "distinct + ive → 有特色的、与众不同的", "ive"),
+            new("extinct", "ex（出）+ (s)tinct（熄灭）→ 灭绝的；（火山）熄灭的", "ex"),
+            new("instinct", "in（在里）+ stinct（刺激）→ 内在的冲动 → 本能、直觉", "in")
+        ]),
+        new("-spect（看）· 前景、视角、回顾与尊重", [
+            new("prospect", "pro（向前）+ spect（看）→ 往前看 → 前景、可能性", "pro"),
+            new("prospective", "prospect + ive → 预期的、未来的、潜在的", "pro"),
+            new("perspective", "per（透过）+ spect（看）→ 透过去看 → 视角、观点；透视", "per"),
+            new("retrospect", "retro（向后）+ spect（看）→ 回顾、回想", "retro"),
+            new("inspect", "in（向里）+ spect（看）→ 往里看 → 检查、视察", "in")
+        ]),
+        new("-pend / -pense（悬挂、称量）· 分配、暂停与花费", [
+            new("dispense", "dis（分开）+ pense（称量）→ 分称出去 → 分配、发放（药）；dispense with 免除", "dis"),
+            new("suspense", "sus（在下）+ pense（悬挂）→ 悬着 → 悬念、紧张感", "sus"),
+            new("expense", "ex（出）+ pense（称量付钱）→ 花费、费用", "ex"),
+            new("suspend", "sus（在下）+ pend（悬挂）→ 挂起来 → 暂停、悬挂；停职", "pend"),
+            new("expend", "ex（出）+ pend（称量付钱）→ 花费、消耗（时间、精力）", "pend")
+        ]),
+        new("-gress（行走）· 进步、侵略、离题与退化", [
+            new("progress", "pro（向前）+ gress（走）→ 往前走 → 进步、进展", "pro"),
+            new("aggression", "ag（向）+ gress（走）→ 冲着别人走 → 侵略、攻击性", "ag"),
+            new("digress", "di（离开）+ gress（走）→ 走开去 → 离题", "di"),
+            new("regress", "re（向后）+ gress（走）→ 往回走 → 退化、倒退", "re")
+        ]),
+        new("-scribe → -script（写）· 手稿、处方与订阅", [
+            new("manuscript", "manu（手）+ script（写）→ 手写的 → 手稿、原稿", "manu"),
+            new("prescription", "prescribe 的名词 → 处方、药方；规定", "pre"),
+            new("subscription", "subscribe 的名词 → 订阅、订购费；认购", "sub"),
+            new("description", "describe 的名词 → 描述、说明", "de"),
+            new("transcript", "trans（转）+ script（写）→ 转写下来 → 文字记录；成绩单", "trans")
+        ]),
+        new("-ply / -plete（填满、折叠）· 补充、完成与耗尽", [
+            new("complement", "com + ple（填满）+ ment → 填补完整 → 补充、补足（中间是 e）", "ple"),
+            new("compliment", "com + pli + ment → 说好话 → 恭维、称赞（中间是 i，i 想到 I like）", "pli"),
+            new("implement", "im（向里）+ ple（填满）+ ment → 填进去落实 → 实施、执行；工具", "im"),
+            new("supplement", "sup（在下）+ ple（填满）+ ment → 从下面补上 → 补充、增补", "sup"),
+            new("deplete", "de（去掉）+ plete（满）→ 把满的弄空 → 耗尽、使枯竭", "de")
+        ]),
+        new("consci- 一家 · 有意识、良心还是尽责", [
+            new("conscious", "con + sci（知道）+ ous → 知道的 → 有意识的、意识到的", "ous"),
+            new("conscience", "con + sci + ence → 心里知道对错 → 良心、良知", "ence"),
+            new("conscientious", "conscience + tious → 凭良心做事的 → 认真的、尽责的", "tious"),
+            new("consciousness", "conscious + ness → 意识、知觉", "ness")
+        ]),
+        new("contin- / conti- · 频繁、连续还是相邻", [
+            new("continual", "continu + al → 反复发生（有间断）的 → 频繁的、不断的", "al"),
+            new("continuous", "continu + ous → 一直不断（无间断）的 → 连续的、持续的", "ous"),
+            new("contiguous", "con + tig（接触）+ uous → 碰在一起的 → 相邻的、接壤的（中间是 g）", "g"),
+            new("continuum", "continu + um → 连续体、统一体", "um")
+        ]),
+        new("-secute（跟随）· 迫害、起诉与执行", [
+            new("persecute", "per（始终）+ secute（跟随）→ 一直追着 → 迫害", "per"),
+            new("prosecute", "pro（向前）+ secute（跟随）→ 追到法庭前 → 起诉、检举", "pro"),
+            new("execute", "ex（出）+ (s)ecute（跟随）→ 跟着做完 → 执行；处决", "ex"),
+            new("consecutive", "con（一起）+ secut（跟随）+ ive → 一个跟一个 → 连续的", "con")
+        ]),
+        new("ingen- / indigen- · 机灵、天真还是本土", [
+            new("ingenious", "ingen（天赋）+ ious（i 多一点聪明）→ 机灵的、巧妙的", "ious"),
+            new("ingenuous", "ingen + uous（u 像张着嘴的天真孩子）→ 天真的、坦率的", "uous"),
+            new("indigenous", "indi（内部）+ gen（生）+ ous → 本地生的 → 本土的、土著的", "indi"),
+            new("ingenuity", "ingenious 的名词 → 独创性、心灵手巧", "uity")
+        ]),
+        new("-preciate（价值）· 贬低、贬值与欣赏", [
+            new("deprecate", "de（去掉）+ prec（祈求）+ ate → 求着别做 → 不赞成、反对；贬低（没有 i）", "prec"),
+            new("depreciate", "de（向下）+ preci（价值）+ ate → 价值往下走 → 贬值、折旧", "de"),
+            new("appreciate", "ap（加强）+ preci（价值）+ ate → 看重价值 → 欣赏、感激；增值", "ap")
+        ]),
+        new("-ic / -ical · 词尾多两个字母，意思变了", [
+            new("economic", "economic → 经济的、经济学的（与经济相关）", "ic"),
+            new("economical", "economic + al → 节约的、省钱的", "ical"),
+            new("historic", "historic → 有历史意义的、历史性的", "ic"),
+            new("historical", "historic + al → 历史的、史学的（与历史相关）", "ical"),
+            new("hysterical", "hyster（歇斯底里）+ ical → 歇斯底里的；极其可笑的", "hyster")
+        ]),
+        new("sens-（感觉）· 明智、敏感还是感官", [
+            new("sensible", "sens + ible（能…的）→ 能感知道理的 → 明智的、合理的", "ible"),
+            new("sensitive", "sens + itive → 感觉灵敏的 → 敏感的、易受影响的", "itive"),
+            new("sensual", "sens + ual → 肉体感官的 → 肉欲的、感官享受的", "ual"),
+            new("sensuous", "sens + uous → 给感官愉悦的 → 美感的、赏心悦目的", "uous"),
+            new("sensory", "sens + ory → 感觉的、感官的", "ory")
+        ]),
+        new("confid-（信任）· 自信、密友与机密", [
+            new("confident", "con + fid（信任）+ ent → 有信心的、自信的", "ent"),
+            new("confidant", "confid + ant（人）→ 可以说心里话的人 → 知己、密友", "ant"),
+            new("confidential", "confid + ential → 只说给信任的人 → 机密的", "ential"),
+            new("confide", "con + fide（信任）→ 吐露（秘密）、倾诉", "fide")
+        ]),
+        new("success- · 成功的还是接连的", [
+            new("successful", "success（成功）+ ful → 成功的", "ful"),
+            new("successive", "succeed（接着）的形容词 → 接连的、相继的", "ive"),
+            new("succession", "succeed（接替）的名词 → 连续、一系列；继承", "ion")
+        ]),
+        new("alter- · 交替、替代还是改动", [
+            new("alternate", "alter（另一个）+ nate → 轮流的、交替的；交替", "nate"),
+            new("alternative", "alternat + ive → 可供选择的；替代方案", "ive"),
+            new("alteration", "alter（改变）+ ation → 改变、改动", "ation"),
+            new("altercation", "alterc（争吵）+ ation → 争吵、口角（多一个 c）", "c")
+        ]),
+        new("-parate / -perate · 绝望、迥异还是分开", [
+            new("desperate", "de（去掉）+ sper（希望）+ ate → 没有希望 → 绝望的；极需要的", "sper"),
+            new("disparate", "dis（不）+ par（相等）+ ate → 不对等的 → 迥然不同的", "dis"),
+            new("separate", "se（分开）+ par（准备）+ ate → 分开的；分离（注意中间是 a）", "se")
+        ]),
+        new("-verse / -version（转）· 不利、反感与对手", [
+            new("adverse", "ad（相对）+ verse（转）→ 转过来对着你 → 不利的、有害的", "ad"),
+            new("averse", "a（离开）+ verse（转）→ 转身离开 → 反感的、不愿意的", "a"),
+            new("adversary", "advers + ary（人）→ 对手、敌手", "ary"),
+            new("adversity", "advers + ity → 逆境、不幸", "ity"),
+            new("aversion", "a（离开）+ version（转）→ 厌恶、反感", "ion")
+        ]),
+        new("mor- / mur- · 道德、士气、凡人与壁画", [
+            new("moral", "mor（风俗）+ al → 道德的；寓意", "al"),
+            new("morale", "moral + e → 士气（多个 e，重音在后）", "e"),
+            new("mortal", "mort（死）+ al → 会死的、致命的；凡人", "t"),
+            new("mural", "mur（墙）+ al → 壁画", "u")
+        ]),
+        new("-cation（喊、空）· 职业、假期与唤起", [
+            new("vocation", "voc（喊）+ ation → 内心召唤的事业 → 职业、使命感", "o"),
+            new("vacation", "vac（空）+ ation → 空闲 → 假期", "a"),
+            new("evocation", "evoke 的名词 → 唤起、引起（回忆）", "e"),
+            new("invocation", "invoke 的名词 → 祈求、援引；调用", "in")
+        ]),
+        new("coun- / con- · 议会、劝告、领事与安慰", [
+            new("council", "coun + cil（c 像会议室的圆桌）→ 委员会、议会", "cil"),
+            new("counsel", "coun + sel（s 像一句句劝说）→ 劝告、建议；律师", "sel"),
+            new("consul", "con + sul → 领事", "con"),
+            new("console", "con（共同）+ sole（安慰）→ 安慰；控制台", "sole")
+        ]),
+        new("-ligible / -legible · 有资格还是看得清", [
+            new("eligible", "e（出）+ lig（选）+ ible → 能被选出的 → 有资格的、合格的", "e"),
+            new("illegible", "il（不）+ leg（读）+ ible → 读不出来的 → 难以辨认的", "il"),
+            new("legible", "leg（读）+ ible → 能读的 → 字迹清楚的", "leg"),
+            new("ineligible", "in（不）+ eligible → 没有资格的", "in")
+        ]),
+        new("-sease / -cease · 疾病还是去世", [
+            new("disease", "dis（不）+ ease（舒适）→ 不舒服 → 疾病", "dis"),
+            new("decease", "de（离开）+ cease（停止）→ 生命停止 → 死亡、亡故", "de"),
+            new("deceased", "decease + d → 已故的；死者", "ed"),
+            new("diseased", "disease + d → 有病的、患病的", "ed")
+        ]),
+        new("-acity（性质）· 诚实、贪吃、速度与凶猛", [
+            new("veracity", "ver（真实）+ acity → 诚实、真实性", "ver"),
+            new("voracity", "vor（吞吃）+ acity → 贪吃、贪婪", "vor"),
+            new("velocity", "veloc（快）+ ity → 速度", "veloc"),
+            new("ferocity", "feroc（凶猛）+ ity → 凶猛、残暴", "feroc")
+        ]),
+        new("solut-（松开）· 过时、绝对、坚决与放荡", [
+            new("obsolete", "ob + solete → 被松开不用了 → 过时的、废弃的", "ob"),
+            new("absolute", "ab（离开）+ solute（松开）→ 不受约束的 → 绝对的、完全的", "ab"),
+            new("resolute", "re（加强）+ solute → 下定决心的 → 坚决的、果断的", "re"),
+            new("dissolute", "dis（分散）+ solute（松开）→ 松散放纵的 → 放荡的", "dis")
+        ]),
+        new("-ective · 有缺陷、有效还是情感的", [
+            new("defective", "defect（缺点）+ ive → 有缺陷的", "def"),
+            new("effective", "effect（效果）+ ive → 有效的", "eff"),
+            new("affective", "affect（影响情感）+ ive → 情感的、情绪的", "aff")
+        ]),
+        new("vac-（空）· 空缺、空出、真空与疏散", [
+            new("vacant", "vac（空）+ ant → 空着的、空缺的；茫然的", "ant"),
+            new("vacate", "vac（空）+ ate → 腾出、空出（房间、职位）", "ate"),
+            new("vacuum", "vacu（空）+ um → 真空；吸尘器", "uum"),
+            new("evacuate", "e（出）+ vacu（空）+ ate → 清空出去 → 疏散、撤离", "e")
         ])
     ];
 

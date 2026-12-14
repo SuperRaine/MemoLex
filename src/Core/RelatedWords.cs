@@ -198,7 +198,7 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
                 cancellationToken.ThrowIfCancellationRequested();
                 if (excludedInflections.Contains(item.Word) || curatedSet.Contains(item.Word)) continue;
                 var cand = item.Word;
-                if (Math.Abs(cand.Length - normalized.Length) > 3) continue;
+                if (Math.Abs(cand.Length - normalized.Length) > 4) continue;
                 // Look-alikes are mutual: test both directions so "A lists B" always implies "B lists A" (poach <-> preach).
                 var hit = MatchLookAlike(normalized, normalizedSkeleton, cand, item.Rank)
                     ?? (cand.Length is >= 3 and <= 24 && cand.All(char.IsAsciiLetter)
@@ -266,7 +266,7 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
     {
         var allowExtended = query.Length >= 5;
         var lenDiff = Math.Abs(cand.Length - query.Length);
-        if (lenDiff > (allowExtended ? 3 : 2)) return null;
+        if (lenDiff > (allowExtended ? 4 : 2)) return null;
 
         var sameFirst = cand[0] == query[0];
         var sameLast = cand[^1] == query[^1];
@@ -327,6 +327,12 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
             var d3 = SpellingDistance(query, cand, 3);
             if (d3 <= 3) return (3, d3, 1);
         }
+
+        // Signal F: long shared opening (e.g. concerned <-> concentrated / concert / concept, deposit <-> depository).
+        // Both words must be common, so only learner vocabulary is pulled in; listed last (tier 5).
+        var longPrefix = Math.Min(query.Length, cand.Length) >= 8 ? 5 : 6;
+        if (prefixLen >= longPrefix && prefixLen < Math.Min(query.Length, cand.Length) && candRank <= 15000)
+            return (5, SpellingDistance(query, cand, 9), prefixLen);
         return null;
     }
 
@@ -678,9 +684,16 @@ public sealed class RelatedWords(LocalDictionary dictionary, string? directory =
         return false;
     }
 
+    private static bool HasIndependentSense(string translation) =>
+        translation.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Any(line => !InflectionGlossPattern.IsMatch(line)
+                && (line.StartsWith("adj.", StringComparison.Ordinal) || line.StartsWith("n.", StringComparison.Ordinal) || line.StartsWith("adv.", StringComparison.Ordinal)));
+
     private static bool IsPureInflection(DictionaryEntry entry, string targetWord)
     {
         if (!TryGetInflectionLemma(entry, out var lemma)) return false;
+        // A form with its own adjective/noun/adverb sense (concentrated 集中的, interested 感兴趣的) is a word in its own right.
+        if (HasIndependentSense(entry.translation)) return false;
         // Keep if the target itself is an inflection or if the word is an independent high-value lemma without inflection-marker gloss.
         if (InflectionGlossPattern.IsMatch(entry.translation)) return true;
         if (targetWord.StartsWith(lemma, StringComparison.OrdinalIgnoreCase) && lemma.Length >= 4) return true;

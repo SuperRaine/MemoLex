@@ -8,10 +8,38 @@ public partial class MainWindow
 {
     private bool _updateChecksStarted;
     private bool _mandatoryGateShown;
+    private bool _sunsetShownOnce;
     private Window? _updateNotice;
     private UpdateRelease? _pendingUpdateNotice;
     internal bool IsMandatoryUpdateLocked => _updates?.IsMandatoryUpdateRequired == true;
     internal Action<Window> PresentUpdateNotice {get;set;}=dialog=>dialog.ShowDialog();
+    private void ShowStartupSunsetNotice()
+    {
+        if(_sunsetShownOnce||_exitRequested||_editingSettings||IsMandatoryUpdateLocked||!IsVisible||WindowState==WindowState.Minimized)return;
+        _sunsetShownOnce=true;
+        OpenSunsetMigrationDialog();
+    }
+    private void SunsetMigrateButton_Click(object sender,RoutedEventArgs e)=>OpenSunsetMigrationDialog();
+    private void SunsetWebsiteButton_Click(object sender,RoutedEventArgs e)
+    {
+        try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LingLexMigrationClient.HomepageUrl){UseShellExecute=true});}
+        catch{StatusText.Text="无法打开浏览器，请手动访问 https://linglex.bbroot.com 。";}
+    }
+    private void OpenSunsetMigrationDialog()
+    {
+        if(_exitRequested||_editingSettings)return;
+        var dialog=SunsetMigrationDialog.Build(this,_preferences);
+        _editingSettings=true;ReleaseGlobalShortcut();if(_hover!=null)_hover.Enabled=false;
+        try{dialog.ShowDialog();}
+        finally
+        {
+            _editingSettings=false;
+            if(!_exitRequested&&IsVisible&&!IsMandatoryUpdateLocked)
+            {
+                RefreshGlobalShortcut();RefreshDoubleCopy();RefreshHoverLookup();
+            }
+        }
+    }
     private void StartUpdateChecks()
     {
         if(_updateChecksStarted||(!_desktopIntegration&&_updates==null))return;

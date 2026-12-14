@@ -46,6 +46,7 @@ public sealed class Preferences
     public DateTimeOffset? LastUpdateCheck {get;set;}
     public string? LastPublicVersion {get;set;}
     public DateTimeOffset? LastSuccessfulUpdateCheck {get;set;}
+    public bool SuppressSunsetNotice {get;set;}
     public string ExamplePaperType { get; set; } = "ALL";
     public Dictionary<string,string> Shortcuts {get;set;} = ShortcutDefinitions.All.ToDictionary(item=>item.Id,item=>item.Default);
     // Kept for migration and compatibility with the previous desktop version.
